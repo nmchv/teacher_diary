@@ -2,7 +2,7 @@
 function defaultData(){
  return {version:3,classes:[],students:[],lessons:[],materials:[],scheduleBlocks:[],lessonTemplates:[],announcements:[],
   meetings:[],workTasks:[],colleagues:[],
-  planKtp:[],planStatus:[],planLessons:[],federalKtp:[],planCalendar:{},
+  planKtp:[],planStatus:[],planEntries:[],planLessons:[],federalKtp:[],planCalendar:{},
   settings:{colorMode:'light',weatherCity:'Ростов-на-Дону',academicYear:'2026–2027',
    lastBackupAt:null,backupReminder:{lastShown:null},
    assistant:{enabled:true,character:'dog',freq:20,lastTipAt:null,peeked:false,motivation:true},
@@ -75,7 +75,7 @@ if(!D.settings.assistant)D.settings.assistant={enabled:true,character:'dog',freq
   if(!D.planCalendar)D.planCalendar={};
   if(!D.settings.planSettings)D.settings.planSettings={academicYear:D.settings.academicYear,visible:{materials:true,note:true},widths:{num:56,date:130,topic:300,materials:200,note:220}};
 }
-function save(){localStorage.setItem(LS_KEY,JSON.stringify(D))}
+function save(){if(typeof ktpSync==='function')ktpSync();localStorage.setItem(LS_KEY,JSON.stringify(D))}
 
 function migrateFromV2(){
  try{

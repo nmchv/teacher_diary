@@ -73,6 +73,7 @@ function render(){
   main.innerHTML=page();
   if(main._view!==S.view){main.scrollTop=0;main._view=S.view}
   initAutosize();
+  if(S.view==='planning')planAfterRender();
   if(S.lessonModal)renderLessonModal();
   if(S.view==='home')startClockTicker();
   else if(window._clockInterval){clearInterval(window._clockInterval);window._clockInterval=null}
@@ -103,7 +104,7 @@ function page(){
  if(S.view==='reports')return reportsPage();
  if(S.view==='materials')return materialsPage();
  if(S.view==='library')return lessonLibraryPage();
-  if(S.view==='planning')return planningPage();
+ if(S.view==='planning')return planningPage();
  if(S.view==='announcements')return announcementsPage();
  if(S.view==='fullschedule')return fullSchedulePage();
  if(S.view==='work')return workPage();

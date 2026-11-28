@@ -9,19 +9,26 @@ function openQuickPicker(date,n){
  let t=timeFor(n);
  let opts=sortedClasses(D.classes.filter(c=>c.type!=='club')).map(c=>'<option value="'+c.id+'">'+e(c.name)+'</option>').join('');
  setModalHtml('Новый урок','<div class="notice">'+fmtDate(date)+' · '+DAY_NAMES[dayIndexOfDate(date)]+' · '+n+'-й урок ('+t.start+'–'+t.end+')</div>'+
-  (opts?'<label>Класс</label><select id="qc-class">'+opts+'</select>':'<div class="notice">У вас нет классов (кружки создаются через «＋ Новый урок» — у них свободное время, не привязанное к сетке).</div>')+
+  (opts?'<label>Класс</label><select id="qc-class" onchange="quickKtpRefresh()">'+opts+'</select><div id="qc-ktp-block"></div>':'<div class="notice">У вас нет классов (кружки создаются через «＋ Новый урок» — у них свободное время, не привязанное к сетке).</div>')+
   '<div class="toolbar" style="margin-top:14px"><button class="primary" onclick="quickCreateConfirm(\''+date+'\','+n+')" '+(opts?'':'disabled')+'>Создать</button><button onclick="closeModal()">Отмена</button></div>');
+ quickKtpRefresh();
+}
+function quickKtpRefresh(){
+ let box=document.getElementById('qc-ktp-block'),cls=document.getElementById('qc-class');
+ if(box&&cls)box.innerHTML=ktpPickerHtml('qc-ktp',cls.value);
 }
 function quickCreateConfirm(date,n){
  let classId=document.getElementById('qc-class').value;
  let t=timeFor(n);
  let l={id:uid(),date,lessonNumber:n,startTime:t.start,endTime:t.end,classId,topic:'',customFields:{},attendance:{},grades:{},materialIds:[]};
- D.lessons.push(l);save();closeModal();openLessonModal(l.id);
+ let ktpId=ktpPickValue('qc-ktp');
+ if(ktpId){let t=D.planKtp.find(k=>k.id===ktpId);ktpApplyToLesson(l,ktpId);if(t)l.topic=t.theme}
+ D.lessons.push(l);save();closeModal();openLessonModal(l.id);if(S.view!=='planning')render();
 }
 function openNewLesson(presetClassId){
  if(!D.classes.length){alert('Сначала создайте класс.');return}
  let today=toISO(new Date());
- let selClass=presetClassId?C(presetClassId):D.classes[0];
+ let selClass=presetClassId?C(presetClassId):(sortedClasses(D.classes.filter(c=>c.type!=='club'))[0]||sortedClasses(D.classes)[0]);
  let isClub=selClass&&selClass.type==='club';
  setModalHtml('Новый урок',
   '<label>Дата</label><input id="nl-date" type="date" value="'+today+'">'+
@@ -35,7 +42,8 @@ function openNewLesson(presetClassId){
    '<label>Время начала</label><input id="nl-free-start" placeholder="15:00">'+
    '<label>Время окончания</label><input id="nl-free-end" placeholder="16:00">'+
   '</div>'+
-  '<label>Тема (необязательно)</label><input id="nl-topic">'+
+  '<div id="nl-ktp-block">'+ktpPickerHtml('nl-ktp',selClass&&selClass.id,'','nl-topic')+'</div>'+
+  '<label>Тема урока (необязательно)</label><input id="nl-topic">'+
   '<label>План урока</label><textarea id="nl-plan" class="autosize"></textarea>'+
   '<label>Запланированные этапы</label><textarea id="nl-stages" class="autosize"></textarea>'+
   '<div class="toolbar" style="margin-top:14px"><button class="primary" onclick="createLessonFull()">Создать</button><button onclick="closeModal()">Отмена</button></div>');
@@ -48,6 +56,9 @@ function toggleNewLessonFields(){
  let isClub=cls&&cls.type==='club';
  document.getElementById('nl-period-block').style.display=isClub?'none':'block';
  document.getElementById('nl-freetime-block').style.display=isClub?'block':'none';
+ let box=document.getElementById('nl-ktp-block'),topic=document.getElementById('nl-topic'),old=document.getElementById('nl-ktp');
+ if(old&&old.value&&topic){let t=D.planKtp.find(k=>k.id===old.value);if(t&&topic.value.trim()===t.theme.trim())topic.value=''}
+ box.innerHTML=ktpPickerHtml('nl-ktp',cid,'','nl-topic');
 }
 function createLessonFull(){
  let date=document.getElementById('nl-date').value,classId=document.getElementById('nl-class').value;
@@ -71,7 +82,8 @@ function createLessonFull(){
   classId,topic:document.getElementById('nl-topic').value.trim(),
   customFields:{planText:document.getElementById('nl-plan').value,stages:document.getElementById('nl-stages').value},
   attendance:{},grades:{},materialIds:[]};
- D.lessons.push(l);save();closeModal();openLessonModal(l.id);
+ ktpApplyToLesson(l,ktpPickValue('nl-ktp'));
+ D.lessons.push(l);save();closeModal();openLessonModal(l.id);if(S.view!=='planning')render();
 }
 function setModalHtml(title,body,wide){
  document.getElementById('modal').innerHTML='<div class="modalbg" onclick="if(event.target===this){save();closeModal()}"><div class="modal'+(wide?' wide':'')+'"><div class="top"><h2>'+title+'</h2><button class="closebtn" onclick="closeModal()">×</button></div>'+body+'</div></div>';
@@ -131,6 +143,7 @@ function lessonViewBody(l){
   extraLessonFieldsView(l);
  return '<div style="margin-bottom:10px;display:flex;align-items:center;gap:10px;flex-wrap:wrap">'+statusBadge(l)+lessonStatusPicker(l)+(l.flagPractice?' <span class="badge blue">🧪 Практическая работа</span>':'')+(l.flagTest?' <span class="badge red">📝 Контрольная/проверочная</span>':'')+'</div>'+
   (l.announcementText?'<div class="notice" style="background:#eef2ff;border-color:#5b6fe6;color:#2a3499;font-weight:600;margin-bottom:10px">📣 '+richTextView(l.announcementText)+'</div>':'')+
+  ktpLessonSummary(l)+
   '<div class="field-view">'+
   (prep?detailsBlock('Подготовка к уроку',prep,false):'')+
   (homeworkVal?detailsBlock(fLabel('lesson','homework','Домашнее задание'),richTextView(homeworkVal),true):'')+
@@ -152,7 +165,7 @@ function detailsBlock(label,contentHtml,open){
 function section(label,val){if(!val)return'';return '<h3>'+label+'</h3><div class="val">'+richTextView(val)+'</div>'}
 const LESSON_KNOWN_KEYS=['planText','stages','homework','doneWhat','notDone','workedWell','difficult','notes'];
 function extraLessonFieldsView(l){
- let extra=D.settings.fields.lesson.filter(f=>f.visible&&!LESSON_KNOWN_KEYS.includes(f.key));
+ let extra=D.settings.fields.lesson.filter(f=>f.visible&&!LESSON_KNOWN_KEYS.includes(f.key)&&!KTP_FIELD_KEYS.includes(f.key));
  return extra.map(f=>section(e(f.label),customFieldView(f,lessonField(l,f.key)))).join('');
 }
 function lessonMaterialsView(l){
@@ -262,7 +275,7 @@ function lessonEditBody(l){
  let ps=attendablePeople(d.classId);
  let att=d.attendance||{};
  let grades=d.grades||{};
- let lf=D.settings.fields.lesson.filter(f=>f.visible);
+ let lf=D.settings.fields.lesson.filter(f=>f.visible&&!KTP_FIELD_KEYS.includes(f.key));
  let isClub=C(d.classId)&&C(d.classId).type==='club';
  let occurred=lessonHasOccurred(d);
  let attHtml='<div class="checks">'+ps.map(s=>{let v=att[s.id];if(v===undefined&&!occurred)return '<div class="attrow"><span>'+studentFio(s)+'</span><span class="badge" title="Урок ещё не проведён">—</span></div>';v=v||'+';return '<div class="attrow"><span>'+studentFio(s)+'</span><button type="button" class="attbtn '+(v==='н'?'absent':'present')+'" data-att="'+s.id+'" onclick="toggleAttBtn(this)">'+v+'</button></div>'}).join('')+'</div>';
@@ -283,7 +296,8 @@ function lessonEditBody(l){
   '<div id="le-period-block" style="display:'+(isClub?'none':'block')+'"><label>№ урока</label><select id="le-num">'+LESSON_TIMES.map(t=>'<option value="'+t.n+'"'+(+d.lessonNumber===t.n?' selected':'')+'>'+t.n+' ('+t.start+'–'+t.end+')</option>').join('')+'</select></div>'+
   '<label>Время</label><div class="row"><input id="le-start" value="'+e(d.startTime||'')+'"><input id="le-end" value="'+e(d.endTime||'')+'"></div>'+
   (isClub?'<div class="muted small" style="margin-top:-8px;margin-bottom:8px">Кружок/секция — время свободное, не привязано к сетке уроков.</div>':'')+
-  '<label>Тема</label><input id="le-topic" value="'+e(d.topic)+'">'+
+  '<div id="le-ktp-block">'+ktpPickerHtml('le-ktp',d.classId,d.ktpId,'le-topic',d.id)+'</div>'+
+  '<label>Тема урока</label><input id="le-topic" value="'+e(d.topic)+'">'+
   '<label style="display:flex;align-items:center;gap:6px;margin-top:12px"><input type="checkbox" id="le-practice" '+(d.flagPractice?'checked':'')+' style="width:auto"> 🧪 Практическая работа</label>'+
   '<label style="display:flex;align-items:center;gap:6px"><input type="checkbox" id="le-test" '+(d.flagTest?'checked':'')+' style="width:auto"> 📝 Контрольная / проверочная работа</label>'+
   (D.lessonTemplates.length?'<label>Применить шаблон</label><select onchange="if(this.value){syncDraftFromForm();applyTemplateToDraft(this.value)};this.value=\'\'"><option value="">— выбрать шаблон —</option>'+D.lessonTemplates.map(t=>'<option value="'+t.id+'">'+e(t.name)+'</option>').join('')+'</select>':'')+
@@ -297,6 +311,8 @@ function toggleLessonEditFields(){
  let cid=document.getElementById('le-class').value;
  let isClub=C(cid)&&C(cid).type==='club';
  document.getElementById('le-period-block').style.display=isClub?'none':'block';
+ let d=S.lessonModal.draft;
+ document.getElementById('le-ktp-block').innerHTML=ktpPickerHtml('le-ktp',cid,d.ktpId,'le-topic',d.id);
 }
 function toggleAttBtn(btn){let v=btn.textContent.trim();let nv=v==='н'?'+':'н';btn.textContent=nv;btn.className='attbtn '+(nv==='н'?'absent':'present')}
 function syncDraftFromForm(){
@@ -308,6 +324,7 @@ function syncDraftFromForm(){
  if(el=document.getElementById('le-start'))d.startTime=el.value;
  if(el=document.getElementById('le-end'))d.endTime=el.value;
  if(el=document.getElementById('le-topic'))d.topic=el.value;
+ if(el=document.getElementById('le-ktp'))ktpApplyToLesson(d,el.value);
  if(el=document.getElementById('le-practice'))d.flagPractice=el.checked;
  if(el=document.getElementById('le-test'))d.flagTest=el.checked;
  D.settings.fields.lesson.filter(f=>f.visible).forEach(f=>{let e2=document.getElementById('lf_'+f.key);if(e2)d.customFields[f.key]=readFieldValue(f,e2)});
@@ -420,6 +437,8 @@ function saveLessonEdit(){
  d.date=date;d.classId=classId;d.lessonNumber=isClub?null:+num;
  d.startTime=document.getElementById('le-start').value;d.endTime=document.getElementById('le-end').value;
  d.topic=document.getElementById('le-topic').value.trim();
+ if(document.getElementById('le-ktp'))ktpApplyToLesson(d,ktpPickValue('le-ktp'));
+ else if(d.ktpId&&classId!==origLesson.classId)ktpApplyToLesson(d,'');
  d.flagPractice=document.getElementById('le-practice').checked;
  d.flagTest=document.getElementById('le-test').checked;
  D.settings.fields.lesson.filter(f=>f.visible).forEach(f=>{
@@ -439,6 +458,6 @@ function saveLessonEdit(){
  save();
  S.lessonModal.mode='view';S.lessonModal.draft=null;
  renderModalOnly();
- if(S.view==='home'||S.view==='class')render();
+ if(S.view==='home'||S.view==='class'||S.view==='planning')render();
 }
 function cancelEditLesson(){S.lessonModal.mode='view';S.lessonModal.draft=null;renderModalOnly()}

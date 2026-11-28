@@ -1,579 +1,422 @@
-/* ===================== ПЛАНИРОВАНИЕ УРОКОВ ===================== */
+/* ===================== ПЛАНИРОВАНИЕ УРОКОВ =====================
+   Темы КТП общие для параллели по предмету (D.planKtp).
+   Дата, примечание и материалы — свои у каждого класса (D.planEntries).
+   Ручные отметки «пройдено» — D.planStatus. Урок связан с темой через lesson.ktpId,
+   а поля «№ по КТП» и «Дата по КТП» заполняются из этого раздела (ktpSync). */
+const KTP_FIELD_KEYS=['ktpNumber','ktpDate'];
+const PLAN_WEEKDAYS=['Пн','Вт','Ср','Чт','Пт','Сб'];
+
+/* ---- данные и перенос из старого формата ---- */
 function planDefaults(){
   if(!D.planKtp)D.planKtp=[];
   if(!D.planStatus)D.planStatus=[];
-  if(!D.planLessons)D.planLessons=[];
-  let ps=D.settings.planSettings||{};
-  if(!ps.academicYear)ps.academicYear=D.settings.academicYear;
-  if(!ps.visible)ps.visible={materials:true,note:true};
-  if(!ps.widths)ps.widths={num:56,date:130,topic:300,materials:200,note:220};
-  D.settings.planSettings=ps;
+  if(!D.planEntries)D.planEntries=[];
+  if(!D.planCalendar)D.planCalendar={};
+  if(!D.settings.planSettings)D.settings.planSettings={academicYear:D.settings.academicYear};
+  if(D.planVersion!==2){planMigrate();D.planVersion=2;}
 }
-function planConf(){return D.settings.planSettings}
-function planYear(){return (planConf().academicYear||D.settings.academicYear)||''}
+function planNorm(s){return String(s||'').trim().toLowerCase().replace(/ё/g,'е').replace(/\s+/g,' ')}
+function planSameSubject(a,b){return planNorm(a)===planNorm(b)}
+/* Старый формат: темы без предмета (planKtp) и отдельное поурочное планирование (planLessons).
+   planLessons не удаляется — остаётся в данных и резервных копиях. */
+function planMigrate(){
+  let fallbackYear=D.settings.planSettings.academicYear||D.settings.academicYear;
+  D.planKtp.forEach(k=>{
+    if(k.subject&&!k.sourceFederal)return;
+    let subjects=D.classes.filter(c=>c.type==='class'&&c.gradeNumber===k.gradeNumber).map(c=>c.subject||'');
+    if(!subjects.some(s=>planSameSubject(s,k.subject)))k.subject=subjects[0]||k.subject||'';
+  });
+  let groups={};
+  (D.planLessons||[]).forEach(pl=>{
+    let c=C(pl.classId);
+    if(!c||!c.gradeNumber)return;
+    if(!String(pl.topic||'').trim()&&!pl.date&&!pl.note&&!(pl.materials||[]).length)return;
+    let year=c.academicYear||fallbackYear;
+    let key=year+'|'+c.gradeNumber+'|'+planNorm(c.subject);
+    let g=groups[key]||(groups[key]={year,grade:c.gradeNumber,subject:c.subject||'',byClass:{}});
+    (g.byClass[c.id]||(g.byClass[c.id]=[])).push(pl);
+  });
+  Object.values(groups).forEach(g=>{
+    let themes=D.planKtp.filter(k=>k.academicYear===g.year&&k.gradeNumber===g.grade&&planSameSubject(k.subject,g.subject)).sort((a,b)=>(a.order||0)-(b.order||0));
+    let hadKtp=themes.length>0;
+    /* самый полный список — первым: он станет основой общего КТП */
+    Object.keys(g.byClass).sort((a,b)=>g.byClass[b].length-g.byClass[a].length).forEach(classId=>{
+      let rows=g.byClass[classId].slice().sort((a,b)=>(a.date||'9999').localeCompare(b.date||'9999')||(a.order||0)-(b.order||0));
+      let used=new Set();
+      rows.forEach(pl=>{
+        let name=String(pl.topic||'').trim()||'Без темы';
+        let t=themes.find(x=>!used.has(x.id)&&planSameSubject(x.theme,name));
+        if(!t){
+          if(hadKtp&&!pl.date&&!pl.note&&!(pl.materials||[]).length)return;
+          t={id:uid(),academicYear:g.year,gradeNumber:g.grade,subject:g.subject,theme:name,order:themes.length?Math.max(...themes.map(x=>x.order||0))+1:1};
+          themes.push(t);D.planKtp.push(t);
+        }
+        used.add(t.id);
+        if(pl.date||pl.note||(pl.materials||[]).length){
+          let en=planEntry(t.id,classId,true);
+          if(!en.date)en.date=pl.date||'';
+          if(!en.note)en.note=pl.note||'';
+          (pl.materials||[]).forEach(m=>{if(!en.materials.includes(m))en.materials.push(m)});
+        }
+      });
+    });
+  });
+}
+
+/* ---- параллели, темы, даты ---- */
+function planYear(){return S.planYear||D.settings.academicYear||''}
+function planYears(){
+  return [...new Set([D.settings.academicYear,planYear()].concat(D.planKtp.map(k=>k.academicYear)).filter(Boolean))].sort();
+}
 function planClasses(){
-  let year=planYear();
-  let list=D.classes.filter(c=>c.type==='class'&&(!year||c.academicYear===year));
-  if(!list.length)list=D.classes.filter(c=>c.type==='class');
-  return sortedClasses(list);
+  let list=D.classes.filter(c=>c.type==='class'&&c.gradeNumber);
+  let ofYear=list.filter(c=>c.academicYear===planYear());
+  return sortedClasses(ofYear.length||planYear()!==D.settings.academicYear?ofYear:list);
 }
-function planParallels(){
-  let nums=[...new Set(planClasses().map(c=>c.gradeNumber).filter(Boolean))].sort((a,b)=>a-b);
-  return nums.filter(n=>n>=5&&n<=11).map(n=>({grade:n,classes:sortedClasses(planClasses().filter(c=>c.gradeNumber===n))}));
+function planGroupKey(grade,subject){return grade+'|'+planNorm(subject)}
+/* Группа = параллель + предмет. Темы без классов тоже показываются, чтобы не «потерялись». */
+function planGroups(){
+  let map={};
+  let add=(grade,subject)=>{
+    let key=planGroupKey(grade,subject);
+    return map[key]||(map[key]={key,grade,subject:subject||'',classes:[]});
+  };
+  planClasses().forEach(c=>add(c.gradeNumber,c.subject).classes.push(c));
+  D.planKtp.filter(k=>k.academicYear===planYear()).forEach(k=>add(k.gradeNumber,k.subject));
+  return Object.values(map).sort((a,b)=>a.grade-b.grade||a.subject.localeCompare(b.subject,'ru'));
 }
-function planKtpList(){
-  return (D.planKtp||[]).filter(k=>k.academicYear===planYear()).sort((a,b)=>(a.gradeNumber||0)-(b.gradeNumber||0)||(a.order||0)-(b.order||0));
+function planCurrentGroup(){
+  let groups=planGroups();
+  return groups.find(g=>g.key===S.planGroupKey)||groups.find(g=>planThemes(g).length&&g.classes.length)||groups[0]||null;
 }
-function planKtpThemes(grade){
-  return planKtpList().filter(k=>k.gradeNumber===grade);
+function planThemes(g,year){
+  let y=year||planYear();
+  return D.planKtp.filter(k=>k.academicYear===y&&k.gradeNumber===g.grade&&planSameSubject(k.subject,g.subject)).sort((a,b)=>(a.order||0)-(b.order||0));
 }
-function planStatusOf(ktpId,classId){
-  let s=(D.planStatus||[]).find(x=>x.ktpId===ktpId&&x.classId===classId);
-  return s?s.status:'pending';
+function planThemesForClass(classId){
+  let c=C(classId);
+  if(!c||c.type!=='class'||!c.gradeNumber)return [];
+  return planThemes({grade:c.gradeNumber,subject:c.subject},D.planKtp.some(k=>k.academicYear===c.academicYear)?c.academicYear:D.settings.academicYear);
 }
-function planSetStatus(ktpId,classId,status){
-  let arr=D.planStatus||[];
-  let s=arr.find(x=>x.ktpId===ktpId&&x.classId===classId);
-  if(s)s.status=status;else arr.push({ktpId,classId,status});
-  save();
+function planEntry(ktpId,classId,create){
+  let en=D.planEntries.find(x=>x.ktpId===ktpId&&x.classId===classId);
+  if(!en&&create){en={ktpId,classId,date:'',note:'',materials:[]};D.planEntries.push(en);}
+  return en||null;
 }
-function statusCycle(s){return s==='pending'?'current':s==='current'?'done':'pending';}
-function statusChar(s){return{done:'✓',current:'●',pending:'—'}[s];}
-function statusLabel(s){return{done:'Пройдено',current:'Текущая',pending:'Не пройдено'}[s];}
-function statusCls(s){return{done:'ktp-done',current:'ktp-current',pending:'ktp-pending'}[s];}
-function planLessonsFor(classId){
-  return (D.planLessons||[]).filter(l=>l.classId===classId).sort((a,b)=>{
-    if(!a.date&&!b.date)return (a.order||0)-(b.order||0);
-    if(!a.date)return 1;if(!b.date)return-1;
-    let c=a.date.localeCompare(b.date);if(c!==0)return c;
-    return (a.order||0)-(b.order||0);
+function planDate(ktpId,classId){let en=planEntry(ktpId,classId);return en&&en.date||''}
+function planLinkedLessons(ktpId,classId){
+  return activeLessons().filter(l=>l.ktpId===ktpId&&l.classId===classId&&!l.cancelled).sort((a,b)=>String(a.date).localeCompare(String(b.date))||(a.lessonNumber||0)-(b.lessonNumber||0));
+}
+/* Состояние темы в классе: done — пройдена, current — отмечена как текущая,
+   late — срок по КТП прошёл, planned — урок запланирован, pending — впереди. */
+function planCell(ktpId,classId){
+  let lessons=planLinkedLessons(ktpId,classId);
+  let held=lessons.filter(lessonHasOccurred);
+  let mark=D.planStatus.find(x=>x.ktpId===ktpId&&x.classId===classId);
+  let ktpDate=planDate(ktpId,classId);
+  let base={lessons,ktpDate,manual:false};
+  if(held.length)return Object.assign(base,{state:'done',date:held[held.length-1].date,lesson:held[held.length-1]});
+  if(mark&&mark.status==='done')return Object.assign(base,{state:'done',manual:true,date:''});
+  let next=lessons[0]||null;
+  if(ktpDate&&ktpDate<toISO(new Date()))return Object.assign(base,{state:'late',date:ktpDate,lesson:next});
+  if(next)return Object.assign(base,{state:'planned',date:next.date,lesson:next});
+  if(mark&&mark.status==='current')return Object.assign(base,{state:'current',manual:true,date:ktpDate});
+  return Object.assign(base,{state:'pending',date:ktpDate});
+}
+const PLAN_STATE_LABEL={done:'Пройдено',current:'Текущая тема',planned:'Урок запланирован',late:'Срок по КТП прошёл',pending:'Ещё не пройдено'};
+function planClassStats(themes,c){
+  let cells=themes.map(t=>planCell(t.id,c.id));
+  let today=toISO(new Date());
+  let done=cells.filter(x=>x.state==='done').length;
+  return {c,cells,total:themes.length,done,
+    pct:themes.length?Math.round(done/themes.length*100):0,
+    due:cells.filter(x=>x.ktpDate&&x.ktpDate<today).length,
+    late:cells.filter(x=>x.state==='late').length,
+    ahead:cells.filter(x=>x.state==='done'&&x.ktpDate&&x.ktpDate>today).length,
+    dated:cells.filter(x=>x.ktpDate).length};
+}
+
+/* ---- связь уроков с КТП ----
+   Вызывается из save(): номер и дата по КТП всегда соответствуют разделу. */
+function ktpSync(){
+  if(!D||!D.planKtp||!D.lessons)return;
+  let byId=new Map(D.planKtp.map(k=>[k.id,k]));
+  let numbers=new Map(),counters={};
+  D.planKtp.slice().sort((a,b)=>(a.order||0)-(b.order||0)).forEach(k=>{
+    let key=k.academicYear+'|'+planGroupKey(k.gradeNumber,k.subject);
+    counters[key]=(counters[key]||0)+1;numbers.set(k.id,counters[key]);
+  });
+  let dates=new Map((D.planEntries||[]).map(x=>[x.ktpId+'|'+x.classId,x.date||'']));
+  D.lessons.forEach(l=>{
+    if(!l.ktpId)return;
+    l.customFields=l.customFields||{};
+    if(!byId.has(l.ktpId)){delete l.ktpId;l.customFields.ktpNumber='';l.customFields.ktpDate='';return}
+    l.customFields.ktpNumber=String(numbers.get(l.ktpId));
+    l.customFields.ktpDate=dates.get(l.ktpId+'|'+l.classId)||'';
   });
 }
-function planNextOrder(classId){
-  let ls=planLessonsFor(classId);let m=0;ls.forEach(l=>{if((l.order||0)>m)m=l.order||0});return m+1;
+function ktpApplyToLesson(l,ktpId){
+  planDefaults();
+  l.customFields=l.customFields||{};
+  if(ktpId)l.ktpId=ktpId;
+  else if(l.ktpId){delete l.ktpId;l.customFields.ktpNumber='';l.customFields.ktpDate='';}
 }
-function planSelectClass(id){
-  S.planClassId=id;render();
+/* Выбор темы в формах урока */
+function ktpPickerHtml(domId,classId,selectedId,topicId,lessonId){
+  planDefaults();
+  let c=C(classId);
+  if(!c||c.type!=='class')return '';
+  let themes=planThemesForClass(classId);
+  if(!themes.length)return '<label>Тема по КТП</label><div class="ktp-pick-empty">Для «'+e(c.name)+'» КТП ещё не заполнено — это делается в разделе «Планирование уроков».</div>';
+  let used=new Set(activeLessons().filter(l=>l.classId===classId&&l.ktpId&&!l.cancelled&&l.id!==lessonId).map(l=>l.ktpId));
+  let manual=new Set(D.planStatus.filter(x=>x.classId===classId&&x.status==='done').map(x=>x.ktpId));
+  let nextFound=false;
+  let opts=themes.map((t,i)=>{
+    let taken=used.has(t.id)||manual.has(t.id),mark='';
+    if(taken)mark='✓ ';
+    else if(!nextFound){nextFound=true;mark='→ ';}
+    let d=planDate(t.id,classId);
+    return '<option value="'+t.id+'"'+(t.id===selectedId?' selected':'')+'>'+mark+(i+1)+'. '+e(t.theme)+(d?' ('+fmtDateShort(d)+')':'')+'</option>';
+  }).join('');
+  let selected=themes.some(t=>t.id===selectedId)?selectedId:'';
+  return '<label for="'+domId+'">Тема по КТП</label>'+
+    '<select id="'+domId+'" class="ktp-pick" data-prev="'+e(selected)+'" onchange="ktpPickChanged(this,\''+classId+'\',\''+(topicId||'')+'\')"><option value="">— без связи с КТП —</option>'+opts+'</select>'+
+    '<div class="ktp-pick-info" id="'+domId+'-info">'+ktpPickInfo(selected,classId)+'</div>';
 }
-
-/* ---- сводный блок КТП ---- */
-function planKtpOverview(){
-  let parallels=planParallels();
-  if(!parallels.length){
-    return '<div class="card empty">Для учебного года «'+e(planYear())+'» нет классов. Создайте классы в разделе «Классы».</div>';
+function ktpPickInfo(ktpId,classId){
+  if(!ktpId)return '<span class="muted">✓ — уже есть урок или отметка, → — следующая по порядку</span>';
+  let themes=planThemesForClass(classId),i=themes.findIndex(t=>t.id===ktpId);
+  if(i<0)return '';
+  let d=planDate(ktpId,classId);
+  return '<span class="ktp-chip">№ по КТП: <b>'+(i+1)+'</b></span><span class="ktp-chip">Дата по КТП: <b>'+(d?fmtDate(d):'не задана')+'</b></span><div class="ktp-pick-full">'+e(themes[i].theme)+'</div>';
+}
+function ktpPickChanged(sel,classId,topicId){
+  let info=document.getElementById(sel.id+'-info');
+  if(info)info.innerHTML=ktpPickInfo(sel.value,classId);
+  let topic=topicId&&document.getElementById(topicId);
+  if(topic){
+    let prev=D.planKtp.find(k=>k.id===sel.dataset.prev);
+    let next=D.planKtp.find(k=>k.id===sel.value);
+    /* свою формулировку темы не перезаписываем */
+    if(!topic.value.trim()||(prev&&topic.value.trim()===prev.theme.trim()))topic.value=next?next.theme:'';
   }
-  let out='<div class="plan-bar"><span class="plan-bar-title">Темы КТП · '+e(planYear())+'</span>'+
-   '<button class="primary" onclick="openPlanKtpSettings()">Настроить КТП</button>'+
-   '<button onclick="planToggleParallels(true)">Развернуть все</button>'+
-   '<button onclick="planToggleParallels(false)">Свернуть все</button>'+
-   '</div>';
-  parallels.forEach(p=>{
-    let themes=planKtpThemes(p.grade);
-    let stats=p.classes.map(c=>{let done=themes.filter(t=>planStatusOf(t.id,c.id)==='done').length;return{c,total:themes.length,done,pct:themes.length?Math.round(done/themes.length*100):0}});
-    let maxPct=Math.max(0,...stats.map(s=>s.pct));
-    out+=
-    '<details class="plan-parallel" open>'+
-     '<summary><span class="plan-parallel-title">'+p.grade+' классы</span>'+
-     '<span class="plan-parallel-stats">'+stats.map(s=>'<b>'+e(s.c.name)+'</b> <span class="small">'+s.done+'/'+s.total+' · '+s.pct+'%</span>'+(s.pct&&s.pct<maxPct?' <span class="ktp-lag">отстаёт</span>':'')).join('   ')+'</span>'+
-     '</summary>'+
-     '<div class="plan-parallel-body">'+
-      '<table class="table plan-ktp-table">'+
-       '<thead><tr><th class="plan-col-num" style="width:44px">№</th><th class="plan-col-topic">Тема по КТП</th>'+
-       p.classes.map(c=>'<th class="plan-col-class click" onclick="planSelectClass(\''+c.id+'\')" style="width:76px">'+e(c.name)+'</th>').join('')+
-       '<th class="plan-col-act" style="width:150px"></th></tr></thead>'+
-       '<tbody>'+
-       themes.map((t,i)=>{
-         return '<tr>'+
-          '<td class="plan-col-num numcol">'+(i+1)+'</td>'+
-          '<td class="plan-col-topic"><span class="plan-theme-text">'+e(t.theme||'')+'</span></td>'+
-          p.classes.map(c=>{
-            let s=planStatusOf(t.id,c.id);
-            return '<td class="plan-col-class"><button class="ktp-st '+statusCls(s)+'" onclick="event.stopPropagation();planCycleStatus(\''+t.id+'\',\''+c.id+'\')" title="'+statusLabel(s)+'">'+statusChar(s)+'</button></td>';
-          }).join('')+
-          '<td class="plan-col-act"></td>'+
-         '</tr>';
-       }).join('')+
-       '</tbody>'+
-       '<tfoot><tr><td class="plan-col-num"></td><td class="plan-col-topic">Пройдено тем</td>'+
-       p.classes.map(c=>{
-         let st=stats.find(s=>s.c.id===c.id);let lag=st.pct&&st.pct<maxPct?' ktp-lag':'';
-         return '<td class="plan-col-class ktp-foot'+lag+'">'+st.done+'/'+st.total+' <span class="small">· '+st.pct+'%</span>'+(st.pct&&st.pct<maxPct?' <span class="ktp-lag-text">отстаёт</span>':'')+'</td>';
-       }).join('')+'<td class="plan-col-act"></td></tr></tfoot>'+
-      '</table>'+
-     '</div>'+
-    '</details>';
-  });
-  return out;
+  sel.dataset.prev=sel.value;
 }
-function planToggleParallels(open){
-  document.querySelectorAll('.plan-parallel').forEach(d=>d.open=open);
-}
-function planCycleStatus(ktpId,classId){
-  planSetStatus(ktpId,classId,statusCycle(planStatusOf(ktpId,classId)));render();
-}
-
-/* ---- Настройка КТП (отдельный интерфейс) ---- */
-function openPlanKtpSettings(){
-  let year=planYear();
-  let grades=[...new Set((D.planKtp||[]).filter(k=>k.academicYear===year).map(k=>k.gradeNumber))];
-  planClasses().forEach(c=>{if(c.gradeNumber)grades.push(c.gradeNumber);});
-  grades=[...new Set(grades)].sort((a,b)=>a-b);
-  let sel=grades[0]||null;
-  S.ktpSettings={year:year,grade:sel,themes:(planKtpThemes(sel||0)||[]).map(t=>({id:t.id,theme:t.theme||'',order:t.order||0})),paste:'',preview:[]};
-  renderKtpSettingsModal();
-}
-function renderKtpSettingsModal(){
-  let s=S.ktpSettings||{};
-  let yearOpts='';
-  let years=[D.settings.academicYear||'2026–2027',s.year||D.settings.academicYear||'2026–2027'];
-  [...new Set(years.filter(Boolean))].forEach(y=>{yearOpts+='<option value="'+e(y)+'"'+(s.year===y?' selected':'')+'>'+e(y)+'</option>'});
-  let grades=[...new Set(planClasses().map(c=>c.gradeNumber).filter(Boolean).concat((D.planKtp||[]).filter(k=>k.academicYear===s.year).map(k=>k.gradeNumber)))].sort((a,b)=>a-b);
-  let gradeOpts=grades.map(g=>'<option value="'+g+'"'+(s.grade==g?' selected':'')+'>'+g+' класс'+(g!==1?'ы':'')+'</option>').join('');
-  let themeRows=s.themes.map((t,i)=>'<tr>'+
-   '<td class="numcol">'+(i+1)+'</td>'+
-   '<td><input class="plan-inline" value="'+e(t.theme)+'" oninput="ktpSetTheme('+i+',this.value)"></td>'+
-   '<td style="width:120px"><button class="plan-act" onclick="ktpMoveTheme('+i+',-1)">↑</button><button class="plan-act" onclick="ktpMoveTheme('+i+',1)">↓</button></td>'+
-   '<td style="width:56px"><button class="plan-act danger" onclick="ktpDeleteTheme('+i+')">✕</button></td>'+
-  '</tr>').join('');
-  let addRow='<div class="row" style="margin-top:8px"><input id="ktp-new-theme" class="plan-inline" placeholder="Название новой темы" style="width:260px"><button class="plan-act" onclick="ktpAddTheme()">Добавить тему</button></div>';
-  let pasteHtml='<label>Массовое добавление из Word</label>'+
-   '<p class="muted small">Скопируйте столбец с темами из Microsoft Word и вставьте его в поле ниже. Каждая строка станет отдельной темой.</p>'+
-   '<textarea id="ktp-paste" class="autosize" placeholder="Вставьте список тем сюда…" style="min-height:140px"></textarea>'+
-   '<div class="toolbar" style="margin-top:8px"><button onclick="ktpParsePaste()">Предпросмотр</button><button class="danger" onclick="ktpClearPaste()">Очистить</button></div>';
-  let preview='';
-  if(s.preview&&s.preview.length){
-   preview='<h3>Предварительный просмотр</h3>'+
-    '<table class="table plan-ktp-preview"><thead><tr><th class="numcol" style="width:44px">№</th><th>Тема</th></tr></thead><tbody>'+
-    s.preview.map((t,i)=>'<tr><td class="numcol">'+(i+1)+'</td><td>'+e(t)+'</td></tr>').join('')+
-    '</tbody></table>'+
-    '<div class="toolbar" style="margin-top:8px"><button class="primary" onclick="ktpImportPreview()">Импортировать темы</button><button class="danger" onclick="ktpClearPreview()">Очистить предварительный просмотр</button></div>';
+function ktpPickValue(domId){let el=document.getElementById(domId);return el?el.value:''}
+function ktpLessonSummary(l){
+  planDefaults();
+  if(!l.ktpId){
+    let n=l.customFields&&l.customFields.ktpNumber,d=l.customFields&&l.customFields.ktpDate;
+    if(n||d)return '<div class="ktp-lesson"><span class="ktp-lesson-label">КТП (заполнено вручную)</span>'+(n?'<span class="ktp-chip">№ <b>'+e(n)+'</b></span>':'')+(d?'<span class="ktp-chip">Дата <b>'+fmtDate(d)+'</b></span>':'')+'</div>';
+    return planThemesForClass(l.classId).length?'<div class="ktp-lesson empty-link"><span>Тема КТП не выбрана</span><button onclick="startEditLesson()">Выбрать тему</button></div>':'';
   }
-  setModalHtml('Настройка КТП',
-   '<div style="display:flex;gap:16px;flex-wrap:wrap;margin-bottom:12px">'+
-    '<div style="flex:1;min-width:240px">'+
-     '<label>Учебный год</label><select id="ktp-year" onchange="ktpChangeYear()">'+yearOpts+'</select>'+
-     '<label>Параллель</label><select id="ktp-grade" onchange="ktpChangeGrade()">'+gradeOpts+'</select>'+
-    '</div>'+
-   '</div>'+
-   '<h3>Темы КТП · '+e((s.grade||'')+' класс'+(s.grade!==1?'ы':''))+'</h3>'+
-   '<table class="table plan-ktp-settings-table"><thead><tr><th class="numcol" style="width:44px">№</th><th>Тема</th><th style="width:120px">Порядок</th><th style="width:56px"></th></tr></thead><tbody>'+themeRows+'</tbody></table>'+addRow+
-   '<hr style="border:none;border-top:1px solid var(--color-border);margin:16px 0">'+
-   pasteHtml+preview+
-   '<div class="toolbar" style="margin-top:14px"><button class="primary" onclick="ktpSave()">Сохранить КТП</button> <button onclick="openFederalKtpImport()">Импорт федерального КТП</button> <button onclick="closeModal()">Отмена</button></div>',true);
-  initAutosize();
-}
-function ktpChangeYear(){
-  let el=document.getElementById('ktp-year');if(!el)return;
-  S.ktpSettings.year=el.value;ktpChangeGrade();
-}
-function ktpChangeGrade(){
-  let el=document.getElementById('ktp-grade');if(!el)return;
-  let grade=+el.value;S.ktpSettings.grade=grade;
-  S.ktpSettings.themes=(planKtpThemes(grade)||[]).map(t=>({id:t.id,theme:t.theme||'',order:t.order||0}));
-  S.ktpSettings.preview=[];
-  renderKtpSettingsModal();
-}
-function ktpSetTheme(i,val){let t=S.ktpSettings.themes[i];if(t)t.theme=(val||'').trim();}
-function ktpMoveTheme(i,dir){let arr=S.ktpSettings.themes;let j=i+dir;if(j<0||j>=arr.length)return;[arr[i],arr[j]]=[arr[j],arr[i]];renderKtpSettingsModal();}
-function ktpDeleteTheme(i){S.ktpSettings.themes.splice(i,1);renderKtpSettingsModal();}
-function ktpAddTheme(){
-  let el=document.getElementById('ktp-new-theme');if(!el)return;
-  let val=(el.value||'').trim();if(!val)return;
-  S.ktpSettings.themes.push({id:null,theme:val,order:S.ktpSettings.themes.length+1});
-  el.value='';renderKtpSettingsModal();
-}
-function ktpParsePaste(){
-  let el=document.getElementById('ktp-paste');if(!el)return;
-  S.ktpSettings.paste=el.value||'';
-  S.ktpSettings.preview=ktpParseText(S.ktpSettings.paste);
-  renderKtpSettingsModal();
-}
-function ktpClearPaste(){let el=document.getElementById('ktp-paste');if(el)el.value='';S.ktpSettings.paste='';S.ktpSettings.preview=[];renderKtpSettingsModal();}
-function ktpClearPreview(){S.ktpSettings.preview=[];renderKtpSettingsModal();}
-function ktpImportPreview(){
-  let s=S.ktpSettings;if(!s.preview||!s.preview.length){alert('Нет тем для импорта.');return}
-  let count=s.preview.length;
-  if(!confirm('Добавить '+count+' тем в КТП «'+s.grade+' класс»? Существующие темы останутся без изменений.'))return;
-  let year=s.year||planYear();let grade=+s.grade;
-  if(!grade){alert('Выберите параллель.');return}
-  let base=0;
-  (D.planKtp||[]).filter(k=>k.academicYear===year&&k.gradeNumber===grade).forEach(k=>{if((k.order||0)>base)base=k.order||0;});
-  s.preview.forEach(theme=>{base++;D.planKtp.push({id:uid(),academicYear:year,gradeNumber:grade,theme:theme,order:base});});
-  save();
-  s.preview=[];s.paste='';let el=document.getElementById('ktp-paste');if(el)el.value='';
-  closeModal();render();
-  alert('Импортировано тем: '+count+'. КТП для '+grade+' классов обновлено.');
-}
-function ktpParseText(text){
-  if(!text)return[];
-  return String(text).replace(/\r\n/g,'\n').replace(/\r/g,'\n').split('\n').map(l=>l.split('\t')[0].trim()).filter(t=>t.length>0);
-}
-function ktpSave(){
-  let s=S.ktpSettings;if(!s||!s.grade)return;
-  let year=s.year||planYear();let grade=+s.grade;
-  let keepIds=new Set();s.themes.forEach(t=>{if(t.id)keepIds.add(t.id);});
-  let removed=D.planKtp.filter(k=>k.academicYear===year&&k.gradeNumber===grade&&!keepIds.has(k.id));
-  let removedIds=new Set(removed.map(k=>k.id));
-  D.planKtp=D.planKtp.filter(k=>!(k.academicYear===year&&k.gradeNumber===grade&&!keepIds.has(k.id)));
-  let classIds=new Set(D.classes.filter(c=>c.gradeNumber===grade).map(c=>c.id));
-  D.planStatus=(D.planStatus||[]).filter(x=>!(removedIds.has(x.ktpId)&&classIds.has(x.classId)));
-  let order=0;s.themes.forEach(t=>{
-   order++;
-   let theme=(t.theme||'').trim();if(!theme)return;
-   if(t.id){let k=D.planKtp.find(x=>x.id===t.id);if(k){k.theme=theme;k.order=order;}}
-   else D.planKtp.push({id:uid(),academicYear:year,gradeNumber:grade,theme:theme,order:order});
-  });
-  save();closeModal();render();
-  alert('КТП для '+grade+' классов сохранено.');
-}
-
-/* ---- Федеральное КТП ---- */
-function openFederalKtpImport(){
-  let s=S.ktpSettings||{};
-  let grade=s.grade||0;
-  let grades=[...new Set((D.federalKtp||[]).map(k=>k.gradeNumber).filter(Boolean).concat(planClasses().map(c=>c.gradeNumber).filter(Boolean)))].sort((a,b)=>a-b);
-  let gradeOpts=grades.map(g=>'<option value="'+g+'"'+(grade==g?' selected':'')+'>'+g+' класс'+(g!==1?'ы':'')+'</option>').join('');
-  let subjects=[...new Set((D.federalKtp||[]).filter(k=>k.gradeNumber===grade).map(k=>k.subject))];
-  let subjOpts=subjects.map(sj=>'<option value="'+e(sj)+'">'+e(sj)+'</option>').join('');
-  let selSubj=subjects[0]||'';
-  let ftps=(D.federalKtp||[]).filter(k=>k.gradeNumber===grade&&k.subject===selSubj);
-  let listHtml=ftps.length?ftps.map(k=>'<tr><td>'+e(k.name||'Без названия')+'</td><td class="numcol">'+(k.hours||0)+'</td><td class="numcol">'+(k.themes?k.themes.length:0)+'</td><td style="width:200px"><button class="plan-act" onclick="previewFederalKtp(\''+k.id+'\')">Предпросмотр</button> <button class="plan-act primary" onclick="importFederalKtp(\''+k.id+'\')">Импортировать</button></td></tr>').join(''):'<tr><td colspan="4" class="empty small">Для выбранной параллели и предмета готовых федеральных КТП нет.</td></tr>';
-  setModalHtml('Импорт федерального КТП',
-   '<label>Параллель</label><select id="fktp-grade" onchange="fktpChangeGrade()">'+gradeOpts+'</select>'+
-   '<label>Предмет</label><select id="fktp-subject" onchange="fktpChangeSubject()">'+subjOpts+'</select>'+
-   '<table class="table"><thead><tr><th>Название КТП</th><th class="numcol" style="width:80px">Часов</th><th class="numcol" style="width:80px">Тем</th><th style="width:200px"></th></tr></thead><tbody id="fktp-list">'+listHtml+'</tbody></table>'+
-   '<div class="toolbar" style="margin-top:14px"><button class="primary" onclick="openAddFederalKtp()">＋ Добавить своё КТП</button> <button onclick="closeModal()">Закрыть</button></div>',true);
-}
-function fktpChangeGrade(){
-  let el=document.getElementById('fktp-grade');if(!el)return;
-  let grade=+el.value;
-  let subjects=[...new Set((D.federalKtp||[]).filter(k=>k.gradeNumber===grade).map(k=>k.subject))];
-  let subjEl=document.getElementById('fktp-subject');
-  if(!subjEl)return;
-  subjEl.innerHTML=subjects.map(sj=>'<option value="'+e(sj)+'">'+e(sj)+'</option>').join('');
-  fktpChangeSubject();
-}
-function fktpChangeSubject(){
-  let gradeEl=document.getElementById('fktp-grade');let subjEl=document.getElementById('fktp-subject');
-  if(!gradeEl||!subjEl)return;
-  let grade=+gradeEl.value;let subject=subjEl.value;
-  let ftps=(D.federalKtp||[]).filter(k=>k.gradeNumber===grade&&k.subject===subject);
-  let listHtml=ftps.length?ftps.map(k=>'<tr><td>'+e(k.name||'Без названия')+'</td><td class="numcol">'+(k.hours||0)+'</td><td class="numcol">'+(k.themes?k.themes.length:0)+'</td><td style="width:200px"><button class="plan-act" onclick="previewFederalKtp(\''+k.id+'\')">Предпросмотр</button> <button class="plan-act primary" onclick="importFederalKtp(\''+k.id+'\')">Импортировать</button></td></tr>').join(''):'<tr><td colspan="4" class="empty small">Для выбранной параллели и предмета готовых федеральных КТП нет.</td></tr>';
-  document.getElementById('fktp-list').innerHTML=listHtml;
-}
-function previewFederalKtp(id){
-  let k=(D.federalKtp||[]).find(x=>x.id===id);if(!k)return;
-  let rows=(k.themes||[]).map((t,i)=>'<tr><td class="numcol">'+(i+1)+'</td><td>'+e(t.theme||'')+'</td></tr>').join('');
-  setModalHtml('Предпросмотр КТП: '+e(k.name||'Без названия'),
-   '<table class="table plan-ktp-preview"><thead><tr><th class="numcol" style="width:44px">№</th><th>Тема</th></tr></thead><tbody>'+rows+'</tbody></table>'+
-   '<p class="muted small">Часов: '+(k.hours||0)+' · Тем: '+(k.themes?k.themes.length:0)+'</p>'+
-   '<div class="toolbar" style="margin-top:14px"><button class="primary" onclick="importFederalKtp(\''+id+'\')">Импортировать</button> <button onclick="openFederalKtpImport()">Назад</button></div>',true);
-}
-function importFederalKtp(id){
-  let k=(D.federalKtp||[]).find(x=>x.id===id);if(!k)return;
-  let s=S.ktpSettings||{};
-  let year=s.year||planYear();let grade=+s.grade;
-  if(!grade){alert('Выберите параллель.');return}
-  let toRemove=D.planKtp.filter(x=>x.academicYear===year&&x.gradeNumber===grade&&x.sourceFederal===id);
-  let removedIds=new Set(toRemove.map(x=>x.id));
-  let classIds=new Set(D.classes.filter(c=>c.gradeNumber===grade).map(c=>c.id));
-  D.planKtp=D.planKtp.filter(x=>!(x.academicYear===year&&x.gradeNumber===grade&&x.sourceFederal===id));
-  D.planStatus=(D.planStatus||[]).filter(x=>!(removedIds.has(x.ktpId)&&classIds.has(x.classId)));
-  let base=0;
-  (D.planKtp||[]).filter(k2=>k2.academicYear===year&&k2.gradeNumber===grade).forEach(k2=>{if((k2.order||0)>base)base=k2.order||0;});
-  (k.themes||[]).forEach((t,i)=>{base++;D.planKtp.push({id:uid(),academicYear:year,gradeNumber:grade,theme:t.theme||'',order:base,sourceFederal:id,subject:k.subject});});
-  save();
-  closeModal();render();
-  alert('Импортировано тем: '+(k.themes?k.themes.length:0)+'. КТП для '+grade+' классов обновлено.');
-}
-
-/* ---- Автоматическое проставление дат ---- */
-function openPlanDates(classId){
-  let c=C(classId);if(!c)return;
-  let cal=D.planCalendar[classId]||{academicYear:planYear(),startDate:'',endDate:'',lessonDays:[0,1,2,3,4],holidays:[],extraDays:[]};
-  let daysHtml=['Пн','Вт','Ср','Чт','Пт','Сб','Вс'].map((d,i)=>'<label style="display:inline-block;margin:0 8px"><input type="checkbox" value="'+i+'"'+(cal.lessonDays&&cal.lessonDays.includes(i)?' checked':'')+' style="width:auto"> '+d+'</label>').join('');
-  let holidaysHtml=(cal.holidays||[]).map((h,i)=>'<tr><td><input type="text" value="'+e(h.name||'')+'" style="width:140px" onchange="planEditHoliday(\''+classId+'\','+i+',\'name\',this.value)"></td><td><input type="date" value="'+e(h.startDate||'')+'" style="width:120px" onchange="planEditHoliday(\''+classId+'\','+i+',\'startDate\',this.value)"></td><td><input type="date" value="'+e(h.endDate||'')+'" style="width:120px" onchange="planEditHoliday(\''+classId+'\','+i+',\'endDate\',this.value)"></td><td><button class="plan-act danger" onclick="planDeleteHoliday(\''+classId+'\','+i+')">✕</button></td></tr>').join('');
-  let extraHtml=(cal.extraDays||[]).map((d,i)=>'<tr><td><input type="text" value="'+e(d.name||'')+'" style="width:140px" onchange="planEditExtraDay(\''+classId+'\','+i+',\'name\',this.value)"></td><td><input type="date" value="'+e(d.date||'')+'" style="width:120px" onchange="planEditExtraDay(\''+classId+'\','+i+',\'date\',this.value)"></td><td><button class="plan-act danger" onclick="planDeleteExtraDay(\''+classId+'\','+i+')">✕</button></td></tr>').join('');
-  setModalHtml('Проставить даты — '+e(c.name),
-   '<label>Начало учебного года</label><input type="date" id="pd-start" value="'+e(cal.startDate||'')+'" onchange="planEditCalendar(\''+classId+'\',\'startDate\',this.value)">'+
-   '<label>Окончание учебного года</label><input type="date" id="pd-end" value="'+e(cal.endDate||'')+'" onchange="planEditCalendar(\''+classId+'\',\'endDate\',this.value)">'+
-   '<label>Дни проведения уроков</label><div style="margin-bottom:8px">'+daysHtml+'</div>'+
-   '<div class="toolbar" style="margin-top:4px;gap:4px">'+['Пн','Вт','Ср','Чт','Пт','Сб','Вс'].map((d,i)=>'<button class="plan-act plan-day-toggle'+(cal.lessonDays&&cal.lessonDays.includes(i)?' primary':'')+'" onclick="planToggleLessonDay(\''+classId+'\','+i+')">'+d+'</button>').join('')+'</div>'+
-   '<label>Каникулы и неучебные периоды</label>'+
-   '<table class="table"><thead><tr><th>Название</th><th class="numcol" style="width:120px">Начало</th><th class="numcol" style="width:120px">Окончание</th><th style="width:56px"></th></tr></thead><tbody id="pd-holidays">'+holidaysHtml+'</tbody></table>'+
-   '<div class="toolbar" style="margin-top:6px"><button class="plan-act" onclick="planAddHoliday(\''+classId+'\')">＋ Период каникул</button></div>'+
-   '<label>Дополнительные неучебные дни</label>'+
-   '<table class="table"><thead><tr><th>Название</th><th class="numcol" style="width:120px">Дата</th><th style="width:56px"></th></tr></thead><tbody id="pd-extra">'+extraHtml+'</tbody></table>'+
-   '<div class="toolbar" style="margin-top:6px"><button class="plan-act" onclick="planAddExtraDay(\''+classId+'\')">＋ Неучебный день</button></div>'+
-   '<div class="toolbar" style="margin-top:14px"><button class="primary" onclick="planCalculateDates(\''+classId+'\')">Рассчитать даты</button> <button onclick="closeModal()">Отмена</button></div>',true);
-}
-function planEditCalendar(classId,key,value){let cal=D.planCalendar[classId]||{};cal[key]=value;D.planCalendar[classId]=cal;save();}
-function planToggleLessonDay(classId,day){let cal=D.planCalendar[classId]||{};cal.lessonDays=cal.lessonDays||[];let idx=cal.lessonDays.indexOf(day);if(idx>=0)cal.lessonDays.splice(idx,1);else cal.lessonDays.push(day);cal.lessonDays.sort((a,b)=>a-b);D.planCalendar[classId]=cal;save();openPlanDates(classId);}
-function planAddHoliday(classId){let cal=D.planCalendar[classId]||{};cal.holidays=cal.holidays||[];cal.holidays.push({name:'Каникулы',startDate:'',endDate:''});D.planCalendar[classId]=cal;save();openPlanDates(classId);}
-function planDeleteHoliday(classId,i){let cal=D.planCalendar[classId]||{};if(!cal.holidays)return;cal.holidays.splice(i,1);D.planCalendar[classId]=cal;save();openPlanDates(classId);}
-function planEditHoliday(classId,i,key,value){let cal=D.planCalendar[classId]||{};if(!cal.holidays)return;cal.holidays[i][key]=value;D.planCalendar[classId]=cal;save();}
-function planAddExtraDay(classId){let cal=D.planCalendar[classId]||{};cal.extraDays=cal.extraDays||[];cal.extraDays.push({name:'Неучебный день',date:''});D.planCalendar[classId]=cal;save();openPlanDates(classId);}
-function planDeleteExtraDay(classId,i){let cal=D.planCalendar[classId]||{};if(!cal.extraDays)return;cal.extraDays.splice(i,1);D.planCalendar[classId]=cal;save();openPlanDates(classId);}
-function planEditExtraDay(classId,i,key,value){let cal=D.planCalendar[classId]||{};if(!cal.extraDays)return;cal.extraDays[i][key]=value;D.planCalendar[classId]=cal;save();}
-
-function planCalculateDates(classId){
-  let c=C(classId);if(!c)return;
-  let cal=D.planCalendar[classId]||{};
-  let ls=planLessonsFor(classId);
-  if(!ls.length){alert('Нет уроков в планировании для класса '+c.name+'.');return}
-  if(!cal.startDate||!cal.endDate){alert('Укажите начало и окончание учебного года.');return}
-  if(!cal.lessonDays||!cal.lessonDays.length){alert('Выберите хотя бы один день недели для уроков.');return}
-  // Build set of blocked dates
-  let blocked=new Set();
-  (cal.holidays||[]).forEach(h=>{if(!h.startDate||!h.endDate)return;let d=new Date(h.startDate);let end=new Date(h.endDate);while(d<=end){blocked.add(d.toISOString().slice(0,10));d.setDate(d.getDate()+1);}});
-  (cal.extraDays||[]).forEach(d=>{if(d.date)blocked.add(d.date);});
-  // Generate valid school days
-  let start=new Date(cal.startDate);let end=new Date(cal.endDate);
-  let validDays=[];
-  let d=new Date(start);
-  while(d<=end){
-    let day=(d.getDay()+6)%7;let iso=d.toISOString().slice(0,10);
-    if(cal.lessonDays.includes(day)&&!blocked.has(iso))validDays.push(iso);
-    d.setDate(d.getDate()+1);
-  }
-  // Check lesson count warning
-  let nLessons=ls.length;
-  let warn='';
-  if(nLessons!==34&&nLessons!==68){
-    warn='В планировании обнаружено '+nLessons+' урока. Стандартная годовая нагрузка составляет 34 или 68 часов. Проверьте количество тем в КТП. Даты будут проставлены для всех имеющихся уроков.';
-  }
-  let undistributed=nLessons>validDays.length?nLessons-validDays.length:0;
-  if(undistributed>0){
-    warn+='\nДопустимых учебных дат не хватает: '+undistributed+' уроков останутся без даты.';
-  }
-  // Distribute
-  let assignments=[];
-  for(let i=0;i<ls.length;i++){
-    let date=validDays[i]||'';
-    assignments.push({lessonId:ls[i].id,date:date,topic:ls[i].topic});
-  }
-  // Preview
-  let previewRows=assignments.map(a=>'<tr><td class="numcol">'+(a.lessonId&&assignments.indexOf(a)+1)+'</td><td>'+(a.date?fmtDate(a.date):'<span class="muted">—</span>')+'</td><td>'+e(a.topic||'')+'</td></tr>').join('');
-  S.planDatesPreview={classId:classId,assignments:assignments,validDays:validDays,lessons:ls.length,distributed:validDays.length<ls.length?validDays.length:ls.length,undistributed:undistributed,warn:warn};
-  let html='<div style="max-height:400px;overflow:auto"><table class="table plan-dates-preview"><thead><tr><th class="numcol" style="width:44px">№</th><th class="numcol" style="width:120px">Дата</th><th>Тема урока</th></tr></thead><tbody>'+previewRows+'</tbody></table></div>'+
-   '<p class="muted small">Тем: '+ls.length+' · Рассчитано дат: '+(validDays.length<ls.length?validDays.length:ls.length)+' · Нераспределённых: '+undistributed+'</p>'+
-   (warn?'<div class="notice" style="margin-top:8px">'+e(warn.replace(/\n/g,'<br>'))+'</div>':'')+
-   '<div class="toolbar" style="margin-top:14px"><button class="primary" onclick="planApplyDatesPreview()">Применить даты</button> <button onclick="openPlanDates(\''+classId+'\')">Изменить настройки</button> <button onclick="closeModal()">Отмена</button></div>';
-  setModalHtml('Предпросмотр дат — '+e(c.name),html,true);
-}
-function planApplyDatesPreview(){
-  let p=S.planDatesPreview;if(!p)return;
-  let cid=p.classId;
-  let applied=0;
-  p.assignments.forEach(a=>{
-    let l=(D.planLessons||[]).find(x=>x.id===a.lessonId);
-    if(l){l.date=a.date||'';applied++;}
-  });
-  save();
-  S.planDatesPreview=null;
-  closeModal();
-  render();
-  alert('Даты проставлены для '+applied+' уроков.');
-}
-
-/* ---- поурочное планирование ---- */
-function planLessonsBlock(){
-  let cid=S.planClassId||null;
-  let classes=planClasses();
-  if(!classes.length){
-    return '<div class="card empty">Нет классов для учебного года «'+e(planYear())+'».</div>';
-  }
-  if(!cid||!C(cid)){S.planClassId=classes[0].id;cid=S.planClassId;}
-  let c=C(cid);
-  let conf=planConf();
-  let ls=planLessonsFor(c.id);
-  let cols=[{key:'num',label:'№',w:conf.widths.num},{key:'date',label:'Дата',w:conf.widths.date},{key:'topic',label:'Тема урока',w:conf.widths.topic}];
-  if(conf.visible.materials!==false)cols.push({key:'materials',label:'Материалы',w:conf.widths.materials});
-  if(conf.visible.note!==false)cols.push({key:'note',label:'Примечание',w:conf.widths.note});
-  cols.push({key:'act',label:'',w:70});
-  let colHtml=cols.map(col=>'<col style="width:'+col.w+'px">').join('');
-  let headHtml='<tr>'+cols.map(col=>'<th class="plan-col-'+col.key+'">'+(col.label?e(col.label):'')+'</th>').join('')+'</tr>';
-  let body='',prevMonth=null,showedNoDate=false;
-  ls.forEach((l,i)=>{
-    let month=l.date?fmtDate(l.date).slice(3):null;
-    if(month&&month!==prevMonth){
-      prevMonth=month;body+='<tr><td class="plan-sep" colspan="'+(cols.length-1)+'">'+e(monthNames[+month.split('.')[0]-1]+' '+month.split('.')[1])+'</td><td></td></tr>';
-    }else if(!month&&!showedNoDate){
-      showedNoDate=true;body+='<tr><td class="plan-sep" colspan="'+(cols.length-1)+'">Без даты</td><td></td></tr>';
-    }
-    body+=planLessonRow(l,c,i+1,cols);
-  });
-  return '<div class="plan-block" id="plan-block2">'+
-   '<div class="top"><div><h2>Индивидуальное поурочное планирование</h2><div class="muted small">'+e(c.name)+' · '+e(planYear())+'</div></div>'+
-   '<div class="toolbar">'+
-    '<label>Класс</label><select onchange="planSelectClass(this.value)">'+classes.map(x=>'<option value="'+x.id+'"'+(cid===x.id?' selected':'')+'>'+e(x.name)+'</option>').join('')+'</select>'+
-    '<button onclick="planAddLesson(\''+c.id+'\')">＋ Урок</button>'+
-    '<button onclick="planAddEmptyRows(\''+c.id+'\')">＋ Пустые строки</button>'+
-    '<button onclick="openPlanSettings()">Настройки таблицы</button>'+
-    '<button onclick="openPlanDates(\''+c.id+'\')">Проставить даты</button>'+
-    '<button class="primary" onclick="openFederalProgramImport()">Импортировать федеральную программу</button>'+
-   '</div></div>'+
-   '<div class="plan-table-wrap"><table class="table plan-lessons-table">'+colHtml+headHtml+'<tbody>'+body+'</tbody></table></div>'+
-   '<div class="muted small" style="margin-top:6px">Всего уроков: '+ls.length+'</div>'+
-   '</div>';
-}
-const monthNames=['Январь','Февраль','Март','Апрель','Май','Июнь','Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'];
-function planLessonRow(l,c,n,cols){
-  let pe=S.planEdit;
-  let ed=pe&&pe.lessonId===l.id;
-  let rowClass='plan-lesson-row'+(l.date?'':' nodate');
-  let cells='';
-  cols.forEach(col=>{
-    if(col.key==='num'){cells+='<td class="plan-col-num numcol">'+n+'</td>';return}
-    if(col.key==='act'){
-      cells+='<td class="plan-col-act"><div class="plan-actions">'+
-       (l.date?'<button class="plan-act" onclick="event.stopPropagation();planMoveLesson(\''+l.id+'\',-1)" title="Выше">↑</button>':'')+
-       (l.date?'<button class="plan-act" onclick="event.stopPropagation();planMoveLesson(\''+l.id+'\',1)" title="Ниже">↓</button>':'')+
-       '<button class="plan-act" onclick="event.stopPropagation();planDuplicateLesson(\''+l.id+'\')" title="Дублировать">⧉</button>'+
-       '<button class="plan-act danger" onclick="event.stopPropagation();planDeleteLesson(\''+l.id+'\')" title="Удалить">✕</button>'+
-       '</div></td>';return
-    }
-    let cls='plan-col-'+col.key;
-    let value=l[col.key]||'';
-    if(ed&&pe.field===col.key){
-      if(col.key==='date'){cells+='<td class="'+cls+'"><input type="date" class="plan-inline" value="'+e(value)+'" onblur="planSaveCell(\''+l.id+'\',\''+col.key+'\',this.value)" onkeydown="if(event.key===Enter)planSaveCell(\''+l.id+'\',\''+col.key+'\',this.value)"></td>';}
-      else{cells+='<td class="'+cls+'"><input class="plan-inline" value="'+e(value)+'" onblur="planSaveCell(\''+l.id+'\',\''+col.key+'\',this.value)" onkeydown="if(event.key===Enter)planSaveCell(\''+l.id+'\',\''+col.key+'\',this.value)"></td>';}
-      return;
-    }
-    if(col.key==='date'){cells+='<td class="'+cls+' click" onclick="planEditCell(\''+l.id+'\',\''+col.key+'\')">'+(value?fmtDate(value):'<span class="muted">—</span>')+'</td>';}
-    else if(col.key==='materials'){
-      let html='',ids=l.materials||[];
-      ids.forEach(mid=>{let m=M(mid);if(!m)return;html+='<span class="plan-mat">'+matIconOf(m)+' '+e(m.filename)+'<button onclick="event.stopPropagation();planOpenMaterial(\''+mid+'\')" title="Открыть">🔍</button><button class="danger" onclick="event.stopPropagation();planDetachMaterial(\''+l.id+'\',\''+mid+'\')" title="Убрать">✕</button></span>'});
-      html+='<button class="plan-attach" onclick="event.stopPropagation();planOpenAttach(\''+l.id+'\')">＋ Прикрепить</button>';
-      cells+='<td class="'+cls+' plan-mat-cell">'+(html||'<span class="muted">—</span>')+'</td>';
-    }else{cells+='<td class="'+cls+' click" onclick="planEditCell(\''+l.id+'\',\''+col.key+'\')">'+(value?e(value):'<span class="muted">—</span>')+'</td>';}
-  });
-  return '<tr class="'+rowClass+'">'+cells+'</tr>';
-}
-function planEditCell(lessonId,field){S.planEdit={lessonId,field};render();}
-function planSaveCell(lessonId,field,value){
-  let l=(D.planLessons||[]).find(x=>x.id===lessonId);if(!l){S.planEdit=null;render();return}
-  l[field]=(value||'').trim();
-  if(field==='date'&&l[field]==='')delete l[field];
-  save();S.planEdit=null;render();
-}
-function planAddLesson(classId){
-  D.planLessons.push({id:uid(),classId,date:'',topic:'',note:'',materials:[],order:planNextOrder(classId)});
-  save();render();
-}
-function planAddEmptyRows(classId){
-  let n=+prompt('Сколько пустых строк добавить?','5')||0;if(!n)return;
-  for(let i=0;i<n;i++)D.planLessons.push({id:uid(),classId,date:'',topic:'',note:'',materials:[],order:planNextOrder(classId)});
-  save();render();
-}
-function planDuplicateLesson(id){
-  let orig=(D.planLessons||[]).find(x=>x.id===id);if(!orig)return;
-  let copy={id:uid(),classId:orig.classId,date:'',topic:orig.topic,note:orig.note,materials:(orig.materials||[]).slice(),order:planNextOrder(orig.classId)};
-  let arr=D.planLessons;let i=arr.findIndex(x=>x.id===id);arr.splice(i+1,0,copy);
-  save();render();
-}
-function planDeleteLesson(id){
-  if(!confirm('Удалить урок из плана?'))return;
-  D.planLessons=(D.planLessons||[]).filter(x=>x.id!==id);save();render();
-}
-function planMoveLesson(id,dir){
-  let cid=S.planClassId;let ls=planLessonsFor(cid);let i=ls.findIndex(x=>x.id===id);let j=i+dir;if(j<0||j>=ls.length)return;
-  let o=ls[i].order||0;ls[i].order=ls[j].order;ls[j].order=o;save();render();
-}
-
-/* ---- материалы урока ---- */
-function planOpenAttach(lessonId){
-  let l=(D.planLessons||[]).find(x=>x.id===lessonId);if(!l)return;
-  l.materials=l.materials||[];
-  let have=l.materials.map(mid=>M(mid)).filter(Boolean);
-  let body='<div class="toolbar" style="margin-bottom:10px;flex-wrap:wrap">'+
-   '<button onclick="document.getElementById(\'pl-upload\').click()">Загрузить файл</button>'+
-   '<input id="pl-upload" type="file" multiple hidden onchange="planUploadFiles(\''+lessonId+'\',this)">'+
-   '<button onclick="planOpenAddLink(\''+lessonId+'\')">🔗 Ссылка</button>'+
-   '<button onclick="planPickLibrary(\''+lessonId+'\')">Из библиотеки</button>'+
-   '</div>'+
-   '<div class="materials-list">'+have.map(m=>'<div class="m"><span>'+matIconOf(m)+' '+e(m.filename)+'</span><span class="toolbar" style="flex:0"><button onclick="planOpenMaterial(\''+m.id+'\')">Открыть</button><button onclick="planDownloadMaterial(\''+m.id+'\')">⬇ Скачать</button><button class="danger" onclick="planDetachMaterial(\''+lessonId+'\',\''+m.id+'\')">Убрать</button></span></div>').join('')||'<div class="empty small">Материалов нет</div>'+
-   '</div>';
-  setModalHtml('Материалы урока',body);
-}
-async function planUploadFiles(lessonId,input){
-  let l=(D.planLessons||[]).find(x=>x.id===lessonId);if(!l)return;
-  l.materials=l.materials||[];
-  for(let f of input.files){
-    let mid=uid();await fileStorePut(mid,f);
-    D.materials.push({id:mid,filename:f.name,category:C(l.classId)?C(l.classId).name:'Без категории',mimeType:f.type,size:f.size,createdAt:new Date().toISOString()});
-    l.materials.push(mid);
-  }
-  save();planOpenAttach(lessonId);
-}
-function planOpenAddLink(lessonId){
-  let l=(D.planLessons||[]).find(x=>x.id===lessonId);if(!l)return;
-  let cls=C(l.classId);
-  setModalHtml('Добавить ссылку',
-   '<label>Название</label><input id="pl-link-name" placeholder="Видео по теме">'+
-   '<label>Ссылка (URL)</label><input id="pl-link-url" placeholder="https://...">'+
-   '<label>Категория</label><input id="pl-link-cat" value="'+e(cls?cls.name:'')+'">'+
-   '<div class="toolbar" style="margin-top:14px"><button class="primary" onclick="planSaveAddLink(\''+lessonId+'\')">Добавить</button><button onclick="planOpenAttach(\''+lessonId+'\')">Отмена</button></div>');
-}
-function planSaveAddLink(lessonId){
-  let name=document.getElementById('pl-link-name').value.trim();let url=document.getElementById('pl-link-url').value.trim();
-  if(!name||!url){alert('Укажите название и ссылку.');return}
-  if(!/^https?:\/\//i.test(url))url='https://'+url;
-  let l=(D.planLessons||[]).find(x=>x.id===lessonId);if(!l)return;
-  l.materials=l.materials||[];
-  let mid=uid();D.materials.push({id:mid,filename:name,category:document.getElementById('pl-link-cat').value.trim()||'Без категории',isLink:true,url,mimeType:'',size:0,createdAt:new Date().toISOString()});
-  l.materials.push(mid);save();planOpenAttach(lessonId);
-}
-function planPickLibrary(lessonId){
-  let l=(D.planLessons||[]).find(x=>x.id===lessonId);if(!l)return;
-  let have=new Set(l.materials||[]);
-  let avail=D.materials.filter(m=>!have.has(m.id));
-  if(!avail.length){setModalHtml('Из библиотеки','<div class="empty">В библиотеке нет файлов.</div><div class="toolbar" style="margin-top:12px"><button onclick="planOpenAttach(\''+lessonId+'\')">Назад</button></div>');return}
-  setModalHtml('Выбрать из библиотеки',
-   '<div class="materials-list">'+avail.map(m=>'<label class="m" style="cursor:pointer"><span style="display:flex;align-items:center;gap:8px"><input type="checkbox" class="pll-cb" value="'+m.id+'" style="width:auto">'+matIconOf(m)+' '+e(m.filename)+' <span class="muted small">('+e(m.category||'')+')</span></span></label>').join('')+'</div>'+
-   '<div class="toolbar" style="margin-top:12px"><button class="primary" onclick="planSaveLibrary(\''+lessonId+'\')">Добавить выбранные</button><button onclick="planOpenAttach(\''+lessonId+'\')">Отмена</button></div>');
-}
-function planSaveLibrary(lessonId){
-  let l=(D.planLessons||[]).find(x=>x.id===lessonId);if(!l)return;
-  l.materials=l.materials||[];
-  document.querySelectorAll('.pll-cb').forEach(cb=>{if(cb.checked&&!l.materials.includes(cb.value))l.materials.push(cb.value)});
-  save();planOpenAttach(lessonId);
-}
-function planDetachMaterial(lessonId,mid){
-  let l=(D.planLessons||[]).find(x=>x.id===lessonId);if(!l)return;
-  l.materials=(l.materials||[]).filter(x=>x!==mid);save();planOpenAttach(lessonId);
-}
-
-/* ---- настройки ---- */
-function openPlanSettings(){
-  let conf=planConf();
-  setModalHtml('Настройки планирования',
-   '<label>Учебный год</label><input id="ps-year" value="'+e(conf.academicYear||'')+'" onchange="planConf().academicYear=this.value;save()">'+
-   '<h3>Отображаемые столбцы таблицы планирования</h3>'+
-   '<label class="attrow" style="cursor:pointer"><span>№</span> <span class="muted small">обязательный</span></label>'+
-   '<label class="attrow" style="cursor:pointer"><span>Дата</span> <span class="muted small">обязательный</span></label>'+
-   '<label class="attrow" style="cursor:pointer"><span>Тема урока</span> <span class="muted small">обязательный</span></label>'+
-   '<label class="attrow" style="cursor:pointer"><span>Материалы</span><input type="checkbox" '+(conf.visible.materials!==false?'checked':'')+' style="width:auto" onchange="planConf().visible.materials=this.checked;save();render()"></label>'+
-   '<label class="attrow" style="cursor:pointer"><span>Примечание</span><input type="checkbox" '+(conf.visible.note!==false?'checked':'')+' style="width:auto" onchange="planConf().visible.note=this.checked;save();render()"></label>'+
-   '<h3>Ширина столбцов (px)</h3>'+
-   Object.keys(conf.widths).map(k=>'<label>'+e(k)+'</label><input type="number" min="40" value="'+conf.widths[k]+'" style="width:120px" onchange="planConf().widths[\''+k+'\']=+this.value||40;save();render()">').join('')+
-    '<div class="section-sep"></div>'+
-    '<h3>Темы КТП</h3><p class="muted small">Темы КТП настраиваются отдельно через кнопку «Настроить КТП» в сводной таблице или через импорт из Word. Классы одной параллели используют общий список тем, но имеют независимые статусы прохождения.</p>'+
-   '<div class="toolbar" style="margin-top:14px"><button class="primary" onclick="closeModal()">Закрыть</button></div>');
+  let t=D.planKtp.find(k=>k.id===l.ktpId);if(!t)return '';
+  let d=l.customFields.ktpDate;
+  return '<div class="ktp-lesson"><span class="ktp-lesson-label">КТП</span><span class="ktp-chip">№ <b>'+e(l.customFields.ktpNumber)+'</b></span><span class="ktp-chip">Дата <b>'+(d?fmtDate(d):'не задана')+'</b></span>'+
+    (d&&l.date>d&&!l.cancelled?'<span class="ktp-chip late">позже плана</span>':'')+
+    '<div class="ktp-pick-full">'+e(t.theme)+'</div></div>';
 }
 
 /* ---- страница раздела ---- */
 function planningPage(){
   planDefaults();
-  let classes=planClasses();
-  let year=planYear();
-  if(!S.planClassId&&classes.length)S.planClassId=classes[0].id;
-  return '<div class="plan-wrap">'+
-   '<div class="top"><div><h1>Планирование уроков</h1><div class="muted small">Сводный обход КТП по параллелям и поурочное планирование классов · '+e(year)+'</div></div></div>'+
-   '<div class="card plan-card"><h2>Обзор прохождения КТП по параллелям</h2>'+planKtpOverview()+'</div>'+
-   '<div id="plan-anchor"></div>'+planLessonsBlock()+
-   '</div>';
-   setTimeout(()=>{let el=document.getElementById('plan-anchor');if(el&&S.planClassId){el.scrollIntoView({behavior:'smooth',block:'start'})}},0);
+  let groups=planGroups(),g=planCurrentGroup();
+  let years=planYears();
+  let top='<div class="top"><div><h1>Планирование уроков</h1><div class="muted small">Календарно-тематическое планирование и прохождение тем по классам</div></div>'+
+    (years.length>1?'<select class="pk-year" aria-label="Учебный год" onchange="S.planYear=this.value;S.planGroupKey=null;render()">'+years.map(y=>'<option'+(y===planYear()?' selected':'')+'>'+e(y)+'</option>').join('')+'</select>':'<span class="pk-year-label">'+e(planYear())+'</span>')+
+    '</div>';
+  if(!g)return '<div class="plan-wrap">'+top+'<div class="card empty">Для учебного года «'+e(planYear())+'» нет классов. Создайте классы в боковой панели «Классы и группы».</div></div>';
+  S.planGroupKey=g.key;
+  let multiSubject=new Set(groups.map(x=>planNorm(x.subject))).size>1;
+  let tabs='<div class="pk-groups" role="tablist" aria-label="Параллель">'+groups.map(x=>'<button type="button" role="tab" aria-selected="'+(x.key===g.key)+'" class="pk-group'+(x.key===g.key?' on':'')+'" onclick="planSelectGroup(this.dataset.key)" data-key="'+e(x.key)+'"><b>'+x.grade+' класс</b><span>'+e(multiSubject?(x.subject||'без предмета'):(x.classes.map(c=>c.name).join(' · ')||'нет классов'))+'</span></button>').join('')+'</div>';
+  let themes=planThemes(g);
+  if(!themes.length){
+    return '<div class="plan-wrap">'+top+tabs+'<div class="card pk-card pk-empty">'+icon('planning','pk-empty-icon')+
+      '<h2>КТП для '+g.grade+' классов'+(g.subject?' · '+e(g.subject):'')+' пока нет</h2>'+
+      '<p class="muted">Темы добавляются один раз и сразу появляются у всей параллели'+(g.classes.length?': '+g.classes.map(c=>e(c.name)).join(', '):'')+'. Даты настраиваются отдельно для каждого класса.</p>'+
+      '<div class="toolbar"><button class="primary" onclick="openKtpImport()">Импортировать федеральное КТП</button><button onclick="openKtpEditor()">Ввести темы вручную</button></div></div></div>';
+  }
+  return '<div class="plan-wrap">'+top+tabs+
+    '<section class="card pk-card" id="pk-compare">'+planCompareHtml(g,themes)+'</section>'+
+    '<section class="card pk-card" id="pk-ktp">'+planKtpHtml(g,themes)+'</section>'+
+    '</div>';
+}
+function planSelectGroup(key){S.planGroupKey=key;S.planScroll=null;render()}
+function planSelectClass(id){S.planClassId=id;render()}
+
+/* ---- блок 1: сравнение классов ---- */
+function planStatusPill(s){
+  if(s.late)return '<span class="pk-pill bad">отстаёт: '+s.late+'</span>';
+  if(!s.dated)return '<span class="pk-pill">даты не заданы</span>';
+  if(s.ahead)return '<span class="pk-pill ok">опережает: '+s.ahead+'</span>';
+  return '<span class="pk-pill ok">по плану</span>';
+}
+function planSetFilter(f){S.planFilter=f;S.planScroll=0;planRefreshCompare()}
+function planRefreshCompare(){
+  let box=document.getElementById('pk-compare'),g=planCurrentGroup();
+  if(!box||!g)return;
+  box.innerHTML=planCompareHtml(g,planThemes(g));
+  planAfterRender();
+}
+function planCompareHtml(g,themes){
+  if(!g.classes.length)return '<h2>Сравнение классов</h2><div class="empty">В этой параллели нет классов с предметом «'+e(g.subject)+'». Проверьте предмет и учебный год в настройках класса.</div>';
+  let stats=g.classes.map(c=>planClassStats(themes,c));
+  let summary='<div class="pk-summary">'+stats.map(s=>{
+    let planPct=Math.round(s.due/s.total*100);
+    return '<div class="pk-stat"><div class="pk-stat-top"><b>'+e(s.c.name)+'</b>'+planStatusPill(s)+'</div>'+
+      '<div class="pk-stat-num">'+s.done+'<span> из '+s.total+' тем · '+s.pct+'%</span></div>'+
+      '<div class="pk-bar" title="Пройдено '+s.done+', по КТП к сегодняшнему дню — '+s.due+'"><i style="width:'+s.pct+'%"></i>'+(s.dated?'<u style="left:'+planPct+'%"></u>':'')+'</div>'+
+      '<div class="pk-stat-foot">'+(s.dated?'по плану к сегодня: '+s.due:'отметка плана появится после дат')+'</div></div>';
+  }).join('')+'</div>';
+  let filter=S.planFilter||'all';
+  let rows=themes.map((t,i)=>({t,i,cells:stats.map(s=>s.cells[i])})).filter(r=>{
+    let done=r.cells.filter(x=>x.state==='done').length;
+    if(filter==='open')return done<r.cells.length;
+    if(filter==='diff')return done>0&&done<r.cells.length;
+    return true;
+  });
+  let filters=[['all','Все темы'],['open','Не пройденные'],['diff','Расхождения']].map(f=>'<button type="button" class="'+(filter===f[0]?'on':'')+'" aria-pressed="'+(filter===f[0])+'" onclick="planSetFilter(\''+f[0]+'\')">'+f[1]+'</button>').join('');
+  let legend='<div class="pk-legend"><span><i class="s-done">✓</i>пройдено</span><span><i class="s-planned">◷</i>урок запланирован</span><span><i class="s-late">!</i>срок по КТП прошёл</span><span><i class="s-pending"></i>впереди</span></div>';
+  let body=rows.map(r=>'<tr data-open="'+(r.cells.some(x=>x.state!=='done')?1:0)+'"><th scope="row" class="pk-theme"><span class="pk-num">'+(r.i+1)+'</span><span>'+e(r.t.theme)+'</span></th>'+
+    r.cells.map((x,j)=>{
+      let c=g.classes[j];
+      let mark={done:'✓',planned:'◷',late:'!',current:'●',pending:''}[x.state];
+      let text=x.date?fmtDateShort(x.date):(x.manual&&x.state==='done'?'отмечено':'');
+      let title=c.name+' · '+PLAN_STATE_LABEL[x.state]+(x.ktpDate?' · по КТП '+fmtDate(x.ktpDate):'')+(x.lessons.length?' · нажмите, чтобы открыть урок':x.state==='done'?' · нажмите, чтобы снять отметку':' · нажмите, чтобы отметить пройденной');
+      return '<td><button type="button" class="pk-cell s-'+x.state+'" title="'+e(title)+'" aria-label="'+e(title)+'" onclick="planCellClick(\''+r.t.id+'\',\''+c.id+'\')">'+(mark?'<b>'+mark+'</b>':'')+'<span>'+text+'</span></button></td>';
+    }).join('')+'</tr>').join('');
+  return '<div class="pk-head"><div><h2>Сравнение классов</h2><div class="muted small">'+g.grade+' классы'+(g.subject?' · '+e(g.subject):'')+'. Пройденные темы отмечаются сами, когда проведён связанный с темой урок.</div></div><div class="pk-seg">'+filters+'</div></div>'+
+    summary+legend+
+    (rows.length?'<div class="pk-scroll" id="pk-scroll"><table class="pk-matrix" style="min-width:'+(260+g.classes.length*92)+'px"><thead><tr><th class="pk-theme">Тема по КТП</th>'+g.classes.map(c=>'<th class="pk-class">'+e(c.name)+'</th>').join('')+'</tr></thead><tbody>'+body+'</tbody></table></div>':
+      '<div class="empty">'+(filter==='diff'?'Расхождений нет — классы идут одинаково.':'Все темы пройдены.')+'</div>');
+}
+function planCellClick(ktpId,classId){
+  let x=planCell(ktpId,classId);
+  if(x.lessons.length){openLessonModal((x.lesson||x.lessons[0]).id);return}
+  let i=D.planStatus.findIndex(s=>s.ktpId===ktpId&&s.classId===classId);
+  let wasDone=i>=0&&D.planStatus[i].status==='done';
+  if(i>=0)D.planStatus.splice(i,1);
+  if(!wasDone)D.planStatus.push({ktpId,classId,status:'done'});
+  save();planRefreshCompare();
+}
+/* Положение прокрутки таблицы сохраняется; при первом открытии — к первой непройденной теме. */
+function planAfterRender(){
+  let box=document.getElementById('pk-scroll');if(!box)return;
+  if(S.planScroll==null){
+    let row=box.querySelector('tr[data-open="1"]');
+    if(row){let prev=row.previousElementSibling||row;S.planScroll=Math.max(0,prev.offsetTop-box.querySelector('thead').offsetHeight);}
+    else S.planScroll=0;
+  }
+  box.scrollTop=S.planScroll;
+  box.onscroll=()=>{S.planScroll=box.scrollTop};
+}
+
+/* ---- блок 2: КТП ---- */
+function planKtpHtml(g,themes){
+  let c=g.classes.find(x=>x.id===S.planClassId)||g.classes[0]||null;
+  if(c)S.planClassId=c.id;
+  let head='<div class="pk-head"><div><h2>Календарно-тематическое планирование</h2><div class="muted small">Список тем общий для параллели · тем: '+themes.length+'</div></div>'+
+    '<div class="toolbar"><button onclick="openKtpEditor()">Редактировать темы</button><button class="primary" onclick="openKtpImport()">Импорт федерального КТП</button></div></div>';
+  let classBar='';
+  if(c){
+    let dated=themes.filter(t=>planDate(t.id,c.id)).length;
+    classBar='<div class="pk-classbar"><div class="pk-seg" aria-label="Класс">'+g.classes.map(x=>'<button type="button" class="'+(x.id===c.id?'on':'')+'" aria-pressed="'+(x.id===c.id)+'" onclick="planSelectClass(\''+x.id+'\')">'+e(x.name)+'</button>').join('')+'</div>'+
+      '<span class="muted small" id="pk-dated">Даты заданы: '+dated+' из '+themes.length+'</span>'+
+      '<div class="toolbar"><button onclick="openPlanDates(\''+c.id+'\')">Расставить даты по расписанию</button>'+(dated?'<button onclick="planClearDates(\''+c.id+'\')">Очистить даты</button>':'')+'</div></div>';
+  }
+  let rows=themes.map((t,i)=>{
+    let en=c&&planEntry(t.id,c.id)||{};
+    let lessons=c?planLinkedLessons(t.id,c.id):[];
+    let mats=(en.materials||[]).filter(id=>M(id)).length;
+    return '<tr><td class="pk-col-num">'+(i+1)+'</td><td class="pk-col-theme">'+e(t.theme)+'</td>'+
+      (c?'<td class="pk-col-date"><input type="date" class="pk-input'+(en.date?'':' blank')+'" aria-label="Дата темы '+(i+1)+' для '+e(c.name)+'" value="'+e(en.date||'')+'" onchange="planSetDate(\''+t.id+'\',\''+c.id+'\',this)" onblur="planRefreshCompare()"></td>'+
+        '<td class="pk-col-lesson">'+(lessons.map(l=>'<button type="button" class="pk-lesson'+(lessonHasOccurred(l)?' held':'')+'" onclick="openLessonModal(\''+l.id+'\')" title="Открыть урок">'+fmtDateShort(l.date)+'</button>').join('')||'<span class="muted">—</span>')+'</td>'+
+        '<td class="pk-col-note"><input class="pk-input" placeholder="—" aria-label="Примечание" value="'+e(en.note||'')+'" onchange="planSetNote(\''+t.id+'\',\''+c.id+'\',this.value)"></td>'+
+        '<td class="pk-col-mat"><button type="button" class="pk-mat'+(mats?' has':'')+'" onclick="planOpenAttach(\''+t.id+'\',\''+c.id+'\')" title="Материалы">'+icon('materials')+(mats?'<span>'+mats+'</span>':'')+'</button></td>':'')+
+      '</tr>';
+  }).join('');
+  return head+classBar+'<div class="pk-table-wrap"><table class="pk-table'+(c?'':' noclass')+'"><thead><tr><th class="pk-col-num">№</th><th class="pk-col-theme">Тема</th>'+
+    (c?'<th class="pk-col-date">Дата · '+e(c.name)+'</th><th class="pk-col-lesson">Уроки</th><th class="pk-col-note">Примечание</th><th class="pk-col-mat" aria-label="Материалы"></th>':'')+
+    '</tr></thead><tbody>'+rows+'</tbody></table></div>';
+}
+/* Без полной перерисовки, чтобы не сбивать фокус во время ввода даты */
+function planSetDate(ktpId,classId,input){
+  planEntry(ktpId,classId,true).date=input.value||'';
+  input.classList.toggle('blank',!input.value);
+  save();
+  let themes=planThemesForClass(classId),el=document.getElementById('pk-dated');
+  if(el)el.textContent='Даты заданы: '+themes.filter(t=>planDate(t.id,classId)).length+' из '+themes.length;
+}
+function planSetNote(ktpId,classId,value){planEntry(ktpId,classId,true).note=value.trim();save()}
+function planClearDates(classId){
+  let c=C(classId);if(!c||!confirm('Очистить все даты КТП для класса '+c.name+'?'))return;
+  D.planEntries.forEach(x=>{if(x.classId===classId)x.date=''});
+  save();render();
+}
+
+/* ---- редактор тем ---- */
+function openKtpEditor(){
+  let g=planCurrentGroup();if(!g)return;
+  S.ktpEdit={key:g.key,grade:g.grade,subject:g.subject,year:planYear(),paste:'',themes:planThemes(g).map(t=>({id:t.id,theme:t.theme}))};
+  renderKtpEditor();
+}
+function renderKtpEditor(){
+  let s=S.ktpEdit;
+  let old=document.querySelector('#modal .modal'),top=old&&old.querySelector('.ktp-editor')?old.scrollTop:0;
+  let rows=s.themes.map((t,i)=>'<div class="ktp-edit-row"><span class="pk-num">'+(i+1)+'</span><input value="'+e(t.theme)+'" aria-label="Тема '+(i+1)+'" oninput="S.ktpEdit.themes['+i+'].theme=this.value">'+
+    '<button type="button" onclick="ktpMoveTheme('+i+',-1)" title="Выше"'+(i?'':' disabled')+'>↑</button><button type="button" onclick="ktpMoveTheme('+i+',1)" title="Ниже"'+(i<s.themes.length-1?'':' disabled')+'>↓</button>'+
+    '<button type="button" class="danger" onclick="ktpDeleteTheme('+i+')" title="Удалить">✕</button></div>').join('');
+  setModalHtml('Темы КТП · '+s.grade+' класс'+(s.subject?' · '+e(s.subject):''),
+    '<div class="ktp-editor">'+(rows||'<div class="muted small">Тем пока нет.</div>')+
+    '<div class="toolbar" style="margin-top:10px"><button type="button" onclick="ktpAddTheme()">＋ Добавить тему</button></div>'+
+    '<label>Вставить список из Word или Excel — каждая строка станет темой</label>'+
+    '<textarea id="ktp-paste" style="min-height:100px" oninput="S.ktpEdit.paste=this.value">'+e(s.paste)+'</textarea>'+
+    '<div class="toolbar" style="margin-top:8px"><button type="button" onclick="ktpAppendPaste()">Добавить из списка</button></div>'+
+    '<div class="toolbar ktp-editor-foot"><button class="primary" onclick="ktpSaveEditor()">Сохранить</button><button onclick="closeModal()">Отмена</button></div></div>',true);
+  let modal=document.querySelector('#modal .modal');if(modal)modal.scrollTop=top;
+}
+function ktpMoveTheme(i,dir){let a=S.ktpEdit.themes,j=i+dir;if(j<0||j>=a.length)return;[a[i],a[j]]=[a[j],a[i]];renderKtpEditor()}
+function ktpDeleteTheme(i){S.ktpEdit.themes.splice(i,1);renderKtpEditor()}
+function ktpAddTheme(){
+  S.ktpEdit.themes.push({id:null,theme:''});renderKtpEditor();
+  let inputs=document.querySelectorAll('.ktp-edit-row input');
+  if(inputs.length)inputs[inputs.length-1].focus();
+}
+function ktpParseText(text){return String(text||'').split(/\r\n|\r|\n/).map(l=>l.split('\t')[0].trim()).filter(Boolean)}
+function ktpAppendPaste(){
+  let list=ktpParseText(S.ktpEdit.paste);
+  if(!list.length){alert('Вставьте список тем в поле.');return}
+  list.forEach(theme=>S.ktpEdit.themes.push({id:null,theme}));
+  S.ktpEdit.paste='';renderKtpEditor();
+}
+/* Заменяет список тем группы. Темы с прежним id сохраняют даты, отметки и связи с уроками. */
+function planReplaceThemes(g,year,list){
+  let old=planThemes(g,year);
+  let keep=new Set(list.map(t=>t.id).filter(Boolean));
+  let removed=new Set(old.filter(t=>!keep.has(t.id)).map(t=>t.id));
+  D.planKtp=D.planKtp.filter(k=>!removed.has(k.id));
+  D.planStatus=D.planStatus.filter(x=>!removed.has(x.ktpId));
+  D.planEntries=D.planEntries.filter(x=>!removed.has(x.ktpId));
+  list.forEach((t,i)=>{
+    let k=t.id&&D.planKtp.find(x=>x.id===t.id);
+    if(k){k.theme=t.theme;k.order=i+1;}
+    else D.planKtp.push({id:uid(),academicYear:year,gradeNumber:g.grade,subject:g.subject,theme:t.theme,order:i+1});
+  });
+}
+function planUsedCount(ids){
+  let set=new Set(ids);
+  return D.lessons.filter(l=>set.has(l.ktpId)).length+D.planStatus.filter(x=>set.has(x.ktpId)).length+
+    D.planEntries.filter(x=>set.has(x.ktpId)&&(x.date||x.note||(x.materials||[]).length)).length;
+}
+function ktpSaveEditor(){
+  let s=S.ktpEdit;
+  let list=s.themes.map(t=>({id:t.id,theme:t.theme.trim()})).filter(t=>t.theme);
+  let keep=new Set(list.map(t=>t.id));
+  let removed=planThemes(s,s.year).filter(t=>!keep.has(t.id)).map(t=>t.id);
+  if(planUsedCount(removed)&&!confirm('У удаляемых тем есть даты, отметки или связанные уроки — эти данные тем пропадут (сами уроки останутся). Сохранить?'))return;
+  planReplaceThemes(s,s.year,list);
+  S.planScroll=null;
+  save();closeModal();render();
 }
 
 /* ===================== ИМПОРТ ФЕДЕРАЛЬНЫХ ПРОГРАММ ИЗ РЕПОЗИТОРИЯ =====================
@@ -609,14 +452,12 @@ async function fedLoadIndex(){
   let files;
   try{files=await fedListProgramFiles();}
   catch(err){
-    // Fallback на index.json, если GitHub API недоступен
+    // Запасной список из index.json, если GitHub API недоступен (например, исчерпан лимит запросов)
     try{
       let resp=await fetch('public/programs/index.json?t='+Date.now());
       if(!resp.ok)throw err;
-      let list=await resp.json();
-      if(Array.isArray(list))return list;
-    }catch(e2){}
-    throw err;
+      files=(await resp.json()).map(p=>'public/programs/'+p.file);
+    }catch(e2){throw err}
   }
   if(!files.length)throw new Error('В репозитории не найдено файлов программ.');
 
@@ -672,141 +513,200 @@ function fedNormalizeThemes(p){
   }).sort((a,b)=>a.order-b.order||a.theme.localeCompare(b.theme,'ru'));
 }
 
-function openFederalProgramImport(){
-  S.federalImport={programs:[],subject:'',classId:null,selectedProgramId:null,selectedProgram:null,loading:true};
-  setModalHtml('Импорт федеральной программы',
-   '<div style="display:flex;align-items:center;gap:10px;padding:20px"><span style="font-size:20px">⟳</span><div class="muted small">Загрузка программ из репозитория…</div></div>',true);
+/* ---- импорт федерального КТП — сразу на всю параллель ---- */
+let fedCache=null;
+function openKtpImport(){
+  let g=planCurrentGroup();if(!g)return;
+  S.federalImport={group:{key:g.key,grade:g.grade,subject:g.subject,classes:g.classes},year:planYear(),selected:null};
+  if(fedCache){renderKtpImport();return}
+  setModalHtml('Импорт федерального КТП','<div class="muted" style="padding:20px 0" id="fed-loading">Загрузка программ из репозитория…</div>',true);
   fedLoadIndex().then(list=>{
-    S.federalImport.loading=false;
-    S.federalImport.programs=list;
-    renderFederalImportModal();
+    fedCache=list;
+    if(document.getElementById('fed-loading'))renderKtpImport();
   }).catch(err=>{
-    S.federalImport.loading=false;
-    alert(err.message);closeModal();
+    if(document.getElementById('fed-loading')){alert(err.message);closeModal();}
   });
 }
-
-function renderFederalImportModal(){
-  if(!S.federalImport||!S.federalImport.programs){alert('Каталог программ не загружен. Откройте окно импорта снова.');closeModal();return}
-  let s=S.federalImport;
-  let programs=s.programs||[];
-  let subjects=[...new Set(programs.map(p=>p.subject))].sort();
-  let subj=s.subject||(subjects[0]||'');
-  if(!subjects.includes(subj))subj=subjects[0]||'';
-  s.subject=subj;
-  let subjOpts=subjects.map(sj=>'<option value="'+e(sj)+'"'+(sj===subj?' selected':'')+'>'+e(sj)+'</option>').join('');
-  let filtered=programs.filter(p=>p.subject===subj);
-  let grades=[...new Set(filtered.map(p=>p.grade))].sort((a,b)=>a-b);
-  let classes=planClasses().filter(c=>grades.includes(c.gradeNumber));
-  if(!s.classId&&classes.length)s.classId=classes[0].id;
-  let classOpts=classes.map(c=>'<option value="'+c.id+'"'+(s.classId===c.id?' selected':'')+'>'+e(c.name)+'</option>').join('');
-  let cls=C(s.classId);
-  let grade=cls?cls.gradeNumber:null;
-  if(!grade&&s.classId){
-    let m=String(cls?cls.name:'').match(/^(\d+)/);grade=m?+m[1]:null;
+function renderKtpImport(){
+  let s=S.federalImport,g=s.group;
+  let progs=fedCache.filter(p=>Number(p.grade)===g.grade).sort((a,b)=>(planSameSubject(b.subject,g.subject)-planSameSubject(a.subject,g.subject))||a.subject.localeCompare(b.subject,'ru'));
+  if(!s.selected){let match=progs.find(p=>planSameSubject(p.subject,g.subject));if(match)s.selected=match.id;}
+  let sel=progs.find(p=>p.id===s.selected)||null;
+  let existing=planThemes(g,s.year).length;
+  let list=progs.map(p=>'<label class="fed-item'+(p.id===s.selected?' on':'')+'"><input type="radio" name="fed-prog" '+(p.id===s.selected?'checked':'')+' onchange="S.federalImport.selected=\''+e(p.id)+'\';renderKtpImport()"><span><b>'+e(p.subject)+' · '+e(p.grade)+' класс</b><span class="muted small">'+e(p.name)+' · тем: '+p.themes.length+'</span></span></label>').join('');
+  let preview=sel?'<details class="fed-preview"><summary>Посмотреть темы</summary><ol>'+fedNormalizeThemes(sel).map(t=>'<li>'+e(t.theme)+'</li>').join('')+'</ol></details>':'';
+  setModalHtml('Импорт федерального КТП',
+    '<div class="fed-target">Темы получит вся параллель: <b>'+(g.classes.map(c=>e(c.name)).join(', ')||g.grade+' классы')+'</b>'+(g.subject?' · '+e(g.subject):'')+'</div>'+
+    (list||'<div class="empty">Для '+g.grade+' класса в репозитории нет федеральных программ.</div>')+preview+
+    (sel&&existing?'<div class="notice" style="margin-top:12px">Сейчас в КТП тем: '+existing+'. «Заменить» сохранит даты, отметки и связи с уроками у тем с совпадающими названиями.</div>':'')+
+    '<div class="toolbar" style="margin-top:14px">'+(sel?(existing?'<button class="primary" onclick="doKtpImport(\'replace\')">Заменить КТП</button><button onclick="doKtpImport(\'append\')">Добавить в конец</button>':'<button class="primary" onclick="doKtpImport(\'replace\')">Импортировать для всей параллели</button>'):'')+'<button onclick="closeModal()">Отмена</button></div>',true);
+}
+function doKtpImport(mode){
+  let s=S.federalImport,g=s.group;
+  let prog=fedCache.find(p=>p.id===s.selected);if(!prog){alert('Выберите программу.');return}
+  let names;
+  try{names=fedNormalizeThemes(prog).map(t=>t.theme)}catch(err){alert(err.message);return}
+  let old=planThemes(g,s.year),list;
+  if(mode==='append')list=old.map(t=>({id:t.id,theme:t.theme})).concat(names.map(theme=>({id:null,theme})));
+  else{
+    let used=new Set();
+    list=names.map(theme=>{
+      let m=old.find(t=>!used.has(t.id)&&planSameSubject(t.theme,theme));
+      if(m)used.add(m.id);
+      return {id:m?m.id:null,theme};
+    });
+    let removed=old.filter(t=>!used.has(t.id)).map(t=>t.id);
+    if(planUsedCount(removed)&&!confirm('У части тем, которых нет в новой программе, есть даты, отметки или связанные уроки — эти данные пропадут (сами уроки останутся). Заменить?'))return;
   }
-  grade=grade?+grade:null;
-  let progs=filtered.filter(p=>p!=null&&p.grade!=null&&Number(p.grade)===grade);
-  let listHtml='';
-  if(!grades.length){
-    listHtml='<div class="empty small">Для выбранного предмета fédéralных программ нет в репозитории.</div>';
-  }else if(!progs.length){
-    listHtml='<div class="empty small">Для предмета «'+e(subj)+'» и '+e(cls?cls.name:('класс '+grade))+' федеральных программ не найдено.</div>';
-  }else{
-  if(progs.length===1&&!s.selectedProgramId){
-    s.selectedProgramId=progs[0].id;
-    fedSelectProgram(progs[0].id);
-  }
-    listHtml=progs.map(p=>{
-      let active=s.selectedProgramId===p.id;
-      return '<label style="display:flex;align-items:center;gap:10px;padding:8px 12px;border:1px solid var(--color-border);border-radius:var(--radius);margin:6px 0;background:'+(active?'rgb(91 141 239 / .08)':'var(--color-surface)')+';cursor:pointer"><input type="radio" name="fed-prog" value="'+p.id+'" '+(active?'checked':'')+' onchange="fedSelectProgram(\''+p.id+'\')" style="width:auto;margin-top:2px">'+
-       '<div style="flex:1;min-width:0"><div style="font-weight:600">'+e(p.name||'Без названия')+'</div><div class="muted small">'+e(p.subject||'')+' · '+p.grade+' класс · тем: '+(p.themeCount||'—')+' · часов: '+(p.hours||'—')+'</div></div></label>';
-    }).join('');
-  }
-  let chosen='';
-  if(s.selectedProgram){
-    let t=s.selectedProgram.themes||[];
-    chosen='<div class="notice">Выбрана программа: <b>'+e(s.selectedProgram.name||'')+'</b>. Тем для импорта: '+t.length+'.</div>';
-  }
-  setModalHtml('Импорт федеральной программы',
-   '<label>Предмет</label><select id="fed-subj" onchange="fedChangeSubj()">'+subjOpts+'</select>'+
-   '<label>Класс</label><select id="fed-class" onchange="fedChangeClass()">'+classOpts+'</select>'+
-   '<label>Программа</label>'+listHtml+
-   chosen+
-   '<div class="toolbar" style="margin-top:14px"><button class="primary" onclick="confirmFederalImport()">Импортировать выбранную программу</button> <button onclick="closeModal()">Закрыть</button></div>',true);
+  planReplaceThemes(g,s.year,list);
+  S.planScroll=null;
+  save();closeModal();render();
 }
 
-function fedChangeSubj(){
-  let el=document.getElementById('fed-subj');if(!el)return;
-  if(!S.federalImport)S.federalImport={programs:[],subject:'',classId:null,selectedProgramId:null,selectedProgram:null};
-  let s=S.federalImport;
-  s.subject=el.value;s.classId=null;s.selectedProgramId=null;s.selectedProgram=null;
-  renderFederalImportModal();
+/* ---- расстановка дат по расписанию класса ---- */
+/* Сколько уроков класса приходится на каждый день недели */
+function planWeekPattern(c){
+  let counts=[0,0,0,0,0,0];
+  (c.recurringSlots||[]).forEach(s=>{if(s.day>=0&&s.day<6)counts[s.day]++});
+  return counts;
 }
-function fedChangeClass(){
-  let el=document.getElementById('fed-class');if(!el)return;
-  if(!S.federalImport)S.federalImport={programs:[],subject:'',classId:null,selectedProgramId:null,selectedProgram:null};
-  let s=S.federalImport;
-  s.classId=el.value;s.selectedProgramId=null;s.selectedProgram=null;
-  renderFederalImportModal();
+function planCalendarFor(c){
+  let saved=D.planCalendar[c.id]||{};
+  let quarters=(D.settings.quarters||[]).filter(q=>q.startDate&&q.endDate);
+  let y=parseInt(planYear(),10)||new Date().getFullYear();
+  let other=Object.values(D.planCalendar).find(x=>x.academicYear===planYear()&&(x.holidays||[]).length);
+  let pattern=saved.pattern;
+  if(!pattern){
+    pattern=planWeekPattern(c);
+    if(!pattern.some(Boolean)&&saved.lessonDays&&saved.startDate)pattern=PLAN_WEEKDAYS.map((_,i)=>saved.lessonDays.includes(i)?1:0);
+  }
+  let sameYear=!saved.academicYear||saved.academicYear===planYear();
+  return {academicYear:planYear(),pattern:pattern.slice(),
+    startDate:sameYear&&saved.startDate||quarters.map(q=>q.startDate).sort()[0]||(y+'-09-01'),
+    endDate:sameYear&&saved.endDate||(y+1)+'-05-31',
+    holidays:JSON.parse(JSON.stringify(sameYear&&saved.holidays||other&&other.holidays||[]))};
 }
-async function fedSelectProgram(id){
-  let s=S.federalImport||{};
-  let prog=(s.programs||[]).find(p=>p.id===id);if(!prog)return;
-  s.selectedProgramId=id;
-  if(prog.themes){
-    // Темы уже загружены при сканировании репозитория
-    s.selectedProgram={id:prog.id,name:prog.name,subject:prog.subject,grade:prog.grade,themes:prog.themes,themeCount:prog.themeCount,hours:prog.hours,source:prog.file};
-    renderFederalImportModal();
-    return;
+/* Перерывы между соседними четвертями — каникулы */
+function planQuarterGaps(){
+  let q=(D.settings.quarters||[]).filter(x=>x.startDate&&x.endDate).sort((a,b)=>a.startDate.localeCompare(b.startDate));
+  let gaps=[];
+  for(let i=1;i<q.length;i++){
+    let from=addDays(q[i-1].endDate,1),to=addDays(q[i].startDate,-1);
+    if(from<=to)gaps.push({startDate:from,endDate:to});
   }
-  try{
-    let data=await fedLoadProgram(prog.file);
-    let themes=fedNormalizeThemes(data);
-    s.selectedProgram={id:prog.id,name:data.name||prog.name||'Без названия',subject:data.subject||prog.subject,grade:data.grade||prog.grade,themes:themes,themeCount:prog.themeCount,hours:prog.hours,source:prog.file};
-  }catch(err){
-    alert(err.message);return;
-  }
-  renderFederalImportModal();
+  return gaps;
 }
-function confirmFederalImport(){
-  let s=S.federalImport||{};
-  if(!s||!s.programs){alert('Окно импорта не инициализировано. Откройте его снова.');return}
-  if(!s.classId){
-    let el=document.getElementById('fed-class');if(el&&el.value)s.classId=el.value;
+/* Список учебных слотов: дата повторяется столько раз, сколько уроков в этот день */
+function planSlots(cal){
+  let out=[];
+  if(!cal.startDate||!cal.endDate||cal.startDate>cal.endDate)return out;
+  let c=C(S.planDatesClass);
+  let off=planQuarterGaps().concat(cal.holidays.filter(h=>h.startDate).map(h=>({startDate:h.startDate,endDate:h.endDate||h.startDate})));
+  for(let d=cal.startDate,n=0;d<=cal.endDate&&n<500;d=addDays(d,1),n++){
+    let day=dayIndexOfDate(d),count=day<6?(+cal.pattern[day]||0):0;
+    if(!count||off.some(p=>d>=p.startDate&&d<=p.endDate))continue;
+    let periods=(c&&c.recurringSlots||[]).filter(s=>s.day===day).map(s=>s.period);
+    for(let i=0;i<count;i++)if(!findBlock(d,periods[i]||null))out.push(d);
   }
-  if(!s.classId){alert('Укажите класс.');return}
-  if(!s.selectedProgramId){
-    let el=document.querySelector('input[name="fed-prog"]:checked');if(el&&el.value)s.selectedProgramId=el.value;
-  }
-  if(!s.selectedProgramId){alert('Выберите программу.');return}
-  let cls=C(s.classId);
-  let existing=(D.planLessons||[]).filter(l=>l.classId===s.classId);
-  if(existing.length){
-    if(!confirm('В планировании класса «'+e(cls.name)+'» уже есть '+existing.length+' урок(ов). Импорт заменит их темами выбранной программы. Продолжить?'))return;
-  }
-  doFederalImport();
+  return out;
 }
-async function doFederalImport(){
-  let s=S.federalImport||{};
-  if(!s.selectedProgram){
-    let prog=(s.programs||[]).find(p=>p.id===s.selectedProgramId);if(!prog){alert('Программа не найдена.');return}
-    try{
-      let data=await fedLoadProgram(prog.file);
-      let themes=fedNormalizeThemes(data);
-    s.selectedProgram={id:prog.id,name:data.name||prog.name||'Без названия',subject:data.subject||prog.subject,grade:data.grade||prog.grade,themes:themes,themeCount:prog.themeCount,hours:prog.hours,source:prog.file};
-    }catch(err){
-      alert(err.message);return;
-    }
+function openPlanDates(classId){
+  let c=C(classId);if(!c)return;
+  S.planDatesClass=classId;
+  S.planDates=planCalendarFor(c);
+  renderPlanDates();
+}
+function renderPlanDates(){
+  let c=C(S.planDatesClass),cal=S.planDates;
+  let fromSchedule=planWeekPattern(c).some(Boolean);
+  let days=PLAN_WEEKDAYS.map((d,i)=>'<label class="pk-day"><span>'+d+'</span><select onchange="S.planDates.pattern['+i+']=+this.value;planDatesSummary()">'+[0,1,2,3].map(n=>'<option value="'+n+'"'+(+cal.pattern[i]===n?' selected':'')+'>'+(n||'—')+'</option>').join('')+'</select></label>').join('');
+  let holidays=cal.holidays.map((h,i)=>'<div class="pk-holiday"><input placeholder="Название" value="'+e(h.name||'')+'" oninput="S.planDates.holidays['+i+'].name=this.value"><input type="date" aria-label="Начало" value="'+e(h.startDate||'')+'" onchange="S.planDates.holidays['+i+'].startDate=this.value;planDatesSummary()"><input type="date" aria-label="Окончание" value="'+e(h.endDate||'')+'" onchange="S.planDates.holidays['+i+'].endDate=this.value;planDatesSummary()"><button type="button" class="danger" title="Удалить" onclick="S.planDates.holidays.splice('+i+',1);renderPlanDates()">✕</button></div>').join('');
+  setModalHtml('Даты КТП · '+e(c.name),
+    '<div class="row"><div><label>С какой даты</label><input type="date" value="'+e(cal.startDate)+'" onchange="S.planDates.startDate=this.value;planDatesSummary()"></div><div><label>По какую дату</label><input type="date" value="'+e(cal.endDate)+'" onchange="S.planDates.endDate=this.value;planDatesSummary()"></div></div>'+
+    '<label>Уроков в каждый день недели'+(fromSchedule?' (по расписанию класса)':'')+'</label><div class="pk-days">'+days+'</div>'+
+    '<label>Каникулы и неучебные дни (для одного дня достаточно даты начала)</label>'+holidays+
+    '<div class="toolbar"><button type="button" onclick="S.planDates.holidays.push({name:\'\',startDate:\'\',endDate:\'\'});renderPlanDates()">＋ Период</button></div>'+
+    '<div class="muted small" style="margin-top:8px">Перерывы между четвертями из настроек и заблокированные периоды расписания пропускаются автоматически.</div>'+
+    '<div id="pk-dates-summary"></div>'+
+    '<div class="toolbar" style="margin-top:14px"><button class="primary" onclick="planApplyDates()">Расставить даты</button><button onclick="closeModal()">Отмена</button></div>',true);
+  planDatesSummary();
+}
+function planDatesSummary(){
+  let box=document.getElementById('pk-dates-summary');if(!box)return;
+  let themes=planThemesForClass(S.planDatesClass),slots=planSlots(S.planDates);
+  let used=Math.min(slots.length,themes.length);
+  let html='<div class="pk-dates-result">Тем: <b>'+themes.length+'</b> · учебных уроков в периоде: <b>'+slots.length+'</b>';
+  if(used)html+=' · с '+fmtDate(slots[0])+' по '+fmtDate(slots[used-1]);
+  if(themes.length>slots.length)html+='<div class="danger">Без даты останутся темы: '+(themes.length-slots.length)+'</div>';
+  html+='</div>';
+  if(used)html+='<details class="fed-preview"><summary>Предпросмотр</summary><ol>'+themes.map((t,i)=>'<li><b>'+(slots[i]?fmtDate(slots[i]):'без даты')+'</b> — '+e(t.theme)+'</li>').join('')+'</ol></details>';
+  box.innerHTML=html;
+}
+function planApplyDates(){
+  let classId=S.planDatesClass,cal=S.planDates;
+  let themes=planThemesForClass(classId),slots=planSlots(cal);
+  if(!slots.length){alert('Нет ни одного учебного дня. Проверьте период и дни недели.');return}
+  if(themes.some(t=>planDate(t.id,classId))&&!confirm('Существующие даты КТП этого класса будут заменены. Продолжить?'))return;
+  themes.forEach((t,i)=>{planEntry(t.id,classId,true).date=slots[i]||''});
+  D.planCalendar[classId]=cal;
+  save();closeModal();render();
+}
+
+/* ---- материалы темы (свои у каждого класса) ---- */
+function planOpenAttach(ktpId,classId){
+  let en=planEntry(ktpId,classId)||{};
+  let have=(en.materials||[]).map(id=>M(id)).filter(Boolean);
+  let args='\''+ktpId+'\',\''+classId+'\'';
+  let t=D.planKtp.find(k=>k.id===ktpId),c=C(classId);
+  setModalHtml('Материалы темы',
+    '<div class="muted small" style="margin-bottom:10px">'+e(c?c.name:'')+' · '+e(t?t.theme:'')+'</div>'+
+    '<div class="toolbar" style="margin-bottom:10px"><button onclick="document.getElementById(\'pl-upload\').click()">Загрузить файл</button>'+
+    '<input id="pl-upload" type="file" multiple hidden onchange="planUploadFiles('+args+',this)">'+
+    '<button onclick="planOpenAddLink('+args+')">🔗 Ссылка</button><button onclick="planPickLibrary('+args+')">Из библиотеки</button></div>'+
+    '<div class="materials-list">'+(have.map(m=>'<div class="m"><span>'+matIconOf(m)+' '+e(m.filename)+'</span><span class="toolbar" style="flex:0 0 auto"><button onclick="openMaterial(\''+m.id+'\')">Открыть</button><button class="danger" onclick="planDetachMaterial('+args+',\''+m.id+'\')">Убрать</button></span></div>').join('')||'<div class="empty small">Материалов нет</div>')+'</div>'+
+    '<div class="toolbar" style="margin-top:14px"><button class="primary" onclick="closeModal();render()">Готово</button></div>');
+}
+function planAddMaterial(ktpId,classId,mid){
+  let en=planEntry(ktpId,classId,true);
+  en.materials=en.materials||[];
+  if(!en.materials.includes(mid))en.materials.push(mid);
+}
+async function planUploadFiles(ktpId,classId,input){
+  for(let f of input.files){
+    let mid=uid();await fileStorePut(mid,f);
+    D.materials.push({id:mid,filename:f.name,category:C(classId)?C(classId).name:'Без категории',mimeType:f.type,size:f.size,createdAt:new Date().toISOString()});
+    planAddMaterial(ktpId,classId,mid);
   }
-  let themes=(s.selectedProgram&&s.selectedProgram.themes)||[];
-  if(!themes.length){alert('В программе нет тем для импорта.');return}
-  D.planLessons=(D.planLessons||[]).filter(l=>l.classId!==s.classId);
-  themes.forEach((t,i)=>{
-    D.planLessons.push({id:uid(),classId:s.classId,date:'',topic:t.theme,note:'',materials:[],order:i+1});
-  });
-  save();
-  closeModal();
-  render();
-  alert('Федеральная программа успешно импортирована. Добавлено тем: '+themes.length+'.');
+  save();render();planOpenAttach(ktpId,classId);
+}
+function planOpenAddLink(ktpId,classId){
+  let c=C(classId);
+  setModalHtml('Добавить ссылку',
+    '<label>Название</label><input id="pl-link-name" placeholder="Видео по теме">'+
+    '<label>Ссылка (URL)</label><input id="pl-link-url" placeholder="https://...">'+
+    '<label>Категория</label><input id="pl-link-cat" value="'+e(c?c.name:'')+'">'+
+    '<div class="toolbar" style="margin-top:14px"><button class="primary" onclick="planSaveAddLink(\''+ktpId+'\',\''+classId+'\')">Добавить</button><button onclick="planOpenAttach(\''+ktpId+'\',\''+classId+'\')">Отмена</button></div>');
+}
+function planSaveAddLink(ktpId,classId){
+  let name=document.getElementById('pl-link-name').value.trim();let url=document.getElementById('pl-link-url').value.trim();
+  if(!name||!url){alert('Укажите название и ссылку.');return}
+  if(!/^https?:\/\//i.test(url))url='https://'+url;
+  let mid=uid();D.materials.push({id:mid,filename:name,category:document.getElementById('pl-link-cat').value.trim()||'Без категории',isLink:true,url,mimeType:'',size:0,createdAt:new Date().toISOString()});
+  planAddMaterial(ktpId,classId,mid);save();render();planOpenAttach(ktpId,classId);
+}
+function planPickLibrary(ktpId,classId){
+  let have=new Set((planEntry(ktpId,classId)||{}).materials||[]);
+  let avail=D.materials.filter(m=>!have.has(m.id));
+  let args='\''+ktpId+'\',\''+classId+'\'';
+  setModalHtml('Выбрать из библиотеки',(avail.length?
+    '<div class="materials-list">'+avail.map(m=>'<label class="m" style="cursor:pointer"><span style="display:flex;align-items:center;gap:8px"><input type="checkbox" class="pll-cb" value="'+m.id+'" style="width:auto">'+matIconOf(m)+' '+e(m.filename)+' <span class="muted small">('+e(m.category||'')+')</span></span></label>').join('')+'</div>':'<div class="empty">В библиотеке нет файлов.</div>')+
+    '<div class="toolbar" style="margin-top:12px">'+(avail.length?'<button class="primary" onclick="planSaveLibrary('+args+')">Добавить выбранные</button>':'')+'<button onclick="planOpenAttach('+args+')">Назад</button></div>');
+}
+function planSaveLibrary(ktpId,classId){
+  document.querySelectorAll('.pll-cb').forEach(cb=>{if(cb.checked)planAddMaterial(ktpId,classId,cb.value)});
+  save();render();planOpenAttach(ktpId,classId);
+}
+function planDetachMaterial(ktpId,classId,mid){
+  let en=planEntry(ktpId,classId);if(!en)return;
+  en.materials=(en.materials||[]).filter(x=>x!==mid);save();render();planOpenAttach(ktpId,classId);
 }

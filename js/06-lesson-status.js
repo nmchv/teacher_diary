@@ -23,7 +23,7 @@ function setLessonManualStatus(id,val){
  l.manualStatus=val||null;
  if(val==='green')l.manuallyCompleted=true;else if(l.manuallyCompleted&&val!=='green')l.manuallyCompleted=false;
  save();
- if(S.lessonModal)renderModalOnly();else render();
+ if(S.lessonModal){renderModalOnly();if(S.view==='planning')planRefreshCompare()}else render();
 }
 function lessonStatusPicker(l){
  return '<select onchange="setLessonManualStatus(\''+l.id+'\',this.value)" style="width:auto;display:inline-block;font-weight:600">'+

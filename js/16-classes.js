@@ -72,6 +72,8 @@ function deleteClassConfirm(id){
   D.lessons=D.lessons.filter(l=>l.classId!==id);
   D.planLessons=(D.planLessons||[]).filter(l=>l.classId!==id);
   D.planStatus=(D.planStatus||[]).filter(s=>s.classId!==id);
+  D.planEntries=(D.planEntries||[]).filter(s=>s.classId!==id);
+  delete (D.planCalendar||{})[id];
  D.students.forEach(s=>{s.classIds=(s.classIds||[]).filter(cid=>cid!==id)});
  D.classes.forEach(c=>{if(c.parentClubId===id)c.parentClubId=null});
  D.classes=D.classes.filter(c=>c.id!==id);

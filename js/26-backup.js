@@ -50,6 +50,7 @@ async function clearAllData(){
   try{
     await fileStoreClear();
     D=defaultData();
+    planDefaults();
     save();
     alert('Все данные удалены.');
     S.view='home';render();
@@ -88,6 +89,7 @@ async function restoreFromPayload(payload){
  D.classes.forEach(c=>{if(c.gradeNumber===undefined){let p=parseClassName(c.name);c.gradeNumber=p.number;c.gradeLetter=p.letter}});
    if(!D.documents)D.documents=[];
    if(!D.settings.quarters)D.settings.quarters=[];
+   planDefaults();
    try{
      save();
      await fileStoreClear();

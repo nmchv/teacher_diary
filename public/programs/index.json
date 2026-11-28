@@ -1,83 +1,138 @@
 [
   {
-    "id": "geography-5",
+    "id": "public-programs-geography-geography-grade-5",
     "file": "geography/geography-grade-5.json",
     "subject": "География",
     "grade": 5,
-    "name": "География · 5 класс",
-    "hours": 34,
+    "name": "Федеральная рабочая программа по географии — 5 класс",
     "themeCount": 34
   },
   {
-    "id": "geography-6",
+    "id": "public-programs-geography-geography-grade-6",
     "file": "geography/geography-grade-6.json",
     "subject": "География",
     "grade": 6,
-    "name": "География · 6 класс",
-    "hours": 34,
+    "name": "Федеральная рабочая программа по географии — 6 класс",
     "themeCount": 34
   },
   {
-    "id": "geography-7",
+    "id": "public-programs-geography-geography-grade-7",
     "file": "geography/geography-grade-7.json",
     "subject": "География",
     "grade": 7,
-    "name": "География · 7 класс",
-    "hours": 68,
+    "name": "Федеральная рабочая программа по географии — 7 класс",
     "themeCount": 68
   },
   {
-    "id": "geography-8",
+    "id": "public-programs-geography-geography-grade-8",
     "file": "geography/geography-grade-8.json",
     "subject": "География",
     "grade": 8,
-    "name": "География · 8 класс",
-    "hours": 68,
+    "name": "Федеральная рабочая программа по географии — 8 класс",
     "themeCount": 68
   },
   {
-    "id": "geography-9",
+    "id": "public-programs-geography-geography-grade-9",
     "file": "geography/geography-grade-9.json",
     "subject": "География",
     "grade": 9,
-    "name": "География · 9 класс",
-    "hours": 68,
+    "name": "Федеральная рабочая программа по географии — 9 класс",
     "themeCount": 68
   },
   {
-    "id": "geography-10",
+    "id": "public-programs-geography-geography-grade-10",
     "file": "geography/geography-grade-10.json",
     "subject": "География",
     "grade": 10,
-    "name": "География · 10 класс",
-    "hours": 34,
+    "name": "Федеральная рабочая программа по географии — 10 класс",
     "themeCount": 34
   },
   {
-    "id": "geography-11",
+    "id": "public-programs-geography-geography-grade-11",
     "file": "geography/geography-grade-11.json",
     "subject": "География",
     "grade": 11,
-    "name": "География · 11 класс",
-    "hours": 34,
+    "name": "Федеральная рабочая программа по географии — 11 класс",
     "themeCount": 34
   },
   {
-    "id": "history-5",
-    "file": "history/grade-5.json",
+    "id": "public-programs-history-history-grade-5",
+    "file": "history/history-grade-5.json",
     "subject": "История",
     "grade": 5,
-    "name": "История · 5 класс",
-    "hours": 34,
+    "name": "Рабочая программа по истории — 5 класс",
+    "themeCount": 102
+  },
+  {
+    "id": "public-programs-history-history-grade-6",
+    "file": "history/history-grade-6.json",
+    "subject": "История",
+    "grade": 6,
+    "name": "Рабочая программа по истории — 6 класс",
+    "themeCount": 102
+  },
+  {
+    "id": "public-programs-history-history-grade-7",
+    "file": "history/history-grade-7.json",
+    "subject": "История",
+    "grade": 7,
+    "name": "Рабочая программа по истории — 7 класс",
+    "themeCount": 102
+  },
+  {
+    "id": "public-programs-history-history-grade-8",
+    "file": "history/history-grade-8.json",
+    "subject": "История",
+    "grade": 8,
+    "name": "Рабочая программа по истории — 8 класс",
+    "themeCount": 102
+  },
+  {
+    "id": "public-programs-history-history-grade-9",
+    "file": "history/history-grade-9.json",
+    "subject": "История",
+    "grade": 9,
+    "name": "Рабочая программа по истории — 9 класс",
+    "themeCount": 68
+  },
+  {
+    "id": "public-programs-history-history-grade-10",
+    "file": "history/history-grade-10.json",
+    "subject": "История",
+    "grade": 10,
+    "name": "Рабочая программа по истории — 10 класс",
+    "themeCount": 68
+  },
+  {
+    "id": "public-programs-history-history-grade-11",
+    "file": "history/history-grade-11.json",
+    "subject": "История",
+    "grade": 11,
+    "name": "Рабочая программа по истории — 11 класс",
+    "themeCount": 68
+  },
+  {
+    "id": "public-programs-social_studies-social-grade-9",
+    "file": "social_studies/social-grade-9.json",
+    "subject": "Обществознание",
+    "grade": 9,
+    "name": "Рабочая программа по обществознанию",
     "themeCount": 34
   },
   {
-    "id": "history-6",
-    "file": "history/grade-6.json",
-    "subject": "История",
-    "grade": 6,
-    "name": "История · 6 класс",
-    "hours": 34,
+    "id": "public-programs-social_studies-social-grade-10",
+    "file": "social_studies/social-grade-10.json",
+    "subject": "Обществознание",
+    "grade": 10,
+    "name": "Рабочая программа по обществознанию — 10 класс",
+    "themeCount": 68
+  },
+  {
+    "id": "public-programs-social_studies-social-grade-11",
+    "file": "social_studies/social-grade-11.json",
+    "subject": "Обществознание",
+    "grade": 11,
+    "name": "Рабочая программа по обществознанию — 11 класс",
     "themeCount": 34
   }
 ]

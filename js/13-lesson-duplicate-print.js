@@ -1,7 +1,7 @@
 /* ===================== ДУБЛИРОВАНИЕ УРОКА (в т.ч. на параллель) ===================== */
 function openDuplicateLesson(id){
  let l=L(id);
- let lf=D.settings.fields.lesson.filter(f=>f.visible);
+ let lf=D.settings.fields.lesson.filter(f=>f.visible&&!KTP_FIELD_KEYS.includes(f.key));
  let fieldsHtml='<label>Что скопировать</label><div class="checks" style="max-height:190px">'+
   '<div class="attrow"><span>Тема</span><input type="checkbox" id="dup-f-topic" checked style="width:auto"></div>'+
   lf.map(f=>'<div class="attrow"><span>'+e(f.label)+'</span><input type="checkbox" class="dup-f" data-key="'+f.key+'" '+(['planText','stages','homework'].includes(f.key)?'checked':'')+' style="width:auto"></div>').join('')+
@@ -30,6 +30,7 @@ function confirmDuplicateLesson(sourceId){
   let nl={id:uid(),date,lessonNumber:num,startTime:t.start,endTime:t.end,classId,topic:copyTopic?l.topic:'',
    customFields:{},attendance:{},grades:{},materialIds:copyMaterials?[...(l.materialIds||[])]:[]};
   fieldKeys.forEach(k=>nl.customFields[k]=l.customFields[k]);
+  if(copyTopic&&l.ktpId&&planThemesForClass(classId).some(t=>t.id===l.ktpId))ktpApplyToLesson(nl,l.ktpId);
   D.lessons.push(nl);created++;
  });
  save();closeModal();
@@ -89,6 +90,7 @@ function openPrintLesson(id){
  let l=L(id),cls=C(l.classId),ps=people(l.classId);
  let grades=l.grades||{},att=l.attendance||{},behaviorNotes=l.behaviorNotes||{};
  let body='<h1>'+e(l.topic||'Урок без темы')+'</h1><p class="muted">'+e(cls?cls.name:'—')+' · '+fmtDate(l.date)+(l.lessonNumber?' · '+l.lessonNumber+'-й урок':'')+'</p>'+
+  (l.customFields&&l.customFields.ktpNumber?'<p class="muted">№ по КТП: '+e(l.customFields.ktpNumber)+(l.customFields.ktpDate?' · дата по КТП: '+fmtDate(l.customFields.ktpDate):'')+'</p>':'')+
   (opts.plan&&lessonField(l,'planText')?'<h3>'+fLabel('lesson','planText','План урока')+'</h3><p>'+richTextView(lessonField(l,'planText'))+'</p>':'')+
   (opts.hw&&lessonField(l,'homework')?'<h3>'+fLabel('lesson','homework','Домашнее задание')+'</h3><p>'+richTextView(lessonField(l,'homework'))+'</p>':'')+
   (opts.extra?extraLessonFieldsView(l):'')+

@@ -190,7 +190,7 @@ function gradeOptionsHtml(selected){
  return levels.map(n=>'<option value="'+e(n)+'"'+(String(selected)===String(n)?' selected':'')+'>'+e(n)+'</option>').join('');
 }
 function templateCardHtml(t){
- let lf=D.settings.fields.lesson.filter(f=>f.visible);
+ let lf=D.settings.fields.lesson.filter(f=>f.visible&&!KTP_FIELD_KEYS.includes(f.key));
  let details=lf.map(f=>section(f.label,t.fields[f.key])).join('');
  return '<div class="card"><details class="dblock" style="margin:0"><summary><span><b>'+e(t.name)+'</b>'+(t.topic?' <span class="muted small">· '+e(t.topic)+'</span>':'')+'</span></summary>'+
   '<div class="dbody">'+(details||'<div class="muted small">Поля пока не заполнены.</div>')+'</div></details>'+
@@ -237,7 +237,7 @@ function lessonLibraryPage(){
   body;
 }
 function templateFormFields(t){
- let lf=D.settings.fields.lesson.filter(f=>f.visible);
+ let lf=D.settings.fields.lesson.filter(f=>f.visible&&!KTP_FIELD_KEYS.includes(f.key));
  return lf.map(f=>'<label>'+e(f.label)+'</label>'+customFieldInput('t-lf_'+f.key,f,t.fields?t.fields[f.key]:''));
 }
 function openAddTemplate(){
