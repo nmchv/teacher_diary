@@ -1,7 +1,7 @@
 /* ===================== ТЕМЫ ОФОРМЛЕНИЯ =====================
    Тема выбирается из выпадающего списка в шапке или в «Настройках».
    Темы «cyber» и «web3» строятся поверх тёмной: на <html> ставятся класс dark и класс темы.
-   Темы «spring» и «holo» строятся поверх светлой: ставится только класс темы.
+   Темы «spring», «holo» и «glass» строятся поверх светлой: ставится только класс темы.
    Значение синхронизируется с D.settings.colorMode при доступности D.
 */
 (function(){
@@ -18,6 +18,8 @@
      icon:svg('<path d="M12 9.2C9 7.4 9.4 3 12 3s3 4.4 0 6.2ZM14.7 11.1c.9-3.4 5.3-4.1 6.1-1.6.8 2.5-3.2 4.4-6.1 1.6ZM13.7 14.3c3.5.2 5.5 4.200 3.4 5.700-2.100 1.500-5.100-1.700-3.400-5.700ZM10.300 14.300c1.700 4-1.300 7.200-3.4 5.700-2.100-1.500-.1-5.5 3.4-5.700ZM9.3 11.1C6.400 13.900 2.400 12 3.200 9.5 4 7 8.4 7.700 9.300 11.100Z"/><circle cx="12" cy="12" r="1.600"/>')},
     {id:'holo',name:'Голограмма',sw:'conic-gradient(from 200deg,#b9f2ff,#d9c9ff,#ffd1ec,#fff2c2,#c8ffe6,#b9f2ff)',
      icon:svg('<path d="m12 2.8 8 4.6v9.2l-8 4.6-8-4.600V7.400ZM4.300 7.500 12 12l7.700-4.500M12 12v9"/>')},
+    {id:'glass',name:'Жидкое стекло',sw:'radial-gradient(circle at 32% 28%,#ffffff 0 12%,transparent 40%),linear-gradient(135deg,#7cc4ff,#c3a6ff 55%,#ffa9c6)',
+     icon:svg('<path d="M12 3s6.5 6.8 6.5 11.5a6.500 6.500 0 0 1-13 0C5.500 9.800 12 3 12 3Z"/><path d="M9 14.5a3 3 0 0 0 3 3"/>')},
     {id:'cyber',name:'Киберпанк',sw:'linear-gradient(135deg,#00f0ff 50%,#ff2bd6 50%)',
      icon:svg('<path d="M13 2.5 5 13.5h6l-1 8 8-11h-6l1-8Z"/>')},
     {id:'web3',name:'Web3',sw:'linear-gradient(135deg,#050507 42%,#b38cff 66%,#7fd3ff)',
@@ -25,7 +27,7 @@
   ];
   var THEMES=LIST.map(function(t){return t.id;});
   var DARK_BASED={dark:1,cyber:1,web3:1};
-  var OWN_CLASS=['cyber','web3','spring','holo'];
+  var OWN_CLASS=['cyber','web3','spring','holo','glass'];
   function info(theme){return LIST[THEMES.indexOf(theme)]||LIST[0];}
   var root=document.documentElement;
   var query=window.matchMedia?window.matchMedia('(prefers-color-scheme: dark)'):null;
@@ -155,7 +157,7 @@
   });
   /* ---- Анимации тем «web3» и «holo»: подсветка за курсором и появление экранов при навигации ---- */
   var reduceMotion=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  function glowTheme(){return root.classList.contains('web3')||root.classList.contains('holo');}
+  function glowTheme(){return root.classList.contains('web3')||root.classList.contains('holo')||root.classList.contains('glass');}
   var pointerFrame=0,lastPointer=null,lastCard=null;
   document.addEventListener('pointermove',function(e){
     if(reduceMotion||!glowTheme())return;
