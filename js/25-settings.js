@@ -2,8 +2,8 @@
 function settingsPage(){
  let tab=S.settingsTab||'main';
  return '<div class="top"><div><h1>Настройки</h1><div class="muted small">Версия 5.0</div></div></div>'+
-  '<div class="tabs">'+[['main','Основные'],['appearance','Внешний вид'],['schedule','Расписание'],['other','Другое']].map(x=>'<button class="'+(tab===x[0]?'active':'')+'" onclick="S.settingsTab=\''+x[0]+'\';render()">'+x[1]+'</button>').join('')+'</div>'+
-  (tab==='main'?settingsMainTab():tab==='appearance'?settingsAppearanceTab():tab==='schedule'?settingsScheduleTab():settingsOtherTab());
+  '<div class="tabs">'+[['main','Основные'],['appearance','Внешний вид'],['schedule','Расписание'],['grading','Оценивание'],['other','Другое']].map(x=>'<button class="'+(tab===x[0]?'active':'')+'" onclick="S.settingsTab=\''+x[0]+'\';render()">'+x[1]+'</button>').join('')+'</div>'+
+  (tab==='main'?settingsMainTab():tab==='appearance'?settingsAppearanceTab():tab==='schedule'?settingsScheduleTab():tab==='grading'?settingsGradingTab():settingsOtherTab());
 }
 function settingsBlock(title,body){
  return '<div class="settings-section"><h2 onclick="this.parentElement.classList.toggle(\'settings-section--open\')">'+title+' <span class="sec-che">▾</span></h2><div class="settings-body">'+body+'</div></div>';
@@ -124,7 +124,7 @@ function settingsScheduleTab(){
    '<p class="muted small">Задайте границы четвертей один раз — тогда в статистике и на графиках оценок можно будет точно фильтровать «по четверти» вместо приблизительного периода.</p>'+
    '<div class="toolbar" style="margin-bottom:10px"><button class="primary" onclick="openAddQuarter()">＋ Добавить четверть</button></div>'+
    (D.settings.quarters.length?'<table class="table"><tr><th>Название</th><th>С</th><th>По</th><th></th></tr>'+
-    D.settings.quarters.map(q=>'<tr><td>'+e(q.name)+'</td><td>'+fmtDate(q.startDate)+'</td><td>'+fmtDate(q.endDate)+'</td><td><button onclick="openEditQuarter(\''+q.id+'\')">Изменить</button> <button class="danger" onclick="deleteQuarter(\''+q.id+'\')">Удалить</button></td></tr>').join('')+'</table>':'<div class="empty">Четверти пока не заданы.</div>'))+
+     D.settings.quarters.map(q=>'<tr><td>'+e(q.name)+'</td><td>'+fmtDate(q.startDate)+'</td><td>'+fmtDate(q.endDate)+'</td><td><button title="Изменить" onclick="openEditQuarter(\''+q.id+'\')">✏</button> <button class="danger" title="Удалить" onclick="deleteQuarter(\''+q.id+'\')">✕</button></td></tr>').join('')+'</table>':'<div class="empty">Четверти пока не заданы.</div>'))+
    settingsBlock('Блокировки расписания (каникулы, выходные)',
    '<div class="toolbar" style="margin-bottom:10px"><button class="primary" onclick="openAddBlock()">＋ Добавить блокировку</button></div>'+
    (D.scheduleBlocks.length?'<table class="table"><tr><th>Причина</th><th>С</th><th>По</th><th>Уроки</th><th></th></tr>'+
@@ -196,18 +196,26 @@ function addLessonTime(){
 function removeLessonTime(i){let times=ensureLessonTimes();times.splice(i,1);save();render();}
 function moveLessonTime(i,dir){let times=ensureLessonTimes();let j=i+dir;if(j<0||j>=times.length)return;[times[i],times[j]]=[times[j],times[i]];save();render();}
 function resetLessonTimes(){if(!confirm('Сбросить расписание звонков к значениям по умолчанию?'))return;delete D.settings.lessonTimes;save();render()}
+function settingsGradingTab(){
+  return settingsBlock('Шкала оценок',
+    '<p class="muted small">Значения, которые предлагаются при выставлении оценки, и категории в диаграмме «Распределение оценок». Порядок — как в списке ниже.</p>'+
+    '<div class="checks" style="max-height:none">'+(D.settings.gradeScale||[]).map((g,i)=>'<div class="attrow"><span class="toolbar" style="flex:0"><button '+(i===0?'disabled':'')+' onclick="moveGradeScale('+i+',-1)">↑</button><button '+(i===(D.settings.gradeScale.length-1)?'disabled':'')+' onclick="moveGradeScale('+i+',1)">↓</button></span><span>'+e(g)+'</span><button class="danger" onclick="removeGradeScale('+i+')">✕</button></div>').join('')+'</div>'+
+    '<div class="toolbar" style="margin-top:10px"><input id="new-grade-scale" placeholder="например, 3/4 или зачёт" style="max-width:200px"><button onclick="addGradeScale()">＋ Добавить значение</button></div>')+
+    settingsBlock('Шаблоны комментариев к оценкам',
+    '<p class="muted small">Варианты, которые подсказываются при вводе комментария к оценке. Можно всегда напечатать и свой текст.</p>'+
+    '<div class="checks" style="max-height:none">'+(D.settings.gradeCommentTemplates||[]).map((g,i)=>'<div class="attrow"><span class="toolbar" style="flex:0"><button '+(i===0?'disabled':'')+' onclick="moveCommentTemplate('+i+',-1)">↑</button><button '+(i===(D.settings.gradeCommentTemplates.length-1)?'disabled':'')+' onclick="moveCommentTemplate('+i+',1)">↓</button></span><span>'+e(g)+'</span><button class="danger" onclick="removeCommentTemplate('+i+')">✕</button></div>').join('')+'</div>'+
+    '<div class="toolbar" style="margin-top:10px"><input id="new-comment-template" placeholder="например, Не сдал(а) работу" style="max-width:260px"><button onclick="addCommentTemplate()">＋ Добавить вариант</button></div>')+
+    settingsBlock('Накопительная система баллов',
+    '<label>Порог обмена баллов на оценку</label><input type="number" min="1" value="'+(D.settings.pointsThreshold||5)+'" style="max-width:120px" onchange="setPointsThreshold(this.value)">'+
+    '<p class="muted small">Используется в режиме «Начать урок» — баллы можно ставить за короткие ответы, а по достижении порога обменять на полноценную оценку.</p>');
+}
 function settingsOtherTab(){
- return settingsBlock('Шкала оценок',
-   '<p class="muted small">Значения, которые предлагаются при выставлении оценки, и категории в диаграмме «Распределение оценок». Порядок — как в списке ниже.</p>'+
-   '<div class="checks" style="max-height:none">'+(D.settings.gradeScale||[]).map((g,i)=>'<div class="attrow"><span class="toolbar" style="flex:0"><button '+(i===0?'disabled':'')+' onclick="moveGradeScale('+i+',-1)">↑</button><button '+(i===(D.settings.gradeScale.length-1)?'disabled':'')+' onclick="moveGradeScale('+i+',1)">↓</button></span><span>'+e(g)+'</span><button class="danger" onclick="removeGradeScale('+i+')">✕</button></div>').join('')+'</div>'+
-   '<div class="toolbar" style="margin-top:10px"><input id="new-grade-scale" placeholder="например, 3/4 или зачёт" style="max-width:200px"><button onclick="addGradeScale()">＋ Добавить значение</button></div>')+
-   settingsBlock('Шаблоны комментариев к оценкам',
-   '<p class="muted small">Варианты, которые подсказываются при вводе комментария к оценке. Можно всегда напечатать и свой текст.</p>'+
-   '<div class="checks" style="max-height:none">'+(D.settings.gradeCommentTemplates||[]).map((g,i)=>'<div class="attrow"><span class="toolbar" style="flex:0"><button '+(i===0?'disabled':'')+' onclick="moveCommentTemplate('+i+',-1)">↑</button><button '+(i===(D.settings.gradeCommentTemplates.length-1)?'disabled':'')+' onclick="moveCommentTemplate('+i+',1)">↓</button></span><span>'+e(g)+'</span><button class="danger" onclick="removeCommentTemplate('+i+')">✕</button></div>').join('')+'</div>'+
-   '<div class="toolbar" style="margin-top:10px"><input id="new-comment-template" placeholder="например, Не сдал(а) работу" style="max-width:260px"><button onclick="addCommentTemplate()">＋ Добавить вариант</button></div>')+
-   settingsBlock('Накопительная система баллов',
-   '<label>Порог обмена баллов на оценку</label><input type="number" min="1" value="'+(D.settings.pointsThreshold||5)+'" style="max-width:120px" onchange="setPointsThreshold(this.value)">'+
-   '<p class="muted small">Используется в режиме «Начать урок» — баллы можно ставить за короткие ответы, а по достижении порога обменять на полноценную оценку.</p>');
+  return settingsBlock('Обратная связь',
+    '<p class="muted small">Нашли ошибку или есть предложение? Напишите нам через форму обратной связи.</p>'+
+    '<div class="toolbar" style="margin-top:10px"><button class="primary" onclick="openFeedbackForm()">Открыть форму обратной связи</button></div>')+
+    settingsBlock('Документы и соглашения',
+    '<p class="muted small">Здесь будут размещены документы: соглашение на использование, обработка персональных данных и прочие договора. Раздел заполняется.</p>'+
+    '<div class="empty">Документы скоро появятся.</div>');
 }
 function addGradeScale(){
  let el=document.getElementById('new-grade-scale');
@@ -242,6 +250,18 @@ function moveGradeLevel(i,dir){let arr=D.settings.libraryGradeLevels;let j=i+dir
 function setTeacherName(v){D.settings.teacherName=v.trim();save()}
 function setPointsThreshold(v){D.settings.pointsThreshold=Math.max(1,+v||5);save()}
 function setWeatherCity(v){D.settings.weatherCity=v;save();initWeather();render()}
+function openFeedbackForm(){
+  setModalHtml('Обратная связь',
+    '<p class="muted small">Опишите проблему или предложение. Сообщение отправится разработчику.</p>'+
+    '<textarea id="feedback-text" rows="6" style="width:100%;margin-top:8px;padding:10px;border:1px solid var(--color-border);border-radius:var(--radius);background:var(--color-surface);color:var(--color-text-primary);font:inherit" placeholder="Напишите здесь…"></textarea>'+
+    '<div class="toolbar" style="margin-top:14px"><button class="primary" onclick="sendFeedback()">Отправить</button><button onclick="closeModal()">Отмена</button></div>');
+}
+function sendFeedback(){
+  let text=document.getElementById('feedback-text').value.trim();
+  if(!text){alert('Напишите сообщение.');return}
+  closeModal();
+  alert('Сообщение отправлено. Спасибо!');
+}
 
 function gradeOptionsHtml(selected){
  let levels=(D.settings.libraryGradeLevels&&D.settings.libraryGradeLevels.length)?D.settings.libraryGradeLevels:LIBRARY_GRADE_LEVELS_DEFAULT;

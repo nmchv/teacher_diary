@@ -160,7 +160,9 @@ textarea.autosize{resize:none}
 .tabs button.active{background:var(--color-accent);color:#fff;transition:background-color .2s var(--ease),color .2s var(--ease)}
 .tabs button{transition:background-color .2s var(--ease),color .2s var(--ease)}
 .checks{border:1px solid var(--color-border);border-radius:var(--radius);max-height:320px;overflow:auto;padding:5px}
-.attrow{display:flex;justify-content:space-between;align-items:center;padding:7px 9px;border-bottom:1px solid rgba(0,0,0,.06)}
+.attrow{display:flex;justify-content:space-between;align-items:center;padding:4px 7px;border-bottom:1px solid rgba(0,0,0,.06)}
+.attrow .toolbar{display:flex;gap:6px;align-items:center;flex-wrap:nowrap}
+.attrow .toolbar button,.attrow button.danger{font-size:13px;padding:5px 10px;line-height:1;min-height:26px}
 html.dark .attrow{border-bottom-color:rgba(255,255,255,.06)}
 .attrow:last-child{border-bottom:none}
 .attbtn{padding:4px 12px;border-radius:calc(var(--radius)*.7);font-weight:700;font-size:13px}
@@ -897,16 +899,16 @@ html .pk-matrix button.pk-cell.s-planned,html .pk-matrix button.pk-cell.s-curren
 html .pk-matrix button.pk-cell.s-pending{background:var(--color-surface-elevated)!important;border:1px solid transparent!important;color:var(--color-text-secondary)!important}
 
 /* ---- Настройки: чистые секции вместо карточек ---- */
-.settings-section{border:1px solid var(--color-border);border-radius:var(--radius);background:var(--color-surface);margin-bottom:14px;overflow:hidden;transition:border-color .2s var(--ease),box-shadow .2s var(--ease)}
+.settings-section{border:1px solid var(--color-border);border-radius:var(--radius);background:var(--color-surface);margin-bottom:10px;overflow:hidden;transition:border-color .2s var(--ease),box-shadow .2s var(--ease)}
 .settings-section:hover{border-color:rgb(91 141 239 / .45);box-shadow:0 4px 16px rgb(91 141 239 / .1)}
-.settings-section h2{font-size:15px;font-weight:700;color:var(--color-text-secondary);margin:0;padding:13px 16px 9px;border-bottom:1px solid var(--color-border);letter-spacing:.02em;text-transform:uppercase}
-.settings-body{padding:0 16px 16px}
-.settings-body .muted{margin-top:6px}
-.settings-body label{margin:11px 0 5px}
+.settings-section h2{font-size:13px;font-weight:700;color:var(--color-text-secondary);margin:0;padding:8px 14px 6px;border-bottom:1px solid var(--color-border);letter-spacing:.02em;text-transform:uppercase}
+.settings-body{padding:0 14px 10px}
+.settings-body .muted{margin-top:4px}
+.settings-body label{margin:6px 0 3px}
 .settings-body input,.settings-body select{width:auto;max-width:360px}
-.settings-body .toolbar{margin-top:12px}
-.settings-body .empty{padding:14px;text-align:center;color:var(--color-text-secondary)}
-.settings-section table{width:100%;margin-top:8px}
+.settings-body .toolbar{margin-top:8px}
+.settings-body .empty{padding:10px;text-align:center;color:var(--color-text-secondary)}
+.settings-section table{width:100%;margin-top:6px}
 .settings-section th:last-child,.settings-section td:last-child{text-align:right;width:18%}
 
 /* ---- Секции настроек: скрыты по умолчанию, раскрываются по клику ---- */
