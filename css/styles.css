@@ -217,7 +217,8 @@ html.dark .tr.row-attention{background:linear-gradient(90deg,rgba(255,80,80,.16)
 .section-sep{border:0;border-top:1px solid var(--color-border);margin:16px 0}
 .closebtn{background:transparent;font-size:20px;line-height:1;padding:4px 8px;color:var(--color-text-secondary)}
 .field-view h3{margin-top:18px}
-.field-view .val{white-space:pre-wrap;line-height:1.5}
+.val{white-space:pre-wrap;line-height:1.5;color:var(--color-text-primary)}
+.field-view .val{white-space:pre-wrap;line-height:1.5;color:var(--color-text-primary)}
 .sched-wrap{display:flex;gap:8px;width:100%}
 .sched-time-col{display:flex;flex-direction:column;gap:6px;width:74px;flex:0 0 auto}
 .sched-time-col.sched-time-head-col{background:var(--color-surface-elevated);border-radius:var(--radius-sm);padding:4px 2px}
