@@ -1,0 +1,211 @@
+@import url('https://fonts.googleapis.com/css2?family=Noto+Serif:wght@400;500;600;700&family=Manrope:wght@400;500;600;700&display=swap');
+/* ===================== ТЕМА «КОРЕЙСКАЯ» (МИНХВА) =====================
+   Включается классом html.korean (поверх светлой темы).
+   Основы: бумага ханджи, азалия и форзиция, тушь, обансэк, хохломская рама,
+   рушниковая вышивка, печать со знаком 봄. Адаптировано из nmchv/web (korean.css).
+*/
+html.korean{
+  --kr-bg:#f6f0df;
+  --kr-surface:#fbf7ea;
+  --kr-surface-elev:#f4dde0;
+  --kr-text:#2b2420;
+  --kr-text-sec:#5f5646;
+  --kr-accent:#a82e56;
+  --kr-accent-hover:#86203f;
+  --kr-border:#d6c9aa;
+  --kr-lacquer:#8f1f27;
+  --kr-gold:#d0a03a;
+  --kr-berry:#c63b3f;
+  --kr-blue:#2f5f93;
+  --kr-green:#6fa05a;
+  --kr-yellow:#e8b93c;
+  --kr-pink:#ec8fab;
+  --kr-red:#c8352f;
+  --kr-petal-a:#f2a3bb;
+  --kr-petal-b:#fbd6e0;
+  --kr-m-paper:#fbf3dc;
+  --kr-m-ink:#3a2f26;
+  --kr-m-blossom:#f9cdd8;
+  --kr-m-blush:#e0698f;
+  --kr-m-gold:#d9a21b;
+  --kr-m-sun:#f2cf6b;
+  --kr-shadow-card:0 18px 48px rgb(74 52 28 / 0.14);
+  --kr-shadow-menu:0 12px 32px rgb(74 52 28 / 0.16);
+  --kr-ease:cubic-bezier(.22,.61,.36,1);
+  --kr-radius:4px;
+
+  --color-background:var(--kr-bg);
+  --color-surface:var(--kr-surface);
+  --color-surface-elevated:var(--kr-surface-elev);
+  --color-text-primary:var(--kr-text);
+  --color-text-secondary:var(--kr-text-sec);
+  --color-accent:var(--kr-accent);
+  --color-accent-hover:var(--kr-accent-hover);
+  --color-border:var(--kr-border);
+  --color-ok:var(--kr-green);
+  --color-bad:var(--kr-berry);
+  --color-warn:var(--kr-yellow);
+  --header-bg:rgb(246 240 223 / 0.88);
+  --menu-bg:var(--kr-surface);
+  --shadow-card:var(--kr-shadow-card);
+  --radius:var(--kr-radius);
+  --radius-sm:3px;
+  --accent:var(--kr-accent);
+  --border:var(--kr-border);
+  color-scheme:light;
+}
+
+/* ---- Фон: бумага ханджи с лёгким шумом ---- */
+html.korean body{background:transparent;font-family:'Manrope','Noto Serif',-apple-system,"Segoe UI",Roboto,sans-serif}
+html.korean::before{
+  content:'';position:fixed;inset:0;z-index:-2;pointer-events:none;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='260'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' seed='7' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .42 0 0 0 0 .3 0 0 0 0 .16 0 0 0 1.1 -.5'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E");
+  opacity:0.18;
+}
+html.korean body::before,html.korean body::after{content:'';position:fixed;z-index:-1;pointer-events:none;background:no-repeat center/contain}
+html.korean body::before{
+  top:calc(var(--header-h) - 6px);right:-8px;width:min(430px,46vw);aspect-ratio:430/240;
+  background-image:url("../assets/korean/branch.svg");
+  transform-origin:100% 0;animation:krSway 10s ease-in-out infinite;
+}
+html.korean body::after{
+  right:-10px;bottom:-10px;width:min(430px,48vw);aspect-ratio:430/300;
+  background-image:url("../assets/korean/bouquet.svg");opacity:.9;
+}
+@keyframes krSway{0%,100%{transform:rotate(0)}50%{transform:rotate(-1.6deg)}}
+@keyframes krBloom{from{transform:rotate(-120deg) scale(.2);opacity:0}to{transform:none;opacity:1}}
+@keyframes krRise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+
+html.korean ::selection{background:rgb(168 46 86 / 0.28);color:var(--kr-text)}
+html.korean :focus-visible{outline-color:var(--kr-accent);border-radius:2px}
+html.korean *{scrollbar-color:rgb(214 201 170 / 0.5) transparent;scrollbar-width:thin}
+
+/* ---- Типографика: засечки, как в мёнджо ---- */
+html.korean h1,html.korean h2,html.korean h3,html.korean .brand-name,html.korean .stat,html.korean .mstat .mv,html.korean .present-clock,html.korean .weeknav .wk-title,html.korean .ws-title{font-family:'Noto Serif','Noto Serif KR','Nanum Myeongjo','AppleMyungjo',Georgia,'Times New Roman',serif}
+html.korean h1{font-weight:700;letter-spacing:-0.02em;color:var(--kr-accent)}
+html.korean h2{font-weight:600;font-size:18px;letter-spacing:-0.01em}
+html.korean .main h2::before,html.korean .modal h2::before{
+  content:'';display:inline-block;width:18px;height:18px;margin-right:8px;vertical-align:-2px;
+  background:url("../assets/korean/blossom.svg") center/contain no-repeat;
+}
+html.korean .sheet h2::before,html.korean .wx-place h2::before{content:none}
+html.korean .card:hover>h2::before,html.korean .card:hover>.top h2::before{animation:krBloom .8s var(--kr-ease)}
+html.korean details.card.collapsible>summary h2{display:grid;grid-template-columns:auto 1fr;align-items:center;justify-items:start}
+html.korean details.card.collapsible>summary h2 .sc-sub{grid-column:2}
+html.korean .stat,html.korean .mstat .mv{color:var(--kr-accent)}
+html.korean .present-clock{color:var(--kr-accent)}
+
+/* ---- Шапка: стежки крестом по нижнему краю ---- */
+html.korean .site-header{background:var(--header-bg);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:0}
+html.korean .site-header::after{
+  content:'';position:absolute;left:0;right:0;top:calc(100% - 7px);height:24px;pointer-events:none;
+  background:url("../assets/korean/garland.svg") repeat-x left top/240px 24px;
+}
+html.korean .brand-name{color:var(--kr-accent);font-weight:700;letter-spacing:0.02em}
+html.korean .brand-icon{filter:hue-rotate(20deg) saturate(.9) brightness(1.05)}
+html.korean .header-btn{border-radius:999px;background:rgb(255 255 255 / .75)}
+html.korean .header-btn-empty{background:transparent}
+html.korean .header-btn:hover:not(:disabled){background:var(--kr-petal-b);border-color:#d9a21b;color:var(--kr-lacquer)}
+html.korean .site-header .theme-menu .theme-toggle{background:linear-gradient(120deg,#fbd6e0,#fbf3dc 55%,#fde4dc);border-color:#fff;color:var(--kr-lacquer);box-shadow:0 6px 16px -8px rgb(74 52 28 / 0.55)}
+
+/* ---- Боковая панель ---- */
+html.korean .side{background:rgb(251 247 234 / 0.82);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-right-color:#e8dbbd}
+html.korean .side.side-open{background:rgb(251 249 243 / 0.97);box-shadow:20px 0 44px -16px rgb(74 52 28 / 0.25)}
+html.korean .side .nav{border-radius:4px}
+html.korean .side .nav .ic{transition:transform .4s var(--kr-ease)}
+html.korean .side .nav:hover .ic{transform:rotate(-6deg) scale(1.12)}
+html.korean .side .nav:hover:not(:disabled){background:#f4dde0;color:var(--kr-lacquer)}
+html.korean .side .nav.active,html.korean .side .navmode.on,html.korean .side .nav.active:hover:not(:disabled){background:linear-gradient(120deg,#fbd6e0,#fbf3dc 55%,#fde4dc);color:#5a1a2e}
+
+/* ---- Карточки ---- */
+html.korean .card{
+  background:rgb(251 247 234 / 0.82);border:1px solid #fff;
+  box-shadow:0 0 0 1px rgb(214 201 170 / 0.7),0 10px 30px -18px rgb(74 52 28 / 0.3);
+  backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
+  transition:transform .5s var(--kr-ease),box-shadow .35s var(--ease);
+}
+html.korean .card:hover{border-color:#fff;transform:translateY(-3px);box-shadow:0 0 0 1px #d9a21b,var(--shadow-card)}
+html.korean .grid>.card:nth-child(4n+1){background:linear-gradient(160deg,#fde4dc,rgb(251 247 234 / 0.9) 75%)}
+html.korean .grid>.card:nth-child(4n+2){background:linear-gradient(160deg,#efe6ff,rgb(251 247 234 / 0.9) 75%)}
+html.korean .grid>.card:nth-child(4n+3){background:linear-gradient(160deg,#e8f3e2,rgb(251 247 234 / 0.9) 75%)}
+html.korean .grid>.card:nth-child(4n){background:linear-gradient(160deg,#ffe4cc,rgb(251 247 234 / 0.9) 75%)}
+html.korean details.card.collapsible>summary:hover{background:#fbf0f4;border-radius:var(--radius)}
+html.korean .modal{background:#fbf7ea;box-shadow:0 30px 80px -20px rgb(74 52 28 / 0.22);border:1px solid #fff}
+html.korean .modalbg{background:rgb(246 240 223 / 0.45);backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px)}
+html.korean .mstat{border-color:#fff;background:#fdf7ee}
+html.korean .mgrid>.mstat:nth-child(5n+2){background:#f2edff}
+html.korean .mgrid>.mstat:nth-child(5n+3){background:#e8f3e2}
+html.korean .mgrid>.mstat:nth-child(5n+4){background:#fde4dc}
+html.korean .mgrid>.mstat:nth-child(5n){background:#ebf0ff}
+
+/* ---- Кнопки и поля ---- */
+html.korean button{border-radius:4px}
+html.korean button.primary,html.korean .tabs button.active,html.korean .richtext-toolbar button.active,html.korean .ple-tab-active,html.korean .plan-act.primary,html.korean .plan-day-toggle.primary{
+  background:linear-gradient(120deg,#fbd6e0,#fbf3dc 55%,#fde4dc);background-size:200% 100%;color:#5a1a2e;font-weight:800;box-shadow:0 8px 18px -10px rgb(74 52 28 / 0.6);
+}
+html.korean button.primary:hover:not(:disabled){animation:krBreeze 2.4s linear infinite alternate;box-shadow:0 12px 24px -10px rgb(74 52 28 / 0.7)}
+html.korean button.danger{background:#fde4dc;color:var(--kr-berry)}
+html.korean button.ghost,html.korean .closebtn{background:transparent}
+html.korean .ktp-st,html.korean .plan-act,html.korean .classes-head button,html.korean table.classtable td:last-child button,html.korean table.classtable button.label{border-radius:10px}
+html.korean table.classtable button.label{background:transparent}
+html.korean .richtext-toolbar button{border-radius:4px 4px 0 0}
+html.korean input,html.korean textarea,html.korean select,html.korean .richtext-edit{border-radius:4px;background:#fff;border-color:#e0d3b8}
+html.korean input:focus,html.korean textarea:focus,html.korean select:focus{border-color:var(--kr-accent);background:#fffaf6;box-shadow:0 0 0 4px rgb(168 46 86 / 0.45)}
+html.korean input[type=checkbox],html.korean input[type=radio]{accent-color:var(--kr-accent)}
+html.korean .week-arrow:hover,html.korean .ws-arrow:hover{background:var(--kr-petal-b);border-color:#d9a21b;color:#5a1a2e;box-shadow:none}
+html.korean .plan-act:hover{background:var(--kr-petal-b);border-color:#d9a21b;color:#5a1a2e}
+
+/* ---- Таблицы, бейджи ---- */
+html.korean .table th{color:var(--kr-accent);border-bottom:2px solid #e8dbbd}
+html.korean .table td{border-bottom-color:#efe6d8}
+html.korean .badge.blue{background:rgb(47 95 147 / 0.15);color:var(--kr-blue)}
+html.korean .badge.green{background:rgb(111 160 90 / 0.15);color:var(--kr-green)}
+html.korean .badge.red{background:#fde4dc;color:var(--kr-berry)}
+html.korean .badge.yellow{background:rgb(232 185 60 / 0.18);color:#7a5100}
+html.korean .rank-avatar{background:linear-gradient(120deg,#fbd6e0,#fbf3dc 55%,#fde4dc);color:#5a1a2e}
+html.korean .notice{background:linear-gradient(110deg,#fff3c9,#ffe8d8);border-color:#e0c98a}
+html.korean mark{background:#ffe28a}
+
+/* ---- Расписание ---- */
+html.korean .sched-time-cell,html.korean .sched-cell,html.korean .sched-day-head,html.korean .ws-cell,html.korean .ws-time,html.korean .ws-dayhead,html.korean .ws-extra-item{border-radius:4px}
+html.korean .sched-day-head,html.korean .ws-dayhead,html.korean .ws-headcell{background:#efe6ff;border-color:#d6c9aa}
+html.korean .sched-day-head.sched-today,html.korean .ws-dayhead.ws-today{background:linear-gradient(120deg,#fbd6e0,#fbf3dc 55%,#fde4dc);border-color:#fff;color:#5a1a2e}
+html.korean .ws-today .ws-daydate,html.korean .ws-today .ws-today-label{color:#5a1a2e}
+html.korean .ws-today-label{background:rgb(255 255 255 / 0.7)}
+html.korean .sched-today-badge{background:var(--kr-accent);color:#fff}
+html.korean .sched-cell:hover,html.korean .ws-cell.click:hover,html.korean .ws-extra-item:hover,html.korean .ws-meeting-item:hover,html.korean .sched-club-cell:hover{background:#ffe9f1!important;border-color:#d9a21b}
+html.korean .ws-cell.ws-empty,html.korean .sched-cell.sched-empty{background:rgb(251 247 234 / 0.45)}
+html.korean .sched-cell.sched-today-cell,html.korean .ws-cell.ws-today-cell{border-color:#d9a21b;background:#fdf3f6}
+html.korean .sched-st-blue,html.korean .ws-st-blue{background:rgb(47 95 147 / 0.15)}
+html.korean .sched-st-green,html.korean .ws-st-green{background:rgb(111 160 90 / 0.15)}
+html.korean .sched-st-red,html.korean .ws-st-red{background:#fde4dc}
+html.korean .sched-st-yellow{background:rgb(232 185 60 / 0.18)}
+html.korean th.today-col,html.korean td.today-col{background:#fdf3f6}
+
+/* ---- Прочее ---- */
+html.korean .seat-desk{background:#f3fbf6;border-color:#d8e8c2;border-radius:8px}
+html.korean .seat-box.filled{background:#fde4dc}
+html.korean .progress-fill{background:linear-gradient(90deg,#f58bb0,#bfa6f5)}
+html.korean .present-overlay{background:linear-gradient(160deg,#f6f0df,#fdf7ee 55%,#f3efdd)}
+html.korean body.present-open{background:#f6f0df}
+html.korean .assistant-bubble{border-color:#d9a21b;border-radius:10px}
+html.korean #assistant-toggle{background:linear-gradient(120deg,#fbd6e0,#fbf3dc 55%,#fde4dc)}
+html.korean.kr-enter .main>*{animation:krRise .6s var(--ease) both}
+html.korean.kr-enter .main>*:nth-child(2){animation-delay:.06s}
+html.korean.kr-enter .main>*:nth-child(3){animation-delay:.12s}
+html.korean.kr-enter .main>*:nth-child(n+4){animation-delay:.18s}
+
+.kr-petals{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:65}
+body.present-open .kr-petals{display:none}
+
+@media (max-width:680px){
+  html.korean body::before{width:62vw;opacity:.7}
+  html.korean body::after{width:60vw;opacity:.55}
+}
+@media (prefers-reduced-motion:reduce){
+  html.korean *,html.korean body::before{animation:none!important}
+  .kr-petals{display:none}
+}
+@media print{
+  html.korean::before,html.korean body::before,html.korean body::after,.kr-petals{display:none}
+}

@@ -1,7 +1,7 @@
-/* ===================== ЭФФЕКТЫ ТЕМ «ВЕСЕННЯЯ» И «ГОЛОГРАММА» =====================
-   spring: летящие лепестки на canvas.
+/* ===================== ЭФФЕКТЫ ТЕМ «КОРЕЙСКАЯ» И «ГОЛОГРАММА» =====================
+   korean: летящие лепестки азалии на canvas.
    holo:   свой курсор, вращающийся глобус-голограмма, консоль, «загрузка»
-           при включении темы и расшифровка заголовка при переходах.
+            при включении темы и расшифровка заголовка при переходах.
    Всё создаётся при включении темы и полностью убирается при переходе на другую.
 */
 (function(){
@@ -31,10 +31,10 @@
   /* ---------------- Весна: лепестки ---------------- */
   function startPetals(){
     if(reduce.matches)return null;
-    var off=[],canvas=el('canvas','spring-petals',document.body);
+    var off=[],canvas=el('canvas','kr-petals',document.body);
     canvas.setAttribute('aria-hidden','true');
     var W,H,ctx,frame=0,last=0;
-    var COLORS=[['#ffe3ee','#ff9dbd'],['#fff0f5','#f7aecb'],['#efe6ff','#c3a9f2'],['#ffeee2','#ffbd9a']];
+    var COLORS=[['#fbd6e0','#f2a3bb'],['#fbf3dc','#e0698f'],['#efe6ff','#c3a9f2'],['#ffeee2','#ffbd9a']];
     function resize(){W=window.innerWidth;H=window.innerHeight;ctx=fitCanvas(canvas,W,H);}
     resize();
     if(!ctx){canvas.remove();return null;}
@@ -300,7 +300,7 @@
   }
 
   /* ---------------- Включение и выключение ---------------- */
-  var EFFECTS={spring:startPetals,holo:startHolo};
+  var EFFECTS={korean:startPetals,holo:startHolo};
   var active=null,stop=null;
   function use(theme){
     if(theme===active)return;
@@ -312,7 +312,7 @@
   window.addEventListener('teacher-diary:themepicked',function(e){if(e.detail&&e.detail.theme==='holo')boot();});
 
   /* Переходы между экранами отслеживаем по render(): так учитываются и разделы, и карточки классов и учеников. */
-  var screen='',springTimer;
+  var screen='',koreanTimer;
   function screenKey(){return typeof S==='undefined'?'':[S.view,S.classId,S.studentId].join('|');}
   function onScreen(){
     var key=screenKey();
@@ -322,10 +322,10 @@
       write('→ ~/'+(SECTIONS[S.view]||S.view),'ok');
       scramble();
     }
-    if(active==='spring'){
-      root.classList.add('sp-enter');
-      clearTimeout(springTimer);
-      springTimer=setTimeout(function(){root.classList.remove('sp-enter');},900);
+    if(active==='korean'){
+      root.classList.add('kr-enter');
+      clearTimeout(koreanTimer);
+      koreanTimer=setTimeout(function(){root.classList.remove('kr-enter');},900);
     }
   }
   document.addEventListener('DOMContentLoaded',function(){
