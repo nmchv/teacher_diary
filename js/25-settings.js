@@ -1,14 +1,26 @@
 /* ===================== НАСТРОЙКИ ===================== */
 function settingsPage(){
- let tab=S.settingsTab||'fields';
- return '<div class="top"><div><h1>Настройки</h1><div class="muted small">Версия 4.1.5</div></div></div>'+
-  '<div class="tabs">'+[['fields','Поля'],['appearance','Внешний вид'],['schedule','Расписание / блокировки']].map(x=>'<button class="'+(tab===x[0]?'active':'')+'" onclick="S.settingsTab=\''+x[0]+'\';render()">'+x[1]+'</button>').join('')+'</div>'+
-  (tab==='fields'?settingsFieldsTab():tab==='appearance'?settingsAppearanceTab():settingsScheduleTab());
+ let tab=S.settingsTab||'main';
+ return '<div class="top"><div><h1>Настройки</h1><div class="muted small">Версия 5.0</div></div></div>'+
+  '<div class="tabs">'+[['main','Основные'],['appearance','Внешний вид'],['schedule','Расписание'],['other','Другое']].map(x=>'<button class="'+(tab===x[0]?'active':'')+'" onclick="S.settingsTab=\''+x[0]+'\';render()">'+x[1]+'</button>').join('')+'</div>'+
+  (tab==='main'?settingsMainTab():tab==='appearance'?settingsAppearanceTab():tab==='schedule'?settingsScheduleTab():settingsOtherTab());
 }
-function settingsFieldsTab(){
+function settingsBlock(title,body){
+ return '<div class="settings-section"><h2>'+title+'</h2><div class="settings-body">'+body+'</div></div>';
+}
+function settingsMainTab(){
  let sub=S.fieldsSub||'student';
- return '<div class="tabs">'+[['student','Поля учеников'],['class','Поля классов'],['lesson','Поля уроков'],['colleague','Поля коллег']].map(x=>'<button class="'+(sub===x[0]?'active':'')+'" onclick="S.fieldsSub=\''+x[0]+'\';render()">'+x[1]+'</button>').join('')+'</div>'+
-  '<div class="card">'+fieldsEditor(sub)+'</div>';
+ return settingsBlock('Профиль',
+   '<label>Ваше ФИО (используется в заголовках печатных отчётов)</label>'+
+   '<input id="teacher-name" value="'+e(D.settings.teacherName||'')+'" placeholder="Иванова Мария Петровна" onchange="setTeacherName(this.value)">'+
+   '<p class="muted small">ФИО, которое будет подставляться в шапки печатных отчётов и ведомостей.</p>')+
+   settingsBlock('Параллели в библиотеке уроков и материалах',
+   '<p class="muted small">Список папок-параллелей для группировки и фильтра в разделах «Библиотека уроков» и «Материалы». Уберите лишние или добавьте свои — например «10А спецкласс».</p>'+
+   '<div class="checks" style="max-height:none">'+(D.settings.libraryGradeLevels||[]).map((g,i)=>'<div class="attrow"><span class="toolbar" style="flex:0"><button '+(i===0?'disabled':'')+' onclick="moveGradeLevel('+i+',-1)">↑</button><button '+(i===(D.settings.libraryGradeLevels.length-1)?'disabled':'')+' onclick="moveGradeLevel('+i+',1)">↓</button></span><span>'+e(g)+'</span><button class="danger" onclick="removeGradeLevel('+i+')">✕</button></div>').join('')+'</div>'+
+   '<div class="toolbar" style="margin-top:10px"><input id="new-grade-level" placeholder="например, 10" style="max-width:200px"><button onclick="addGradeLevel()">＋ Добавить параллель</button></div>')+
+   settingsBlock('Поля',
+   '<div class="tabs">'+[['student','Поля учеников'],['class','Поля классов'],['lesson','Поля уроков'],['colleague','Поля коллег']].map(x=>'<button class="'+(sub===x[0]?'active':'')+'" onclick="S.fieldsSub=\''+x[0]+'\';render()">'+x[1]+'</button>').join('')+'</div>'+
+   fieldsEditor(sub));
 }
 function fieldsEditor(entity){
  let fields=D.settings.fields[entity];
@@ -55,51 +67,43 @@ function saveNewField(entity){
  save();closeModal();render();
 }
 function settingsAppearanceTab(){
-  let n=assistantSettings().notes;
-  return sCard('Профиль','<label>Ваше ФИО (используется в заголовках печатных отчётов)</label><input id="teacher-name" value="'+e(D.settings.teacherName||'')+'" placeholder="Иванова Мария Петровна" onchange="setTeacherName(this.value)">')+
-  sCard('Параллели в библиотеке уроков и материалах','<p class="muted small">Список папок-параллелей для группировки и фильтра в разделах «Библиотека уроков» и «Материалы». Уберите лишние или добавьте свои — например «10А спецкласс».</p>'+
-  '<div class="checks" style="max-height:none">'+(D.settings.libraryGradeLevels||[]).map((g,i)=>'<div class="attrow"><span class="toolbar" style="flex:0"><button '+(i===0?'disabled':'')+' onclick="moveGradeLevel('+i+',-1)">↑</button><button '+(i===(D.settings.libraryGradeLevels.length-1)?'disabled':'')+' onclick="moveGradeLevel('+i+',1)">↓</button></span><span>'+e(g)+'</span><button class="danger" onclick="removeGradeLevel('+i+')">✕</button></div>').join('')+'</div>'+
-  '<div class="toolbar" style="margin-top:10px"><input id="new-grade-level" placeholder="например, 10" style="max-width:200px"><button onclick="addGradeLevel()">＋ Добавить параллель</button></div>')+
-  sCard('Шкала оценок','<p class="muted small">Значения, которые предлагаются при выставлении оценки, и категории в диаграмме «Распределение оценок». Порядок — как в списке ниже.</p>'+
-  '<div class="checks" style="max-height:none">'+(D.settings.gradeScale||[]).map((g,i)=>'<div class="attrow"><span class="toolbar" style="flex:0"><button '+(i===0?'disabled':'')+' onclick="moveGradeScale('+i+',-1)">↑</button><button '+(i===(D.settings.gradeScale.length-1)?'disabled':'')+' onclick="moveGradeScale('+i+',1)">↓</button></span><span>'+e(g)+'</span><button class="danger" onclick="removeGradeScale('+i+')">✕</button></div>').join('')+'</div>'+
-  '<div class="toolbar" style="margin-top:10px"><input id="new-grade-scale" placeholder="например, 3/4 или зачёт" style="max-width:200px"><button onclick="addGradeScale()">＋ Добавить значение</button></div>')+
-  sCard('Шаблоны комментариев к оценкам','<p class="muted small">Варианты, которые подсказываются при вводе комментария к оценке. Можно всегда напечатать и свой текст — эти варианты лишь ускоряют ввод повторяющихся формулировок.</p>'+
-  '<div class="checks" style="max-height:none">'+(D.settings.gradeCommentTemplates||[]).map((g,i)=>'<div class="attrow"><span class="toolbar" style="flex:0"><button '+(i===0?'disabled':'')+' onclick="moveCommentTemplate('+i+',-1)">↑</button><button '+(i===(D.settings.gradeCommentTemplates.length-1)?'disabled':'')+' onclick="moveCommentTemplate('+i+',1)">↓</button></span><span>'+e(g)+'</span><button class="danger" onclick="removeCommentTemplate('+i+')">✕</button></div>').join('')+'</div>'+
-  '<div class="toolbar" style="margin-top:10px"><input id="new-comment-template" placeholder="например, Не сдал(а) работу" style="max-width:260px"><button onclick="addCommentTemplate()">＋ Добавить вариант</button></div>')+
-  sCard('Накопительная система баллов','<label>Порог обмена баллов на оценку</label><input type="number" min="1" value="'+(D.settings.pointsThreshold||5)+'" style="max-width:120px" onchange="setPointsThreshold(this.value)"><p class="muted small">Используется в режиме «Начать урок» — баллы можно ставить за короткие ответы, а по достижении порога обменять на полноценную оценку.</p>')+
-  sCard('Тема оформления','<div class="toolbar" role="group" aria-label="Тема оформления">'+
+ return settingsBlock('Тема оформления',
+   '<div class="toolbar" role="group" aria-label="Тема оформления">'+
    TeacherDiaryTheme.list.map(t=>'<button type="button" class="'+(D.settings.colorMode===t.id?'primary':'')+'" aria-pressed="'+(D.settings.colorMode===t.id)+'" onclick="TeacherDiaryTheme.choose(\''+t.id+'\')">'+t.name+'</button>').join('')+
-  '</div><p class="muted small">Тему можно выбрать и из списка в шапке.</p>')+
-  sCard('Город для погоды','<label>Город, по которому показывать погоду на главной</label><select id="weather-city" style="width:100%;padding:9px;border:1px solid var(--color-border);border-radius:var(--radius);background:var(--color-surface);color:var(--color-text-primary)" onchange="setWeatherCity(this.value)">'+
+   '</div><p class="muted small">Тему можно выбрать и из списка в шапке.</p>')+
+   settingsBlock('Город для погоды',
+   '<label>Город, по которому показывать погоду на главной</label>'+
+   '<select id="weather-city" style="width:100%;padding:9px;border:1px solid var(--color-border);border-radius:var(--radius);background:var(--color-surface);color:var(--color-text-primary)" onchange="setWeatherCity(this.value)">'+
    Object.keys(WEATHER_CITY_COORDS).map(c=>'<option value="'+e(c)+'"'+(D.settings.weatherCity===c?' selected':'')+'>'+e(c)+'</option>').join('')+
-  '</select><p class="muted small">Погода обновляется каждые 10 минут через сервис Open-Meteo.</p>')+
-  sCard('🐾 Ассистент','<p class="muted small">Помощник, как в старых версиях Windows — время от времени подскажет полезную мелочь или скажет пару тёплых слов. Можно перетаскивать по экрану, кликнуть — новый совет.</p>'+
-  '<label class="attrow" style="cursor:pointer"><span>Показывать ассистента</span><input type="checkbox" '+(assistantSettings().enabled?'checked':'')+' style="width:auto" onchange="setAssistantEnabled(this.checked)"></label>'+
-  '<label class="attrow" style="cursor:pointer"><span>Поддерживающие и мотивационные сообщения</span><input type="checkbox" '+(assistantSettings().motivation!==false?'checked':'')+' style="width:auto" onchange="setAssistantMotivation(this.checked)"></label>'+
-  '<div style="margin-top:10px"><label>Персонаж</label><div class="toolbar">'+
+   '</select><p class="muted small">Погода обновляется каждые 10 минут через сервис Open-Meteo.</p>')+
+   settingsBlock('🐾 Ассистент',
+   '<p class="muted small">Помощник, как в старых версиях Windows — время от времени подскажет полезную мелочь или скажет пару тёплых слов. Можно перетаскивать по экрану, кликнуть — новый совет.</p>'+
+   '<label class="attrow" style="cursor:pointer"><span>Показывать ассистента</span><input type="checkbox" '+(assistantSettings().enabled?'checked':'')+' style="width:auto" onchange="setAssistantEnabled(this.checked)"></label>'+
+   '<label class="attrow" style="cursor:pointer"><span>Поддерживающие и мотивационные сообщения</span><input type="checkbox" '+(assistantSettings().motivation!==false?'checked':'')+' style="width:auto" onchange="setAssistantMotivation(this.checked)"></label>'+
+   '<div style="margin-top:10px"><label>Персонаж</label><div class="toolbar">'+
    Object.keys(ASSISTANT_CHARACTERS).map(k=>'<button class="'+(assistantSettings().character===k?'primary':'')+'" onclick="setAssistantChar(\''+k+'\')">'+ASSISTANT_CHARACTERS[k].emoji+' '+ASSISTANT_CHARACTERS[k].name+'</button>').join('')+
-  '</div></div>'+
-  '<div style="margin-top:10px"><label>Как часто напоминать о себе</label><div class="toolbar">'+
+   '</div></div>'+
+   '<div style="margin-top:10px"><label>Как часто напоминать о себе</label><div class="toolbar">'+
    [[10,'10 мин'],[20,'20 мин'],[40,'40 мин'],[60,'1 час']].map(o=>'<button class="'+(assistantSettings().freq===o[0]?'primary':'')+'" onclick="setAssistantFreq('+o[0]+')">'+o[1]+'</button>').join('')+
    '</div></div>'+
    '<div style="margin-top:14px"><h3 style="margin:0 0 8px">Заметки ассистента в статистике</h3>'+
-   '<label class="attrow" style="cursor:pointer"><span>Показывать заметки ассистента</span><input type="checkbox" '+(n.enabled!==false?'checked':'')+' style="width:auto" onchange="setAssistantNotesEnabled(this.checked)"></label>'+
+   '<label class="attrow" style="cursor:pointer"><span>Показывать заметки ассистента</span><input type="checkbox" '+(assistantSettings().notes.enabled!==false?'checked':'')+' style="width:auto" onchange="setAssistantNotesEnabled(this.checked)"></label>'+
    '<p class="muted small" style="margin-top:6px">Что показывать:</p>'+
    '<div class="checks">'+
-    '<label class="attrow" style="cursor:pointer"><span>Сравнение классов по средней оценке</span><input type="checkbox" '+(n.classCompare!==false?'checked':'')+' style="width:auto" onchange="setAssistantNote(\'classCompare\',this.checked)"></label>'+
-    '<label class="attrow" style="cursor:pointer"><span>Посещаемость ниже 75% по классам</span><input type="checkbox" '+(n.attendance!==false?'checked':'')+' style="width:auto" onchange="setAssistantNote(\'attendance\',this.checked)"></label>'+
-    '<label class="attrow" style="cursor:pointer"><span>Заметки о поведении по классам</span><input type="checkbox" '+(n.behaviorClass!==false?'checked':'')+' style="width:auto" onchange="setAssistantNote(\'behaviorClass\',this.checked)"></label>'+
-    '<label class="attrow" style="cursor:pointer"><span>Сильные ученики по оценкам</span><input type="checkbox" '+(n.strongStudents!==false?'checked':'')+' style="width:auto" onchange="setAssistantNote(\'strongStudents\',this.checked)"></label>'+
-    '<label class="attrow" style="cursor:pointer"><span>Ученикам нужна поддержка (оценки ниже среднего)</span><input type="checkbox" '+(n.weakStudents!==false?'checked':'')+' style="width:auto" onchange="setAssistantNote(\'weakStudents\',this.checked)"></label>'+
-    '<label class="attrow" style="cursor:pointer"><span>Ученики с множеством пропусков</span><input type="checkbox" '+(n.absences!==false?'checked':'')+' style="width:auto" onchange="setAssistantNote(\'absences\',this.checked)"></label>'+
-    '<label class="attrow" style="cursor:pointer"><span>Ученики с заметками о поведении</span><input type="checkbox" '+(n.behaviorStudent!==false?'checked':'')+' style="width:auto" onchange="setAssistantNote(\'behaviorStudent\',this.checked)"></label>'+
+    '<label class="attrow" style="cursor:pointer"><span>Сравнение классов по средней оценке</span><input type="checkbox" '+(assistantSettings().notes.classCompare!==false?'checked':'')+' style="width:auto" onchange="setAssistantNote(\'classCompare\',this.checked)"></label>'+
+    '<label class="attrow" style="cursor:pointer"><span>Посещаемость ниже 75% по классам</span><input type="checkbox" '+(assistantSettings().notes.attendance!==false?'checked':'')+' style="width:auto" onchange="setAssistantNote(\'attendance\',this.checked)"></label>'+
+    '<label class="attrow" style="cursor:pointer"><span>Заметки о поведении по классам</span><input type="checkbox" '+(assistantSettings().notes.behaviorClass!==false?'checked':'')+' style="width:auto" onchange="setAssistantNote(\'behaviorClass\',this.checked)"></label>'+
+    '<label class="attrow" style="cursor:pointer"><span>Сильные ученики по оценкам</span><input type="checkbox" '+(assistantSettings().notes.strongStudents!==false?'checked':'')+' style="width:auto" onchange="setAssistantNote(\'strongStudents\',this.checked)"></label>'+
+    '<label class="attrow" style="cursor:pointer"><span>Ученикам нужна поддержка (оценки ниже среднего)</span><input type="checkbox" '+(assistantSettings().notes.weakStudents!==false?'checked':'')+' style="width:auto" onchange="setAssistantNote(\'weakStudents\',this.checked)"></label>'+
+    '<label class="attrow" style="cursor:pointer"><span>Ученики с множеством пропусков</span><input type="checkbox" '+(assistantSettings().notes.absences!==false?'checked':'')+' style="width:auto" onchange="setAssistantNote(\'absences\',this.checked)"></label>'+
+    '<label class="attrow" style="cursor:pointer"><span>Ученики с заметками о поведении</span><input type="checkbox" '+(assistantSettings().notes.behaviorStudent!==false?'checked':'')+' style="width:auto" onchange="setAssistantNote(\'behaviorStudent\',this.checked)"></label>'+
    '</div>'+
-   '<p class="muted small" style="margin-top:8px">Какие классы анализировать (пусто — все классы):</p>'+
+   '<p class="muted small" style="margin-top:10px">Классы для анализа (пусто — все классы):</p>'+
    '<div style="max-height:220px;overflow:auto;border:1px solid var(--color-border);border-radius:var(--radius-sm);padding:8px;background:var(--color-surface)">'+
-    D.classes.map(c=>'<label class="attrow" style="cursor:pointer"><span>'+e(c.name)+'</span><input type="checkbox" '+(n.classes&&n.classes.includes(c.id)?'checked':'')+' style="width:auto" onchange="toggleAssistantNoteClass(\''+c.id+'\')"></label>').join('')+
+    D.classes.map(c=>'<label class="attrow" style="cursor:pointer"><span>'+e(c.name)+'</span><input type="checkbox" '+(assistantSettings().notes.classes&&assistantSettings().notes.classes.includes(c.id)?'checked':'')+' style="width:auto" onchange="toggleAssistantNoteClass(\''+c.id+'\')"></label>').join('')+
    '</div>'+
-   '<p class="muted small" style="margin-top:10px">Кнопка «🫥 Спрятать частично» у ассистента оставляет его выглядывающим с края экрана — нажмите на него снова, чтобы вернуть полностью. Чтобы выключить совсем — снимите галочку выше или нажмите «Отключить» в его подсказке.</p>'+
-  '<div class="toolbar" style="margin-top:12px;flex-wrap:wrap"><button class="primary" onclick="assistantSpeak()">Спросить совет прямо сейчас</button><button onclick="assistantMotivate()">💛 Попросить поддержку</button><button onclick="assistantPeek()">🫥 Спрятать частично</button></div>');
+   '<p class="muted small" style="margin-top:10px">Кнопка «🫥 Спрятать частично» у ассистента оставляет его выглядывающим с края экрана — нажмите на него снова, чтобы вернуть полностью. Чтобы выключить совсем — снимите галочку выше.</p>'+
+   '<div class="toolbar" style="margin-top:12px;flex-wrap:wrap"><button class="primary" onclick="assistantSpeak()">Спросить совет прямо сейчас</button><button onclick="assistantMotivate()">💛 Попросить поддержку</button><button onclick="assistantPeek()">🫥 Спрятать частично</button></div>');
 }
 function setAssistantEnabled(v){assistantSettings().enabled=v;if(v)assistantSettings().peeked=false;save();initAssistant()}
 function setAssistantMotivation(v){assistantSettings().motivation=v;save()}
@@ -108,56 +112,28 @@ function setAssistantFreq(n){assistantSettings().freq=n;save();initAssistant();r
 function setAssistantNotesEnabled(v){let n=assistantSettings().notes;n.enabled=v;save();render()}
 function setAssistantNote(k,v){let n=assistantSettings().notes;n[k]=v;save();render()}
 function toggleAssistantNoteClass(id){let n=assistantSettings().notes;n.classes=n.classes||[];let i=n.classes.indexOf(id);if(i>=0)n.classes.splice(i,1);else n.classes.push(id);save();render()}
-function addGradeScale(){
- let el=document.getElementById('new-grade-scale');
- let v=el.value.trim();
- if(!v)return;
- D.settings.gradeScale=D.settings.gradeScale||[];
- if(!D.settings.gradeScale.includes(v))D.settings.gradeScale.push(v);
- save();render();
-}
-function removeGradeScale(i){D.settings.gradeScale.splice(i,1);save();render()}
-function moveGradeScale(i,dir){let arr=D.settings.gradeScale;let j=i+dir;if(j<0||j>=arr.length)return;[arr[i],arr[j]]=[arr[j],arr[i]];save();render()}
-function addCommentTemplate(){
- let el=document.getElementById('new-comment-template');
- let v=el.value.trim();
- if(!v)return;
- D.settings.gradeCommentTemplates=D.settings.gradeCommentTemplates||[];
- if(!D.settings.gradeCommentTemplates.includes(v))D.settings.gradeCommentTemplates.push(v);
- save();render();
-}
-function removeCommentTemplate(i){D.settings.gradeCommentTemplates.splice(i,1);save();render()}
-function moveCommentTemplate(i,dir){let arr=D.settings.gradeCommentTemplates;let j=i+dir;if(j<0||j>=arr.length)return;[arr[i],arr[j]]=[arr[j],arr[i]];save();render()}
-function addGradeLevel(){
- let el=document.getElementById('new-grade-level');
- let v=el.value.trim();
- if(!v)return;
- D.settings.libraryGradeLevels=D.settings.libraryGradeLevels||[];
- if(!D.settings.libraryGradeLevels.includes(v))D.settings.libraryGradeLevels.push(v);
- save();render();
-}
-function removeGradeLevel(i){D.settings.libraryGradeLevels.splice(i,1);save();render()}
-function moveGradeLevel(i,dir){let arr=D.settings.libraryGradeLevels;let j=i+dir;if(j<0||j>=arr.length)return;[arr[i],arr[j]]=[arr[j],arr[i]];save();render()}
-function setTeacherName(v){D.settings.teacherName=v.trim();save()}
-function setPointsThreshold(v){D.settings.pointsThreshold=Math.max(1,+v||5);save()}
-function setWeatherCity(v){D.settings.weatherCity=v;save();initWeather();render()}
 function settingsScheduleTab(){
-  return sCard('Дни недели в расписании',
+ return settingsBlock('Дни недели в расписании',
    '<label class="attrow" style="cursor:pointer"><span>Показывать субботу как учебный день</span><input type="checkbox" '+(D.settings.showSaturday?'checked':'')+' style="width:auto" onchange="toggleShowSaturday(this.checked)"></label>'+
    '<p class="muted small">Если выключить — суббота уберётся из недельного расписания, свободной таблицы «Расписание класса» и списка дней для авторасстановки.</p>')+
-   sCard('Формальное расписание (нагрузка)',
+   settingsBlock('Формальное расписание (нагрузка)',
    '<p class="muted small">Задайте формальное расписание: какие уроки и для каких классов проходят в каждый день недели. Эта таблица показывается по кнопке «Моё расписание» на главной.</p>'+
    '<div class="toolbar" style="margin-bottom:10px"><button class="primary" onclick="openEditFormalSchedule()">Настроить формальное расписание</button></div>'+
    (D.settings.formalSchedule&&D.settings.formalSchedule.length?'<div class="muted small">Записей в формальном расписании: <b>'+D.settings.formalSchedule.length+'</b></div>':'<div class="empty">Формальное расписание пока не задано.</div>'))+
-   sCard('Четверти учебного года',
-  '<p class="muted small">Задайте границы четвертей один раз — тогда в статистике и на графиках оценок можно будет точно фильтровать «по четверти» вместо приблизительного периода.</p>'+
-  '<div class="toolbar" style="margin-bottom:10px"><button class="primary" onclick="openAddQuarter()">＋ Добавить четверть</button></div>'+
-  (D.settings.quarters.length?'<table class="table"><tr><th>Название</th><th>С</th><th>По</th><th></th></tr>'+
-   D.settings.quarters.map(q=>'<tr><td>'+e(q.name)+'</td><td>'+fmtDate(q.startDate)+'</td><td>'+fmtDate(q.endDate)+'</td><td><button onclick="openEditQuarter(\''+q.id+'\')">Изменить</button> <button class="danger" onclick="deleteQuarter(\''+q.id+'\')">Удалить</button></td></tr>').join('')+'</table>':'<div class="empty">Четверти пока не заданы.</div>'))+
-  sCard('Блокировки расписания (каникулы, выходные)',
-  '<div class="toolbar" style="margin-bottom:10px"><button class="primary" onclick="openAddBlock()">＋ Добавить блокировку</button></div>'+
-  (D.scheduleBlocks.length?'<table class="table"><tr><th>Причина</th><th>С</th><th>По</th><th>Уроки</th><th></th></tr>'+
-   D.scheduleBlocks.map(b=>'<tr><td>'+e(b.reason)+'</td><td>'+fmtDate(b.startDate)+'</td><td>'+fmtDate(b.endDate)+'</td><td>'+(b.lessonNumbers&&b.lessonNumbers.length?b.lessonNumbers.join(', '):'весь день')+'</td><td><button class="danger" onclick="deleteBlock(\''+b.id+'\')">Удалить</button></td></tr>').join('')+'</table>':'<div class="empty">Блокировок пока нет.</div>'));
+   settingsBlock('Четверти учебного года',
+   '<p class="muted small">Задайте границы четвертей один раз — тогда в статистике и на графиках оценок можно будет точно фильтровать «по четверти» вместо приблизительного периода.</p>'+
+   '<div class="toolbar" style="margin-bottom:10px"><button class="primary" onclick="openAddQuarter()">＋ Добавить четверть</button></div>'+
+   (D.settings.quarters.length?'<table class="table"><tr><th>Название</th><th>С</th><th>По</th><th></th></tr>'+
+    D.settings.quarters.map(q=>'<tr><td>'+e(q.name)+'</td><td>'+fmtDate(q.startDate)+'</td><td>'+fmtDate(q.endDate)+'</td><td><button onclick="openEditQuarter(\''+q.id+'\')">Изменить</button> <button class="danger" onclick="deleteQuarter(\''+q.id+'\')">Удалить</button></td></tr>').join('')+'</table>':'<div class="empty">Четверти пока не заданы.</div>'))+
+   settingsBlock('Блокировки расписания (каникулы, выходные)',
+   '<div class="toolbar" style="margin-bottom:10px"><button class="primary" onclick="openAddBlock()">＋ Добавить блокировку</button></div>'+
+   (D.scheduleBlocks.length?'<table class="table"><tr><th>Причина</th><th>С</th><th>По</th><th>Уроки</th><th></th></tr>'+
+    D.scheduleBlocks.map(b=>'<tr><td>'+e(b.reason)+'</td><td>'+fmtDate(b.startDate)+'</td><td>'+fmtDate(b.endDate)+'</td><td>'+(b.lessonNumbers&&b.lessonNumbers.length?b.lessonNumbers.join(', '):'весь день')+'</td><td><button class="danger" onclick="deleteBlock(\''+b.id+'\')">Удалить</button></td></tr>').join('')+'</table>':'<div class="empty">Блокировок пока нет.</div>'))+
+   settingsBlock('Расписание звонков',
+   '<p class="muted small">Время начала и конца каждого урока. Порядок уроков можно менять стрелками, удалять лишние или добавлять новые.</p>'+
+   '<div class="checks" style="max-height:none">'+getLessonTimes().map((t,i)=>'<div class="attrow"><span class="toolbar" style="flex:0"><button '+(i===0?'disabled':'')+' onclick="moveLessonTime('+i+',-1)">↑</button><button '+(i===getLessonTimes().length-1?'disabled':'')+' onclick="moveLessonTime('+i+',1)">↓</button></span><span>Урок <b>'+t.n+'</b></span><label style="display:flex;gap:6px;align-items:center;margin:0;flex:1"><span style="width:28px">Начало</span><input type="time" value="'+e(t.start)+'" onchange="setLessonTimeStart('+i+',this.value)"></label><label style="display:flex;gap:6px;align-items:center;margin:0;flex:1"><span style="width:28px">Конец</span><input type="time" value="'+e(t.end)+'" onchange="setLessonTimeEnd('+i+',this.value)"></label><button class="danger" onclick="removeLessonTime('+i+')">✕</button></div>').join('')+'</div>'+
+   '<div class="toolbar" style="margin-top:10px"><label>Номер урока</label><input id="lt-num" type="number" min="1" style="width:70px"><label>Время начала</label><input id="lt-start" type="time" style="width:110px"><label>Время конца</label><input id="lt-end" type="time" style="width:110px"><button onclick="addLessonTime()">＋ Добавить урок</button></div>'+
+   '<div class="toolbar" style="margin-top:10px"><button class="danger" onclick="resetLessonTimes()">Сбросить к умолчанию</button></div>');
 }
 function toggleShowSaturday(val){D.settings.showSaturday=val;save();render()}
 function openAddQuarter(){
@@ -204,6 +180,68 @@ function saveBlock(){
  save();closeModal();render();
 }
 function deleteBlock(id){if(!confirm('Удалить блокировку?'))return;D.scheduleBlocks=D.scheduleBlocks.filter(b=>b.id!==id);save();render()}
+function getLessonTimes(){return D.settings.lessonTimes||JSON.parse(JSON.stringify(LESSON_TIMES));}
+function ensureLessonTimes(){if(!D.settings.lessonTimes)D.settings.lessonTimes=JSON.parse(JSON.stringify(LESSON_TIMES));return D.settings.lessonTimes;}
+function setLessonTimeStart(i,v){let t=ensureLessonTimes()[i];if(t){t.start=v;save();render()}}
+function setLessonTimeEnd(i,v){let t=ensureLessonTimes()[i];if(t){t.end=v;save();render()}}
+function addLessonTime(){
+ let n=document.getElementById('lt-num').value.trim(),s=document.getElementById('lt-start').value,en=document.getElementById('lt-end').value;
+ if(!n||!s||!en){alert('Укажите номер, начало и конец.');return}
+ let times=ensureLessonTimes();
+ if(times.some(x=>x.n===+n)){alert('Такой номер урока уже есть.');return}
+ times.push({n:+n,start:s,end:en});
+ times.sort((a,b)=>a.n-b.n);
+ save();render();
+}
+function removeLessonTime(i){let times=ensureLessonTimes();times.splice(i,1);save();render();}
+function moveLessonTime(i,dir){let times=ensureLessonTimes();let j=i+dir;if(j<0||j>=times.length)return;[times[i],times[j]]=[times[j],times[i]];save();render();}
+function resetLessonTimes(){if(!confirm('Сбросить расписание звонков к значениям по умолчанию?'))return;delete D.settings.lessonTimes;save();render()}
+function settingsOtherTab(){
+ return settingsBlock('Шкала оценок',
+   '<p class="muted small">Значения, которые предлагаются при выставлении оценки, и категории в диаграмме «Распределение оценок». Порядок — как в списке ниже.</p>'+
+   '<div class="checks" style="max-height:none">'+(D.settings.gradeScale||[]).map((g,i)=>'<div class="attrow"><span class="toolbar" style="flex:0"><button '+(i===0?'disabled':'')+' onclick="moveGradeScale('+i+',-1)">↑</button><button '+(i===(D.settings.gradeScale.length-1)?'disabled':'')+' onclick="moveGradeScale('+i+',1)">↓</button></span><span>'+e(g)+'</span><button class="danger" onclick="removeGradeScale('+i+')">✕</button></div>').join('')+'</div>'+
+   '<div class="toolbar" style="margin-top:10px"><input id="new-grade-scale" placeholder="например, 3/4 или зачёт" style="max-width:200px"><button onclick="addGradeScale()">＋ Добавить значение</button></div>')+
+   settingsBlock('Шаблоны комментариев к оценкам',
+   '<p class="muted small">Варианты, которые подсказываются при вводе комментария к оценке. Можно всегда напечатать и свой текст.</p>'+
+   '<div class="checks" style="max-height:none">'+(D.settings.gradeCommentTemplates||[]).map((g,i)=>'<div class="attrow"><span class="toolbar" style="flex:0"><button '+(i===0?'disabled':'')+' onclick="moveCommentTemplate('+i+',-1)">↑</button><button '+(i===(D.settings.gradeCommentTemplates.length-1)?'disabled':'')+' onclick="moveCommentTemplate('+i+',1)">↓</button></span><span>'+e(g)+'</span><button class="danger" onclick="removeCommentTemplate('+i+')">✕</button></div>').join('')+'</div>'+
+   '<div class="toolbar" style="margin-top:10px"><input id="new-comment-template" placeholder="например, Не сдал(а) работу" style="max-width:260px"><button onclick="addCommentTemplate()">＋ Добавить вариант</button></div>')+
+   settingsBlock('Накопительная система баллов',
+   '<label>Порог обмена баллов на оценку</label><input type="number" min="1" value="'+(D.settings.pointsThreshold||5)+'" style="max-width:120px" onchange="setPointsThreshold(this.value)">'+
+   '<p class="muted small">Используется в режиме «Начать урок» — баллы можно ставить за короткие ответы, а по достижении порога обменять на полноценную оценку.</p>');
+}
+function addGradeScale(){
+ let el=document.getElementById('new-grade-scale');
+ let v=el.value.trim();
+ if(!v)return;
+ D.settings.gradeScale=D.settings.gradeScale||[];
+ if(!D.settings.gradeScale.includes(v))D.settings.gradeScale.push(v);
+ save();render();
+}
+function removeGradeScale(i){D.settings.gradeScale.splice(i,1);save();render()}
+function moveGradeScale(i,dir){let arr=D.settings.gradeScale;let j=i+dir;if(j<0||j>=arr.length)return;[arr[i],arr[j]]=[arr[j],arr[i]];save();render()}
+function addCommentTemplate(){
+ let el=document.getElementById('new-comment-template');
+ let v=el.value.trim();
+ if(!v)return;
+ D.settings.gradeCommentTemplates=D.settings.gradeCommentTemplates||[];
+ if(!D.settings.gradeCommentTemplates.includes(v))D.settings.gradeCommentTemplates.push(v);
+ save();render();
+}
+function removeCommentTemplate(i){D.settings.gradeCommentTemplates.splice(i,1);save();render()}
+function moveCommentTemplate(i,dir){let arr=D.settings.gradeCommentTemplates;let j=i+dir;if(j<0||j>=arr.length)return;[arr[i],arr[j]]=[arr[j],arr[i]];save();render()}
+function addGradeLevel(){
+ let el=document.getElementById('new-grade-level');
+ let v=el.value.trim();
+ if(!v)return;
+ D.settings.libraryGradeLevels=D.settings.libraryGradeLevels||[];
+ if(!D.settings.libraryGradeLevels.includes(v))D.settings.libraryGradeLevels.push(v);
+ save();render();
+}
+function removeGradeLevel(i){D.settings.libraryGradeLevels.splice(i,1);save();render()}
+function moveGradeLevel(i,dir){let arr=D.settings.libraryGradeLevels;let j=i+dir;if(j<0||j>=arr.length)return;[arr[i],arr[j]]=[arr[j],arr[i]];save();render()}
+function setTeacherName(v){D.settings.teacherName=v.trim();save()}
+function setPointsThreshold(v){D.settings.pointsThreshold=Math.max(1,+v||5);save()}
+function setWeatherCity(v){D.settings.weatherCity=v;save();initWeather();render()}
 
 function gradeOptionsHtml(selected){
  let levels=(D.settings.libraryGradeLevels&&D.settings.libraryGradeLevels.length)?D.settings.libraryGradeLevels:LIBRARY_GRADE_LEVELS_DEFAULT;
@@ -221,7 +259,7 @@ function setLibraryGradeFilter(v){S.libraryClassFilter=v;render()}
 function lessonLibraryPage(){
  let filter=S.libraryClassFilter||'';
  let levels=(D.settings.libraryGradeLevels&&D.settings.libraryGradeLevels.length)?D.settings.libraryGradeLevels:LIBRARY_GRADE_LEVELS_DEFAULT;
- let gradeOpts=levels.map(n=>'<option value="'+e(n)+'"'+(filter===String(n)?' selected':'')+'>'+e(n)+'-е классы</option>').join('');
+ let gradeOpts=levels.map(n=>'<option value="'+e(n)+'"'+(filter===String(n)?' selected':'')+'>'+n+'-е классы</option>').join('');
  let filterHtml='<select onchange="setLibraryGradeFilter(this.value)" style="width:auto;display:inline-block"><option value=""'+(filter===''?' selected':'')+'>Все параллели</option><option value="__none__"'+(filter==='__none__'?' selected':'')+'>Без параллели</option>'+gradeOpts+'</select>';
  if(!D.lessonTemplates.length){
   return '<div class="top"><div><h1>Библиотека уроков</h1><div class="muted">Составьте урок заранее (тема, план, домашнее задание и т.д.), а потом сразу расставьте его по расписанию — в том числе одновременно на несколько параллельных классов</div></div>'+
@@ -319,8 +357,8 @@ function openPlaceTemplateInSchedule(templateId){
  let t=D.lessonTemplates.find(x=>x.id===templateId);if(!t)return;
  let today=toISO(new Date());
  let classesHtml='<label>В какие классы и на какое время поставить урок «'+e(t.name)+'»</label><table class="table"><tr><th></th><th>Класс</th><th>Дата</th><th>№ урока</th></tr>'+
-  sortedClasses(D.classes.filter(c=>c.type!=='club')).map(c=>'<tr><td><input type="checkbox" class="tpl-c" data-class="'+c.id+'" style="width:auto"></td><td>'+e(c.name)+'</td><td><input type="date" class="tpl-date" data-class="'+c.id+'" value="'+today+'"></td><td><select class="tpl-num" data-class="'+c.id+'">'+LESSON_TIMES.map(x=>'<option value="'+x.n+'">'+x.n+'</option>').join('')+'</select></td></tr>').join('')+
-  '</table>';
+   sortedClasses(D.classes.filter(c=>c.type!=='club')).map(c=>'<tr><td><input type="checkbox" class="tpl-c" data-class="'+c.id+'" style="width:auto"></td><td>'+e(c.name)+'</td><td><input type="date" class="tpl-date" data-class="'+c.id+'" value="'+today+'"></td><td><select class="tpl-num" data-class="'+c.id+'">'+LESSON_TIMES.map(x=>'<option value="'+x.n+'">'+x.n+'</option>').join('')+'</select></td></tr>').join('')+
+   '</table>';
  setModalHtml('Разместить урок в расписании',classesHtml+'<div class="toolbar" style="margin-top:14px"><button class="primary" onclick="confirmPlaceTemplate(\''+templateId+'\')">Создать уроки</button><button onclick="closeModal()">Отмена</button></div>',true);
 }
 function confirmPlaceTemplate(templateId){
@@ -340,8 +378,8 @@ function confirmPlaceTemplate(templateId){
   D.lessons.push(nl);created++;
  });
  save();closeModal();
-  alert('Создано уроков: '+created+(skipped.length?'.\nПропущено:\n'+skipped.join('\n'):''));
-  render();
+   alert('Создано уроков: '+created+(skipped.length?'.\nПропущено:\n'+skipped.join('\n'):''));
+   render();
 }
 
 /* ---- Формальное расписание (нагрузка) ---- */
@@ -353,7 +391,7 @@ function openEditFormalSchedule(){
   dayLabels.forEach((dn,di)=>{
    grid+='<div style="display:flex;flex-direction:column;gap:3px"><div style="font-weight:600;color:var(--color-text-secondary);font-size:12px;text-transform:uppercase;letter-spacing:.05em">'+dn+'</div>'+
     LESSON_TIMES.map(t=>'<div style="display:flex;gap:5px;align-items:center"><span style="width:28px;text-align:right;font-size:11px;color:var(--color-text-secondary)">'+t.n+'.</span><select style="flex:1;padding:6px;border:1px solid var(--color-border);border-radius:var(--radius-sm);background:var(--color-surface);color:var(--color-text-primary);font-size:12px" onchange="setFormalSlot('+di+','+t.n+',this.value)"><option value="">—</option>'+classesHtml+'</select></div>').join('')+
-   '</div>';
+    '</div>';
   });
   setModalHtml('Формальное расписание',
    '<div style="display:flex;gap:16px;flex-wrap:wrap">'+grid+'</div>'+
@@ -371,4 +409,3 @@ function setFormalSlot(day,lessonNum,classId){
   }
   save();
 }
-
