@@ -6,7 +6,7 @@ function announcementsPage(){
    let activeCount=a.text?activeLessons().filter(l=>l.announcementText===a.text).length:0;
    return '<div class="card"><div class="val" style="margin-bottom:10px">'+richTextView(a.text)+'</div>'+
     (activeCount?'<div class="muted small" style="margin-bottom:8px">Сейчас стоит на уроках: '+activeCount+'</div>':'')+
-    '<div class="toolbar" style="flex-wrap:wrap"><button class="primary" style="flex:1;min-width:200px" onclick="openPlaceAnnouncement(\''+a.id+'\')">📅 Расставить / убрать по урокам</button><button style="flex:1;min-width:200px" onclick="openPlaceAnnouncementNearest(\''+a.id+'\')">📌 Разместить на ближайшие уроки</button><button onclick="openEditAnnouncement(\''+a.id+'\')">Изменить</button><button class="danger" onclick="deleteAnnouncement(\''+a.id+'\')">Удалить</button></div></div>';
+    '<div class="toolbar" style="flex-wrap:wrap"><button class="primary" style="flex:1;min-width:200px" onclick="openPlaceAnnouncement(\''+a.id+'\')">📅 Расставить / убрать по урокам</button><button style="flex:1;min-width:200px" onclick="openPlaceAnnouncementNearest(\''+a.id+'\')">📌 Разместить на ближайшие уроки</button>'+editTextBtn('openEditAnnouncement(\''+a.id+'\')','Изменить')+'<button class="danger" onclick="deleteAnnouncement(\''+a.id+'\')">Удалить</button></div></div>';
   }).join(''):'<div class="card empty">Объявлений пока нет. Например: «Принести учебники к контрольной работе» — сохраните такой текст один раз, а затем сразу расставьте его на несколько уроков или на всю неделю.</div>');
 }
 function openAddAnnouncement(){

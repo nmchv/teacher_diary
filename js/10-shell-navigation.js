@@ -85,7 +85,7 @@ function classesSidebar(){
    if(!list.length)return;
    html+='<div class="classes-head">'+title+' <button type="button" onclick="openNewClass(\''+kind+'\')" aria-label="Добавить" title="Добавить">'+icon('plus')+'</button></div>';
    html+='<table class="classtable"><tbody>';
-   list.forEach(c=>html+='<tr><td><button class="label" onclick="openClass(\''+c.id+'\')">'+e(c.name)+'</button></td><td><button class="label" onclick="event.stopPropagation();openEditClass(\''+c.id+'\')" aria-label="Изменить" title="Изменить">'+icon('more')+'</button></td></tr>');
+   list.forEach(c=>html+='<tr><td><button class="label" onclick="openClass(\''+c.id+'\')">'+e(c.name)+'</button></td><td><button class="label" data-ic="edit" onclick="event.stopPropagation();openEditClass(\''+c.id+'\')" aria-label="Изменить" title="Изменить">'+icon('edit')+'</button></td></tr>');
    html+='</tbody></table>';
   };
   sec('Классы','class');

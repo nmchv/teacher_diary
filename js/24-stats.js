@@ -147,7 +147,7 @@ function statsClassesCard(){
   rows.sort(sorters[sortKey]||sorters.name);
    return '<div class="card"><div class="top"><h2 style="margin:0 0 10px">Статистика по классам</h2><div style="display:flex;align-items:center;gap:6px"><select class="sort-select" onchange="S.statsFilter.sortClasses=this.value;render()" style="width:150px">'+
     [['name','По алфавиту'],['avg','По среднему баллу'],['att','По посещаемости'],['lessons','По количеству уроков']].map(o=>'<option value="'+o[0]+'"'+(sortKey===o[0]?' selected':'')+'>'+o[1]+'</option>').join('')+'</select>'+
-    '<button class="sort-dir-btn" onclick="S.statsFilter.sortDirClasses=S.statsFilter.sortDirClasses===\'asc\'?\'desc\':\'asc\';render()">'+(S.statsFilter.sortDirClasses==='asc'?'↑':'↓')+'</button></div></div>'+
+    '<button class="sort-dir-btn" onclick="S.statsFilter.sortDirClasses=S.statsFilter.sortDirClasses===\'asc\'?\'desc\':\'asc\';render()">'+icon(S.statsFilter.sortDirClasses==='asc'?'arrowUp':'arrowDown')+'</button></div></div>'+
    (rows.length?'<table class="table stats-classes-table"><tr><th class="click">Класс</th><th>Учеников</th><th>Средняя</th><th>Посещаемость</th><th>Уроков</th><th>Заметок о поведении</th></tr>'+
    rows.map(r=>'<tr class="click" onclick="openClass(\''+r.c.id+'\')"><td><b>'+e(r.c.name)+'</b></td><td>'+r.studentsCount+'</td><td>'+round2(r.avgGrade)+'</td><td>'+(r.attendancePct===null?'—':r.attendancePct+'%')+'</td><td>'+r.lessonsCount+'</td><td>'+r.behaviorCount+'</td></tr>').join('')+'</table>':'<div class="empty">Классов пока нет.</div>')+'</div>';
 }

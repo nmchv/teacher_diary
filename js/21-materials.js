@@ -1,7 +1,7 @@
 /* ===================== БИБЛИОТЕКА МАТЕРИАЛОВ ===================== */
 function setMaterialsGradeFilter(v){S.materialsGradeFilter=v;render()}
 function materialCardHtml(m){
- return '<div class="m"><span>'+matIconOf(m)+' '+e(m.filename)+' <span class="muted small">'+(m.isLink?'ссылка':m.size?Math.round(m.size/1024)+' КБ':'')+(m.category?' · '+e(m.category):'')+'</span></span><span class="toolbar" style="flex:0"><button onclick="openMaterial(\''+m.id+'\')">'+(m.isLink?'Перейти':'Открыть')+'</button><button onclick="openEditMaterial(\''+m.id+'\')">Изменить</button><button class="danger" onclick="deleteMaterialConfirm(\''+m.id+'\')">Удалить</button></span></div>';
+ return '<div class="m"><span>'+matIconOf(m)+' '+e(m.filename)+' <span class="muted small">'+(m.isLink?'ссылка':m.size?Math.round(m.size/1024)+' КБ':'')+(m.category?' · '+e(m.category):'')+'</span></span><span class="toolbar" style="flex:0"><button onclick="openMaterial(\''+m.id+'\')">'+(m.isLink?'Перейти':'Открыть')+'</button>'+editTextBtn('openEditMaterial(\''+m.id+'\')','Изменить')+'<button class="danger" onclick="deleteMaterialConfirm(\''+m.id+'\')">Удалить</button></span></div>';
 }
 function materialsPage(){
  let filter=S.materialsGradeFilter||'';

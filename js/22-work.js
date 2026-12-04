@@ -201,7 +201,7 @@ function workColleaguesTab(){
   '<div style="margin-bottom:10px"><label style="display:block;font-size:12.5px;font-weight:600;color:var(--color-text-secondary);margin-bottom:5px">Поиск</label><input id="colleague-search" value="'+e(S.colleagueSearch||'')+'" placeholder="ФИО, кабинет и др." oninput="colleagueSearch(this.value)"></div>'+
   '<div style="overflow-x:auto">'+
   (cs.length?'<table class="table restable" id="colleagues-table"><tr><th>ФИО</th>'+cf.map(f=>'<th>'+e(f.label)+'</th>').join('')+'<th style="width:100px;text-align:right"></th></tr>'+
-   cs.map(c=>'<tr class="click" onclick="openColleagueCard(\''+c.id+'\')"><td>'+hi(colleagueFio(c),q)+'</td>'+cf.map(f=>{let v=customFieldView(f,c.customFields[f.key]);return '<td>'+hi(v?richTextView(v):'—',q)+'</td>'}).join('')+'<td style="text-align:right"><button onclick="event.stopPropagation();openEditColleague(\''+c.id+'\')" style="display:block;width:max-content;margin-left:auto;margin-bottom:4px">✎</button><button onclick="event.stopPropagation();deleteColleague(\''+c.id+'\')" style="display:block;width:max-content;margin-left:auto">✕</button></td></tr>').join('')+'</table>':'<div class="empty">Коллеги пока не добавлены.</div>')+
+   cs.map(c=>'<tr class="click" onclick="openColleagueCard(\''+c.id+'\')"><td>'+hi(colleagueFio(c),q)+'</td>'+cf.map(f=>{let v=customFieldView(f,c.customFields[f.key]);return '<td>'+hi(v?richTextView(v):'—',q)+'</td>'}).join('')+'<td class="row-actions">'+editBtn('event.stopPropagation();openEditColleague(\''+c.id+'\')','Изменить')+iconBtn('close','event.stopPropagation();deleteColleague(\''+c.id+'\')','Удалить','danger')+'</td></tr>').join('')+'</table>':'<div class="empty">Коллеги пока не добавлены.</div>')+
   '</div></div>';
 }
 function initColumnResize(tableId,stateKey){
@@ -257,7 +257,7 @@ function openColleagueCard(id){
  if(!c)return;
  let cf=D.settings.fields.colleague.filter(f=>f.visible);
  let body='<div class="field-view">'+(cf.map(f=>f.type==='colleagueLink'?'':section(f.label,customFieldView(f,c.customFields[f.key]))).join('')||'<div class="muted small">Дополнительных данных пока нет.</div>')+'</div>'+
-  '<div class="toolbar" style="margin-top:14px"><button class="primary" onclick="openEditColleague(\''+id+'\')">Редактировать</button><button onclick="closeModal()">Закрыть</button></div>';
+  '<div class="toolbar" style="margin-top:14px">'+editTextBtn('openEditColleague(\''+id+'\')','Редактировать','primary')+'<button onclick="closeModal()">Закрыть</button></div>';
  setModalHtml(colleagueFio(c),body);
 }
 function openEditColleague(id){

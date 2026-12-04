@@ -272,7 +272,7 @@ function openPresentLayoutConfig(kind){
   kind=(cls&&cls.type==='club')?'club':'lesson';
  }
  let layout=D.settings[presentLayoutKey(kind)];
- let colHtml=(arr,side)=>arr.map((k,i)=>{let meta=PRESENT_BLOCKS[k];if(!meta)return'';return '<div class="fieldrow"><span class="toolbar" style="flex:0"><button '+(i===0?'disabled':'')+' onclick="movePresentBlock(\''+kind+'\',\''+side+'\','+i+',-1)">↑</button><button '+(i===arr.length-1?'disabled':'')+' onclick="movePresentBlock(\''+kind+'\',\''+side+'\','+i+',1)">↓</button></span><span class="fname">'+e(meta.label)+'</span><button onclick="movePresentBlockSide(\''+kind+'\',\''+side+'\','+i+')">'+(side==='left'?'→ в правую колонку':'← в левую колонку')+'</button></div>'}).join('');
+ let colHtml=(arr,side)=>arr.map((k,i)=>{let meta=PRESENT_BLOCKS[k];if(!meta)return'';return '<div class="fieldrow">'+moveBtns('movePresentBlock(\''+kind+'\',\''+side+'\','+i+',-1)','movePresentBlock(\''+kind+'\',\''+side+'\','+i+',1)',i,arr.length)+'<span class="fname">'+e(meta.label)+'</span>'+textIconBtn(side==='left'?'arrowRight':'arrowLeft','movePresentBlockSide(\''+kind+'\',\''+side+'\','+i+')',side==='left'?'в правую колонку':'в левую колонку')+'</div>'}).join('');
  setModalHtml('Настроить режим урока',
   '<div class="tabs" style="margin-bottom:10px"><button class="'+(kind==='lesson'?'active':'')+'" onclick="openPresentLayoutConfig(\'lesson\')">Для уроков</button><button class="'+(kind==='club'?'active':'')+'" onclick="openPresentLayoutConfig(\'club\')">Для кружков</button></div>'+
   '<div class="muted small" style="margin-bottom:10px">Расположите блоки в удобном порядке — как конструктор. Слева — широкая колонка, справа — узкая. У уроков и у кружков — свои отдельные наборы.</div>'+

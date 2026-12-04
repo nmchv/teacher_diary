@@ -259,9 +259,9 @@ let clubsHtml='<div class="ws-extra-time-col"></div>';
   '<div class="ws-head">'+
    '<h2 style="margin:0">Расписание недели</h2>'+
    '<div class="ws-head-nav">'+
-    '<button class="ws-arrow" onclick="shiftWeek(-1)">‹</button>'+
+    '<button type="button" class="ws-arrow" onclick="shiftWeek(-1)" aria-label="Предыдущая неделя" title="Предыдущая неделя">'+icon('left')+'</button>'+
     '<span class="ws-title">'+weekRange+'</span>'+
-    '<button class="ws-arrow" onclick="shiftWeek(1)">›</button>'+
+    '<button type="button" class="ws-arrow" onclick="shiftWeek(1)" aria-label="Следующая неделя" title="Следующая неделя">'+icon('right')+'</button>'+
    '</div>'+
    '<button class="ws-open" onclick="openFormalScheduleModal()">Моё расписание</button>'+
   '</div>'+
@@ -284,7 +284,7 @@ function fullSchedulePage(){
  return '<div class="top"><div><h1>Расписание</h1><div class="muted">Полное расписание недели: уроки, кружки/секции и совещания</div></div>'+
   '<div class="toolbar"><button onclick="openBulkCreateWeek()">＋ Быстро заполнить неделю</button><button class="primary" onclick="openNewLesson()">＋ Новый урок</button></div></div>'+
   '<div class="card">'+
-   '<div class="weeknav"><button onclick="shiftWeek(-1)">‹ Предыдущая неделя</button><span class="wk-title">'+title+'</span><button onclick="shiftWeek(1)">Следующая неделя ›</button><button onclick="curWeek()">Текущая неделя</button></div>'+
+   '<div class="weeknav">'+textIconBtn('left','shiftWeek(-1)','Предыдущая неделя')+'<span class="wk-title">'+title+'</span><button type="button" class="btn-ic btn-ic-end" data-ic="right" onclick="shiftWeek(1)"><span>Следующая неделя</span>'+icon('right')+'</button><button onclick="curWeek()">Текущая неделя</button></div>'+
    scheduleTable(dates)+
   '</div>';
 }
@@ -338,7 +338,7 @@ function widgetTasks(){
      '<div style="display:flex;align-items:center;gap:6px">'+
       (t.dueDate?'<span class="small '+(overdue?'danger':'muted')+'">'+fmtDate(t.dueDate)+(overdue?' ⚠':'')+'</span>':'')+
       '<span class="badge '+priorityBadgeClass(t.priority)+'">'+priorityLabel(t.priority)+'</span>'+
-      '<button onclick="event.stopPropagation();openEditWorkTask(\''+t.id+'\')" style="background:none;border:none;padding:4px;font-size:14px;cursor:pointer;color:var(--color-text-secondary);display:inline-block;transform:rotate(90deg)">✎</button>'+
+      editBtn('event.stopPropagation();openEditWorkTask(\''+t.id+'\')','Изменить задачу')+
      '</div>'+
     '</div>';
    }).join('')+'</div>':'<div class="muted small">Задач пока нет.</div>')+
@@ -377,7 +377,7 @@ function openHomeConfig(){
  let widgets=D.settings.homeWidgets;
  setModalHtml('Настроить главную страницу',
   '<div class="muted small" style="margin-bottom:10px">Выберите, что показывать на главной, и в каком порядке — как конструктор.</div>'+
-  widgets.map((w,i)=>{let meta=HOME_WIDGETS[w.key];if(!meta)return'';return '<div class="fieldrow"><span class="toolbar" style="flex:0"><button '+(i===0?'disabled':'')+' onclick="moveHomeWidget('+i+',-1)">↑</button><button '+(i===widgets.length-1?'disabled':'')+' onclick="moveHomeWidget('+i+',1)">↓</button></span><span class="fname">'+e(meta.label)+'</span><label style="display:flex;align-items:center;gap:5px;margin:0;flex:0"><input type="checkbox" style="width:auto" '+(w.visible?'checked':'')+' onchange="toggleHomeWidget(\''+w.key+'\')"> показывать</label></div>'}).join('')+
+  widgets.map((w,i)=>{let meta=HOME_WIDGETS[w.key];if(!meta)return'';return '<div class="fieldrow">'+moveBtns('moveHomeWidget('+i+',-1)','moveHomeWidget('+i+',1)',i,widgets.length)+'<span class="fname">'+e(meta.label)+'</span><label style="display:flex;align-items:center;gap:5px;margin:0;flex:0"><input type="checkbox" style="width:auto" '+(w.visible?'checked':'')+' onchange="toggleHomeWidget(\''+w.key+'\')"> показывать</label></div>'}).join('')+
   '<div class="toolbar" style="margin-top:14px"><button class="primary" onclick="closeModal();render()">Готово</button></div>');
 }
 function moveHomeWidget(i,dir){let arr=D.settings.homeWidgets;let j=i+dir;if(j<0||j>=arr.length)return;[arr[i],arr[j]]=[arr[j],arr[i]];save();openHomeConfig()}

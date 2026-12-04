@@ -40,7 +40,7 @@ function classSeatingTab(c){
  let ps=people(c.id);
  let seatedIds=new Set(Object.values(c.seating.seats));
  let unseated=ps.filter(s=>!seatedIds.has(s.id));
- return '<div class="card"><div class="top"><h2>Рассадка</h2><div class="toolbar"><button onclick="openSeatingConfig(\''+c.id+'\')">Изменить схему</button><button class="danger" onclick="deleteSeating(\''+c.id+'\')">Удалить рассадку</button></div></div>'+
+ return '<div class="card"><div class="top"><h2>Рассадка</h2><div class="toolbar">'+editTextBtn('openSeatingConfig(\''+c.id+'\')','Изменить схему')+'<button class="danger" onclick="deleteSeating(\''+c.id+'\')">Удалить рассадку</button></div></div>'+
   seatingGridHtml(c,true)+
   (unseated.length?'<div class="muted small" style="margin-top:14px">Ещё не рассажены: '+unseated.map(s=>studentFio(s)).join(', ')+'</div>':'')+
   '</div>';

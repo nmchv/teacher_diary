@@ -316,7 +316,7 @@ function planKtpHtml(g,themes){
   let c=g.classes.find(x=>x.id===S.planClassId)||g.classes[0]||null;
   if(c)S.planClassId=c.id;
   let head='<div class="pk-head"><div><h2>Календарно-тематическое планирование</h2><div class="muted small">Список тем общий для параллели · тем: '+themes.length+'</div></div>'+
-    '<div class="toolbar"><button onclick="openKtpEditor()">Редактировать темы</button><button class="primary" onclick="openKtpImport()">Импорт федерального КТП</button></div></div>';
+    '<div class="toolbar">'+editTextBtn('openKtpEditor()','Редактировать темы')+'<button class="primary" onclick="openKtpImport()">Импорт федерального КТП</button></div></div>';
   let classBar='';
   if(c){
     let dated=themes.filter(t=>planDate(t.id,c.id)).length;
@@ -364,8 +364,8 @@ function renderKtpEditor(){
   let s=S.ktpEdit;
   let old=document.querySelector('#modal .modal'),top=old&&old.querySelector('.ktp-editor')?old.scrollTop:0;
   let rows=s.themes.map((t,i)=>'<div class="ktp-edit-row"><span class="pk-num">'+(i+1)+'</span><input value="'+e(t.theme)+'" aria-label="Тема '+(i+1)+'" oninput="S.ktpEdit.themes['+i+'].theme=this.value">'+
-    '<button type="button" onclick="ktpMoveTheme('+i+',-1)" title="Выше"'+(i?'':' disabled')+'>↑</button><button type="button" onclick="ktpMoveTheme('+i+',1)" title="Ниже"'+(i<s.themes.length-1?'':' disabled')+'>↓</button>'+
-    '<button type="button" class="danger" onclick="ktpDeleteTheme('+i+')" title="Удалить">✕</button></div>').join('');
+    moveBtns('ktpMoveTheme('+i+',-1)','ktpMoveTheme('+i+',1)',i,s.themes.length)+
+    iconBtn('close','ktpDeleteTheme('+i+')','Удалить','danger')+'</div>').join('');
   setModalHtml('Темы КТП · '+s.grade+' класс'+(s.subject?' · '+e(s.subject):''),
     '<div class="ktp-editor">'+(rows||'<div class="muted small">Тем пока нет.</div>')+
     '<div class="toolbar" style="margin-top:10px"><button type="button" onclick="ktpAddTheme()">＋ Добавить тему</button></div>'+

@@ -19,6 +19,16 @@ const ICON_PATHS={
  plus:'<path d="M12 5.500v13M5.500 12h13"/>',
  more:'<path d="M6 12h.01M12 12h.01M18 12h.01" stroke-width="2.600"/>',
  close:'<path d="m6.500 6.500 11 11M17.500 6.500l-11 11"/>',
+ /* действия: одинаковый вид во всём приложении */
+ edit:'<path d="M4.500 19.500h4L19 9a2.100 2.100 0 0 0-3-3L5.500 16.500Z"/><path d="m14 8 3 3"/>',
+ up:'<path d="m6.500 14.500 5.500-5.500 5.500 5.500"/>',
+ down:'<path d="m6.500 9.500 5.500 5.500 5.500-5.500"/>',
+ left:'<path d="m14.500 6.500-5.500 5.500 5.500 5.500"/>',
+ right:'<path d="m9.500 6.500 5.500 5.500-5.500 5.500"/>',
+ arrowUp:'<path d="M12 19V5.500M6.500 11 12 5.500 17.500 11"/>',
+ arrowDown:'<path d="M12 5v13.500M6.500 13 12 18.500 17.500 13"/>',
+ arrowLeft:'<path d="M19 12H5.500M11 6.500 5.500 12l5.500 5.500"/>',
+ arrowRight:'<path d="M5 12h13.500M13 6.500l5.500 5.500-5.500 5.500"/>',
  /* погода */
  sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2.500v2.200M12 19.300v2.200M2.500 12h2.200M19.300 12h2.200M5.300 5.300l1.600 1.600M17.100 17.100l1.600 1.600M18.700 5.300l-1.600 1.600M6.900 17.100l-1.600 1.600"/>',
  moon:'<path d="M20 14.200A8.200 8.200 0 0 1 9.800 4a8.200 8.200 0 1 0 10.200 10.200Z"/>',
@@ -40,3 +50,23 @@ const ICON_PATHS={
  sunrise:'<path d="M7 18a5 5 0 0 1 10 0M3 18h18M12 10V3.500M9 6.500l3-3 3 3"/>'
 };
 function icon(name,cls){return '<svg class="ic'+(cls?' '+cls:'')+'" viewBox="0 0 24 24" aria-hidden="true" focusable="false">'+(ICON_PATHS[name]||'')+'</svg>'}
+
+/* ---- Кнопки с иконками: единый размер, единая иконка ---- */
+/* Квадратная кнопка только с иконкой (карандаш, стрелка, крестик) */
+function iconBtn(name,onclick,title,cls,attrs){
+ return '<button type="button" class="ibtn'+(cls?' '+cls:'')+'" data-ic="'+name+'" onclick="'+onclick+'" title="'+title+'" aria-label="'+title+'"'+(attrs||'')+'>'+icon(name)+'</button>';
+}
+/* Карандаш без подписи */
+function editBtn(onclick,title){return iconBtn('edit',onclick,title||'Изменить')}
+/* Кнопка с иконкой и подписью */
+function textIconBtn(name,onclick,label,cls,style){
+ return '<button type="button" class="btn-ic'+(cls?' '+cls:'')+'" data-ic="'+name+'" onclick="'+onclick+'"'+(style?' style="'+style+'"':'')+'>'+icon(name)+'<span>'+label+'</span></button>';
+}
+/* Карандаш с подписью: «Изменить», «Редактировать» и т.п. */
+function editTextBtn(onclick,label,cls,style){return textIconBtn('edit',onclick,label||'Изменить',cls,style)}
+/* Кнопка «＋ Добавить …» */
+function addBtn(onclick,label,cls,style){return textIconBtn('plus',onclick,label,cls,style)}
+/* Пара стрелок «выше / ниже» для сортируемых списков */
+function moveBtns(upCall,downCall,i,len){
+ return '<span class="move-btns">'+iconBtn('up',upCall,'Выше','',i<=0?' disabled':'')+iconBtn('down',downCall,'Ниже','',i>=len-1?' disabled':'')+'</span>';
+}

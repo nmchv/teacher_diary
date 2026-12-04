@@ -114,7 +114,7 @@ function classPage(){
  let groupNote=hasChildGroups(c.id)?'<div class="small muted" style="margin-top:4px">Общие данные: уроки, ученики и статистика всех групп кружка ('+groupIds(c.id).slice(1).map(id=>e(C(id).name)).join(', ')+')</div>':'';
  let cf=D.settings.fields.class.filter(f=>f.visible);
  return '<div class="top"><div><h1>'+e(c.name)+' '+(c.type==='club'?'<span class="badge blue">Кружок</span>':'')+'</h1><div class="muted">'+e(c.subject)+' · '+e(c.academicYear)+homeroomTeacherLine(c)+'</div>'+groupNote+'</div>'+
-  '<div class="toolbar"><button onclick="openEditClass(\''+c.id+'\')">Редактировать</button><button class="primary" onclick="openNewLesson(\''+c.id+'\')">＋ Новый урок</button></div></div>'+
+  '<div class="toolbar">'+editTextBtn('openEditClass(\''+c.id+'\')','Редактировать')+'<button class="primary" onclick="openNewLesson(\''+c.id+'\')">＋ Новый урок</button></div></div>'+
   '<div class="grid">'+stat(st.studentsCount,'Учеников')+stat(st.lessonsCount,'Уроков')+stat(round2(st.avgGrade),'Средняя оценка')+stat(st.attendancePct===null?'—':st.attendancePct+'%','Посещаемость')+
    stat('🔴 '+st.planned+' 🟡 '+st.partial+' 🔵 '+st.prepared+' 🟢 '+st.done,'Статусы уроков')+'</div>'+
   classChartsCard(c.id,ls)+
