@@ -67,15 +67,23 @@ function timeFor(n){let t=LESSON_TIMES.find(x=>x.n===+n);return t?{start:t.start
 function fieldDefs(entity){return D.settings.fields[entity]}
 function visibleFields(entity){return fieldDefs(entity).filter(f=>f.visible).sort((a,b)=>0)}
 function fieldByKey(entity,key){return fieldDefs(entity).find(f=>f.key===key)}
-function people(cid){return D.students.filter(s=>(s.classIds||[]).includes(cid)&&s.status!=='archived').sort((a,b)=>(a.lastName+a.firstName).localeCompare(b.lastName+b.firstName,'ru'))}
+function people(cid){if(S.tutorMode){let s=P(cid);return s&&s.status!=='archived'?[s]:[]}return D.students.filter(s=>(s.classIds||[]).includes(cid)&&s.status!=='archived').sort((a,b)=>(a.lastName+a.firstName).localeCompare(b.lastName+b.firstName,'ru'))}
 function groupIds(cid){let out=[cid],q=[cid];while(q.length){let par=q.shift();D.classes.forEach(c=>{if(c.parentClubId===par&&!out.includes(c.id)){out.push(c.id);q.push(c.id)}})}return out}
 function hasChildGroups(cid){return groupIds(cid).length>1}
-function groupLessons(cid){let ids=groupIds(cid);return activeLessons().filter(l=>ids.includes(l.classId))}
-function peopleGroup(cid){let ids=groupIds(cid);return D.students.filter(s=>s.status!=='archived'&&(s.classIds||[]).some(i=>ids.includes(i))).sort((a,b)=>(a.lastName+a.firstName).localeCompare(b.lastName+b.firstName,'ru'))}
+function groupLessons(cid){if(S.tutorMode){return activeLessons().filter(l=>l.classId===cid&&!l.archived)}let ids=groupIds(cid);return activeLessons().filter(l=>ids.includes(l.classId))}
+function peopleGroup(cid){if(S.tutorMode){let s=P(cid);return s&&s.status!=='archived'?[s]:[]}let ids=groupIds(cid);return D.students.filter(s=>s.status!=='archived'&&(s.classIds||[]).some(i=>ids.includes(i))).sort((a,b)=>(a.lastName+a.firstName).localeCompare(b.lastName+b.firstName,'ru'))}
 function attendablePeople(cid){return people(cid).filter(s=>!s.homeschool)}
 function studentClassObjs(s){return (s.classIds||[]).map(id=>C(id)).filter(Boolean)}
-function studentClassNames(s){let cs=studentClassObjs(s);return cs.length?cs.map(c=>c.name+(c.subject?' ('+c.subject+')':'')).join(', '):'Без класса'}
+function studentClassNames(s){if(S.tutorMode)return e(s.lastName)+' '+s.firstName+(s.middleName?' '+s.middleName:'');let cs=studentClassObjs(s);return cs.length?cs.map(c=>c.name+(c.subject?' ('+c.subject+')':'')).join(', '):'Без класса'}
 function studentFio(s){return e(s.lastName)+' '+e(s.firstName)+(s.middleName?' '+e(s.middleName):'')}
 function avg(nums){if(!nums.length)return null;return nums.reduce((a,b)=>a+b,0)/nums.length}
 function round2(n){return n===null||n===undefined?'—':Math.round(n*100)/100}
+
+/* ---- Режим репетитора: один ученик = один "класс" ---- */
+function tutorStudentId(){return S.tutorMode?S.studentId:null}
+function tutorStudent(cid){return P(cid)}
+function tutorLessons(studentId){return activeLessons().filter(l=>l.classId===studentId&&!l.archived).sort((a,b)=>b.date.localeCompare(a.date))}
+function tutorStudentsList(){
+  return D.students.filter(s=>s.status!=='archived').sort((a,b)=>(a.lastName+a.firstName).localeCompare(b.lastName+b.firstName,'ru'))
+}
 

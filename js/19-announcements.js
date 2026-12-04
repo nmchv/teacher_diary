@@ -110,33 +110,35 @@ function confirmPlaceAnnouncementNearest(id){
  alert('Объявление размещено на ближайший урок в классах: '+count+'.');
 }
 function renderPresentMode(){
- let box=document.getElementById('present');
- if(!S.lessonPresentId){box.innerHTML='';return}
- let l=L(S.lessonPresentId);
- if(!l){S.lessonPresentId=null;box.innerHTML='';return}
- let prevOverlay=box.querySelector('.present-overlay');
- let scrollTop=prevOverlay?prevOverlay.scrollTop:0;
- let cls=C(l.classId);
- let extra=extraLessonFieldsView(l);
- let reminderText=presentReminderHtml(l);
- let kind=(cls&&cls.type==='club')?'club':'lesson';
- let layout=D.settings[presentLayoutKey(kind)]||{left:['plan','extra','homework'],right:['attendance','whoToAsk','grade','points','behavior','seating']};
- box.innerHTML='<div class="present-overlay"><div class="present-top">'+
-    '<div style="flex:1;min-width:0"><h1 style="margin-bottom:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+e(l.topic||'Урок без темы')+'</h1><div class="muted" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+e(cls?cls.name:'—')+' · '+fmtDate(l.date)+(l.lessonNumber?' · '+l.lessonNumber+'-й урок':'')+'</div></div>'+
-    '<div style="display:flex;align-items:center;gap:16px;margin-left:auto"><div><div id="present-clock" class="present-clock">'+fmtPresentClock(new Date())+'</div><div class="muted small present-time-info">'+fmtClockDate(new Date())+'</div><div class="muted small present-time-info">'+presentTimeInfoText(l)+'</div></div><button onclick="openPresentVisualEditor()" title="Настроить расположение блоков">⚙</button><button class="danger" onclick="closeLessonPresent()">Завершить</button></div>'+
+  let box=document.getElementById('present');
+  if(!S.lessonPresentId){box.innerHTML='';return}
+  let l=L(S.lessonPresentId);
+  if(!l){S.lessonPresentId=null;box.innerHTML='';return}
+  let prevOverlay=box.querySelector('.present-overlay');
+  let scrollTop=prevOverlay?prevOverlay.scrollTop:0;
+  let cls=C(l.classId);
+  let student=S.tutorMode?P(l.classId):null;
+  let extra=extraLessonFieldsView(l);
+  let reminderText=presentReminderHtml(l);
+  let kind=S.tutorMode?'tutor':((cls&&cls.type==='club')?'club':'lesson');
+  let layout=D.settings[presentLayoutKey(kind)]||{left:['plan','extra','homework'],right:['attendance','whoToAsk','grade','points','behavior','seating']};
+  let displayName=S.tutorMode?(student?studentFio(student):'—'):(cls?cls.name:'—');
+  box.innerHTML='<div class="present-overlay"><div class="present-top">'+
+     '<div style="flex:1;min-width:0"><h1 style="margin-bottom:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+e(l.topic||'Урок без темы')+'</h1><div class="muted" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+e(displayName)+' · '+fmtDate(l.date)+(l.lessonNumber?' · '+l.lessonNumber+'-й урок':'')+'</div></div>'+
+     '<div style="display:flex;align-items:center;gap:16px;margin-left:auto"><div><div id="present-clock" class="present-clock">'+fmtPresentClock(new Date())+'</div><div class="muted small present-time-info">'+fmtClockDate(new Date())+'</div><div class="muted small present-time-info">'+presentTimeInfoText(l)+'</div></div><button onclick="openPresentVisualEditor()" title="Настроить расположение блоков">⚙</button><button class="danger" onclick="closeLessonPresent()">Завершить</button></div>'+
+    '</div>'+
+   (l.announcementText?'<div class="present-reminder-wrap"><div class="notice" style="background:#eef2ff;border-color:#5b6fe6;color:#2a3499;font-weight:600">📣 '+richTextView(l.announcementText)+'</div></div>':'')+
+   '<div class="present-reminder-wrap"><div id="present-reminder" class="notice" style="background:transparent;border:none;color:#d6404a;font-weight:700;text-align:center;padding:4px 0;'+(reminderText?'':'display:none')+'">'+reminderText+'</div></div>'+
+   '<div class="present-grid"><div>'+
+    layout.left.map(k=>presentBlockHtml(k,l,student||cls,extra)).join('')+
    '</div>'+
-  (l.announcementText?'<div class="present-reminder-wrap"><div class="notice" style="background:#eef2ff;border-color:#5b6fe6;color:#2a3499;font-weight:600">📣 '+richTextView(l.announcementText)+'</div></div>':'')+
-  '<div class="present-reminder-wrap"><div id="present-reminder" class="notice" style="background:transparent;border:none;color:#d6404a;font-weight:700;text-align:center;padding:4px 0;'+(reminderText?'':'display:none')+'">'+reminderText+'</div></div>'+
-  '<div class="present-grid"><div>'+
-   layout.left.map(k=>presentBlockHtml(k,l,cls,extra)).join('')+
-  '</div>'+
-  '<div>'+
-   layout.right.map(k=>presentBlockHtml(k,l,cls,extra)).join('')+
-  '</div>'+
-  '</div></div>';
- let newOverlay=box.querySelector('.present-overlay');
- if(newOverlay)newOverlay.scrollTop=scrollTop;
- startPresentClockTicker();
+   '<div>'+
+    layout.right.map(k=>presentBlockHtml(k,l,student||cls,extra)).join('')+
+   '</div>'+
+   '</div></div>';
+  let newOverlay=box.querySelector('.present-overlay');
+  if(newOverlay)newOverlay.scrollTop=scrollTop;
+  startPresentClockTicker();
 }
 function startPresentClockTicker(){
  if(window._presentInterval){clearInterval(window._presentInterval);window._presentInterval=null}

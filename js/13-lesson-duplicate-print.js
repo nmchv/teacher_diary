@@ -1,41 +1,61 @@
 /* ===================== ДУБЛИРОВАНИЕ УРОКА (в т.ч. на параллель) ===================== */
 function openDuplicateLesson(id){
- let l=L(id);
- let lf=D.settings.fields.lesson.filter(f=>f.visible&&!KTP_FIELD_KEYS.includes(f.key));
- let fieldsHtml='<label>Что скопировать</label><div class="checks" style="max-height:190px">'+
-  '<div class="attrow"><span>Тема</span><input type="checkbox" id="dup-f-topic" checked style="width:auto"></div>'+
-  lf.map(f=>'<div class="attrow"><span>'+e(f.label)+'</span><input type="checkbox" class="dup-f" data-key="'+f.key+'" '+(['planText','stages','homework'].includes(f.key)?'checked':'')+' style="width:auto"></div>').join('')+
-  '<div class="attrow"><span>Материалы</span><input type="checkbox" id="dup-f-materials" checked style="width:auto"></div>'+
-  '</div><div class="muted small">Посещаемость и оценки никогда не копируются — для нового урока они начинаются заново.</div>';
- let classesHtml='<label style="margin-top:14px">В какие классы и на какое время скопировать</label><table class="table"><tr><th></th><th>Класс</th><th>Дата</th><th>№ урока</th></tr>'+
-  sortedClasses(D.classes.filter(c=>c.type===C(l.classId).type)).map(c=>'<tr><td><input type="checkbox" class="dup-c" data-class="'+c.id+'" style="width:auto"></td><td>'+e(c.name)+'</td><td><input type="date" class="dup-date" data-class="'+c.id+'" value="'+e(l.date)+'"></td><td><select class="dup-num" data-class="'+c.id+'">'+LESSON_TIMES.map(t=>'<option value="'+t.n+'" '+(t.n===+l.lessonNumber?'selected':'')+'>'+t.n+'</option>').join('')+'</select></td></tr>').join('')+
-  '</table>';
- setModalHtml('Дублировать урок'+(D.classes.length>1?' на параллель':''),fieldsHtml+classesHtml+'<div class="toolbar" style="margin-top:14px"><button class="primary" onclick="confirmDuplicateLesson(\''+id+'\')">Создать уроки</button><button onclick="closeModal()">Отмена</button></div>',true);
+  let l=L(id);
+  let lf=D.settings.fields.lesson.filter(f=>f.visible&&!KTP_FIELD_KEYS.includes(f.key));
+  let fieldsHtml='<label>Что скопировать</label><div class="checks" style="max-height:190px">'+
+   '<div class="attrow"><span>Тема</span><input type="checkbox" id="dup-f-topic" checked style="width:auto"></div>'+
+   lf.map(f=>'<div class="attrow"><span>'+e(f.label)+'</span><input type="checkbox" class="dup-f" data-key="'+f.key+'" '+(['planText','stages','homework'].includes(f.key)?'checked':'')+' style="width:auto"></div>').join('')+
+   '<div class="attrow"><span>Материалы</span><input type="checkbox" id="dup-f-materials" checked style="width:auto"></div>'+
+   '</div><div class="muted small">Посещаемость и оценки никогда не копируются — для нового урока они начинаются заново.</div>';
+  let classesHtml;
+  if(S.tutorMode){
+    let students=tutorStudentsList();
+    classesHtml='<label style="margin-top:14px">В каких учениках скопировать</label><table class="table"><tr><th></th><th>Ученик</th><th>Дата</th><th>Время</th></tr>'+
+     students.map(s=>'<tr><td><input type="checkbox" class="dup-c" data-class="'+s.id+'" style="width:auto"></td><td>'+e(studentFio(s))+'</td><td><input type="date" class="dup-date" data-class="'+s.id+'" value="'+e(l.date)+'"></td><td><input type="time" class="dup-time" data-class="'+s.id+'" value="'+e(l.startTime||'15:00')+'"></td></tr>').join('')+
+     '</table>';
+  }else{
+    classesHtml='<label style="margin-top:14px">В какие классы и на какое время скопировать</label><table class="table"><tr><th></th><th>Класс</th><th>Дата</th><th>№ урока</th></tr>'+
+     sortedClasses(D.classes.filter(c=>c.type===C(l.classId).type)).map(c=>'<tr><td><input type="checkbox" class="dup-c" data-class="'+c.id+'" style="width:auto"></td><td>'+e(c.name)+'</td><td><input type="date" class="dup-date" data-class="'+c.id+'" value="'+e(l.date)+'"></td><td><select class="dup-num" data-class="'+c.id+'">'+LESSON_TIMES.map(t=>'<option value="'+t.n+'" '+(t.n===+l.lessonNumber?'selected':'')+'>'+t.n+'</option>').join('')+'</select></td></tr>').join('')+
+     '</table>';
+  }
+  setModalHtml('Дублировать урок'+(D.classes.length>1?' на параллель':''),fieldsHtml+classesHtml+'<div class="toolbar" style="margin-top:14px"><button class="primary" onclick="confirmDuplicateLesson(\''+id+'\')">Создать уроки</button><button onclick="closeModal()">Отмена</button></div>',true);
 }
 function confirmDuplicateLesson(sourceId){
- let l=L(sourceId);
- let copyTopic=document.getElementById('dup-f-topic').checked;
- let copyMaterials=document.getElementById('dup-f-materials').checked;
- let fieldKeys=[...document.querySelectorAll('.dup-f')].filter(x=>x.checked).map(x=>x.dataset.key);
- let created=0,skipped=[];
- document.querySelectorAll('.dup-c').forEach(cb=>{
-  if(!cb.checked)return;
-  let classId=cb.dataset.class;
-  let date=document.querySelector('.dup-date[data-class="'+classId+'"]').value;
-  let num=+document.querySelector('.dup-num[data-class="'+classId+'"]').value;
-  let blk=findBlock(date,num);
-  if(blk){skipped.push(C(classId).name+' — заблокировано («'+blk.reason+'»)');return}
-  if(activeLessons().find(x=>x.date===date&&+x.lessonNumber===num)){skipped.push(C(classId).name+' — слот уже занят');return}
-  let t=timeFor(num);
-  let nl={id:uid(),date,lessonNumber:num,startTime:t.start,endTime:t.end,classId,topic:copyTopic?l.topic:'',
-   customFields:{},attendance:{},grades:{},materialIds:copyMaterials?[...(l.materialIds||[])]:[]};
-  fieldKeys.forEach(k=>nl.customFields[k]=l.customFields[k]);
-  if(copyTopic&&l.ktpId&&planThemesForClass(classId).some(t=>t.id===l.ktpId))ktpApplyToLesson(nl,l.ktpId);
-  D.lessons.push(nl);created++;
- });
- save();closeModal();
- alert('Создано уроков: '+created+(skipped.length?'.\nПропущено:\n'+skipped.join('\n'):''));
- render();
+  let l=L(sourceId);
+  let copyTopic=document.getElementById('dup-f-topic').checked;
+  let copyMaterials=document.getElementById('dup-f-materials').checked;
+  let fieldKeys=[...document.querySelectorAll('.dup-f')].filter(x=>x.checked).map(x=>x.dataset.key);
+  let created=0,skipped=[];
+  document.querySelectorAll('.dup-c').forEach(cb=>{
+   if(!cb.checked)return;
+   let classId=cb.dataset.class;
+   let date=document.querySelector('.dup-date[data-class="'+classId+'"]').value;
+   let isTutor=S.tutorMode;
+   if(isTutor){
+    let timeEl=document.querySelector('.dup-time[data-class="'+classId+'"]');
+    let startTime=timeEl?timeEl.value:'';
+    if(!startTime){alert('Укажите время начала.');return}
+    if(!checkNotBlocked(date,null))return;
+     let nl={id:uid(),date,lessonNumber:null,startTime,endTime:'',classId,topic:copyTopic?l.topic:'',
+      customFields:{},attendance:{},grades:{},materialIds:copyMaterials?([...(l.materialIds||[])]):[]};
+    fieldKeys.forEach(k=>nl.customFields[k]=l.customFields[k]);
+    D.lessons.push(nl);created++;
+   }else{
+    let num=+document.querySelector('.dup-num[data-class="'+classId+'"]').value;
+    let blk=findBlock(date,num);
+    if(blk){skipped.push(C(classId).name+' — заблокировано («'+blk.reason+'»)');return}
+    if(activeLessons().find(x=>x.date===date&&+x.lessonNumber===num)){skipped.push(C(classId).name+' — слот уже занят');return}
+    let t=timeFor(num);
+    let nl={id:uid(),date,lessonNumber:num,startTime:t.start,endTime:t.end,classId,topic:copyTopic?l.topic:'',
+     customFields:{},attendance:{},grades:{},materialIds:copyMaterials?[...(l.materialIds||[])]:[]};
+    fieldKeys.forEach(k=>nl.customFields[k]=l.customFields[k]);
+    if(copyTopic&&l.ktpId&&planThemesForClass(classId).some(t=>t.id===l.ktpId))ktpApplyToLesson(nl,l.ktpId);
+    D.lessons.push(nl);created++;
+   }
+  });
+  save();closeModal();
+  alert('Создано уроков: '+created+(skipped.length?'.\nПропущено:\n'+skipped.join('\n'):''));
+  render();
 }
 
 /* ===================== ПЕЧАТЬ / PDF / КОПИРОВАНИЕ ===================== */
@@ -81,15 +101,15 @@ function openPrintLessonOptions(id){
   '<div class="toolbar" style="margin-top:14px"><button class="primary" onclick="openPrintLesson(\''+id+'\')">🖨 Печать</button><button onclick="closeModal()">Отмена</button></div>');
 }
 function openPrintLesson(id){
- let opts={plan:true,hw:true,extra:true,results:true,comments:true,behavior:true};
- if(document.getElementById('po-plan')){
-  opts={plan:document.getElementById('po-plan').checked,hw:document.getElementById('po-hw').checked,
-   extra:document.getElementById('po-extra').checked,results:document.getElementById('po-results').checked,
-   comments:document.getElementById('po-comments').checked,behavior:document.getElementById('po-behavior')?document.getElementById('po-behavior').checked:true};
- }
- let l=L(id),cls=C(l.classId),ps=people(l.classId);
- let grades=l.grades||{},att=l.attendance||{},behaviorNotes=l.behaviorNotes||{};
- let body='<h1>'+e(l.topic||'Урок без темы')+'</h1><p class="muted">'+e(cls?cls.name:'—')+' · '+fmtDate(l.date)+(l.lessonNumber?' · '+l.lessonNumber+'-й урок':'')+'</p>'+
+  let opts={plan:true,hw:true,extra:true,results:true,comments:true,behavior:true};
+  if(document.getElementById('po-plan')){
+   opts={plan:document.getElementById('po-plan').checked,hw:document.getElementById('po-hw').checked,
+    extra:document.getElementById('po-extra').checked,results:document.getElementById('po-results').checked,
+    comments:document.getElementById('po-comments').checked,behavior:document.getElementById('po-behavior')?document.getElementById('po-behavior').checked:true};
+  }
+  let l=L(id),cls=C(l.classId),student=S.tutorMode?P(l.classId):null,ps=people(l.classId);
+  let grades=l.grades||{},att=l.attendance||{},behaviorNotes=l.behaviorNotes||{};
+  let body='<h1>'+e(l.topic||'Урок без темы')+'</h1><p class="muted">'+e(S.tutorMode?(student?studentFio(student):'—'):(cls?cls.name:'—'))+' · '+fmtDate(l.date)+(l.lessonNumber?' · '+l.lessonNumber+'-й урок':'')+'</p>'+
   (l.customFields&&l.customFields.ktpNumber?'<p class="muted">№ по КТП: '+e(l.customFields.ktpNumber)+(l.customFields.ktpDate?' · дата по КТП: '+fmtDate(l.customFields.ktpDate):'')+'</p>':'')+
   (opts.plan&&lessonField(l,'planText')?'<h3>'+fLabel('lesson','planText','План урока')+'</h3><p>'+richTextView(lessonField(l,'planText'))+'</p>':'')+
   (opts.hw&&lessonField(l,'homework')?'<h3>'+fLabel('lesson','homework','Домашнее задание')+'</h3><p>'+richTextView(lessonField(l,'homework'))+'</p>':'')+

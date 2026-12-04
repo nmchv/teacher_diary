@@ -1,5 +1,5 @@
 /* ===================== СОСТОЯНИЕ ПРИЛОЖЕНИЯ ===================== */
-let S={view:'home',classId:null,studentId:null,tab:'lessons',q:'',weekStart:mondayOf(toISO(new Date())),
+let S={view:'home',classId:null,studentId:null,tutorMode:false,tab:'lessons',q:'',weekStart:mondayOf(toISO(new Date())),
  sidebarCollapsed:false,studentSort:'fio',statsFilter:{period:'all',classId:'',studentId:'',from:'',to:'',sortClasses:'name',sortDirClasses:'asc',sortStudents:'fio',sortDirStudents:'asc'},
  lessonModal:null /* {id, mode:'view'|'edit', draft} */, materialsCategory:'',
  chartPeriods:{student:{period:'all',from:'',to:''},class:{period:'all',from:'',to:''}},
@@ -30,10 +30,17 @@ function chartPeriodRange(scope){
 }
 function setChartPeriod(scope,period){S.chartPeriods[scope].period=period;render()}
 function setChartCustomDate(scope,which,val){S.chartPeriods[scope][which]=val;render()}
+function toggleTutorMode(){
+  S.tutorMode=!S.tutorMode;
+  const btn=document.getElementById('header-btn-tutor');
+  if(btn){btn.setAttribute('aria-pressed',String(S.tutorMode));btn.classList.toggle('on',S.tutorMode);}
+  S.classId=null;S.studentId=null;
+  render();
+}
 function periodPickerHtml(scope){
- let cp=S.chartPeriods[scope];
- let opts=periodOptionsList();
- return '<div class="toolbar" style="margin-bottom:12px">'+
+  let cp=S.chartPeriods[scope];
+  let opts=periodOptionsList();
+  return '<div class="toolbar" style="margin-bottom:12px">'+
   opts.map(o=>'<button class="'+(cp.period===o[0]?'primary':'')+'" onclick="setChartPeriod(\''+scope+'\',\''+o[0]+'\')">'+e(o[1])+'</button>').join('')+
   (cp.period==='custom'?'<input type="date" value="'+e(cp.from)+'" onchange="setChartCustomDate(\''+scope+'\',\'from\',this.value)" style="width:150px;flex:0">&nbsp;–&nbsp;<input type="date" value="'+e(cp.to)+'" onchange="setChartCustomDate(\''+scope+'\',\'to\',this.value)" style="width:150px;flex:0">':'')+
   (!(D.settings.quarters||[]).length?'<div class="muted small" style="width:100%;margin-top:4px">Настройте точные границы четвертей в Настройках → Расписание, чтобы фильтровать по ним точно.</div>':'')+

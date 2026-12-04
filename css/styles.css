@@ -495,6 +495,20 @@ html.dark .progress-track{background:rgba(255,255,255,.06)}
 .ws-extra-col.ws-today-col{background:rgb(91 141 239 / .03);border-radius:var(--radius-sm)}
 .ws-extra-item{font-size:11px;line-height:1.3;padding:6px 8px;border-radius:var(--radius-sm);border:1px solid var(--color-border);background:var(--color-surface);cursor:pointer;display:flex;flex-direction:column;gap:3px;align-items:flex-start}
 .ws-extra-item:hover{background:rgba(91 141 239 / .12)!important;border-color:var(--color-accent)}
+
+/* ---- Tutor weekly schedule table ---- */
+.tutor-sched{width:100%;border-collapse:collapse;font-size:12px;table-layout:fixed}
+.tutor-sched th{position:sticky;top:0;background:var(--color-surface-elevated);z-index:3;font-weight:700;text-align:center;color:var(--color-text-secondary);padding:6px 4px;border:1px solid var(--color-border);font-size:11px}
+.tutor-sched th.numcol{width:70px;background:var(--color-surface-elevated);font-weight:700;color:var(--color-text-primary)}
+.tutor-sched th.daycol{position:sticky;left:70px;background:var(--color-surface-elevated);z-index:4;box-shadow:2px 0 0 -1px var(--color-border)}
+.tutor-sched th.daycol.today{border-color:var(--color-accent);background:rgb(91 141 239 / .12)}
+.tutor-sched td{height:44px;border:1px solid var(--color-border);padding:6px 4px;cursor:pointer;vertical-align:top;background:var(--color-surface);position:relative}
+.tutor-sched td.numcol{width:70px;color:var(--color-text-secondary);font-weight:700;text-align:center;background:var(--color-surface-elevated);z-index:3;box-shadow:1px 0 0 -1px var(--color-border)}
+.tutor-sched td.cell.click:hover{background:rgba(91 141 239 / .12)!important;border-color:var(--color-accent)}
+.tutor-sched td.cell.today{border-color:var(--color-accent);background:rgb(91 141 239 / .08)}
+.tutor-sched td.cell.past{opacity:.45;filter:grayscale(50%);cursor:default}
+.tutor-sched td.cell.past.click:hover{background:transparent!important;border-color:var(--color-border)!important}
+.tutor-sched td.cell .badge{font-size:8px;padding:1px 4px}
 .ws-extra-item.ws-past{opacity:.45;filter:grayscale(50%)}
 .ws-meeting-item{font-size:11px;line-height:1.3;padding:6px 8px;border-radius:var(--radius-sm);background:var(--color-surface);border:1px solid var(--color-border);color:var(--color-text-primary);cursor:pointer;display:flex;flex-direction:column;gap:3px;align-items:flex-start}
 .ws-meeting-item:hover{background:rgba(91 141 239 / .12)!important;border-color:var(--color-accent)}
@@ -1031,3 +1045,6 @@ label.set-toggle{justify-content:space-between;margin:0;font-size:14px;font-weig
 @media(prefers-reduced-motion:reduce){
  .settings-body,.settings-inner,.settings-pane .settings-section,.fields-pane,.set-row,.ibtn .ic,.btn-ic .ic,input.switch,input.switch::before,details .cbody,details .dbody{transition:none!important;animation:none!important}
 }
+
+/* ---- Режим репетитора: переключатель в шапке ---- */
+.header-btn-empty.on,.header-btn-empty[aria-pressed="true"]{background:var(--color-accent);color:#fff;border-color:transparent}

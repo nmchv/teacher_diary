@@ -108,8 +108,8 @@ function renderStudentsList(){
 }
 function openStudentPage(id){S.view='student';S.studentId=id;render()}
 function studentStats(sid){
- let s=P(sid);
- let ls=activeLessons().filter(l=>(s.classIds||[]).includes(l.classId)&&!l.cancelled);
+  let s=P(sid);
+  let ls=S.tutorMode?tutorLessons(sid):activeLessons().filter(l=>(s.classIds||[]).includes(l.classId)&&!l.cancelled);
  let gradeVals=[];ls.forEach(l=>{let g=(l.grades||{})[sid];if(g){let n=gradeNumericValue(g.value);if(n!==null)gradeVals.push(n)}});
  let attTotal=0,attPresent=0,absences=0;
  ls.forEach(l=>{let v=(l.attendance||{})[sid];if(v){attTotal++;if(v==='н')absences++;else attPresent++}});
@@ -117,11 +117,11 @@ function studentStats(sid){
  return {lessonsCount:ls.length,gradesCount:gradeVals.length,avgGrade:avg(gradeVals),attTotal,absences,attendancePct:attTotal?Math.round(attPresent/attTotal*1000)/10:null,gradeVals,behaviorCount};
 }
 function studentPage(){
- let s=P(S.studentId);
- if(!s)return '<div class="empty">Ученик не найден.</div>';
- let clsNames=studentClassNames(s);
- let ls=activeLessons().filter(l=>(s.classIds||[]).includes(l.classId)).sort((a,b)=>b.date.localeCompare(a.date));
- let st=studentStats(s.id);
+  let s=P(S.studentId);
+  if(!s)return '<div class="empty">Ученик не найден.</div>';
+  let ls=S.tutorMode?tutorLessons(s.id):activeLessons().filter(l=>(s.classIds||[]).includes(l.classId)).sort((a,b)=>b.date.localeCompare(a.date));
+  let clsNames=S.tutorMode?studentFio(s):studentClassNames(s);
+  let st=studentStats(s.id);
  let baseline=avg(D.students.filter(x=>x.status!=='archived').map(x=>studentStats(x.id).avgGrade).filter(x=>x!==null));
  let badgeInfo=studentBadgeInfo(st,baseline);
  let sf=D.settings.fields.student.filter(f=>f.visible);
@@ -134,7 +134,7 @@ function studentPage(){
   sf.filter(f=>f.key!=='birthDate').map(f=>section(f.label,customFieldView(f,s.customFields[f.key]))).join('')+'</div>'+
   studentChartsCard(s.id,ls)+
   '<div class="card"><h2>История уроков</h2>'+(ls.length?'<table class="table"><tr><th>Дата</th><th>Класс</th><th>Тема</th><th>Оценка</th><th>Присутствие</th><th>Заметка о поведении</th></tr>'+
-   ls.map(l=>{let g=(l.grades||{})[s.id];let a=(l.attendance||{})[s.id];let bn=(l.behaviorNotes||{})[s.id];return '<tr class="click" onclick="openLessonModal(\''+l.id+'\')"'+(l.cancelled?' style="opacity:.5"':'')+'><td>'+fmtDate(l.date)+'</td><td>'+e(C(l.classId)?.name||'—')+'</td><td>'+(l.cancelled?'🚫 Отменён':e(l.topic||'(без темы)'))+'</td><td>'+(g?e(gradeText(g)||'—'):'—')+'</td><td>'+(a?(a==='н'?'Отсутствовал':'Присутствовал'):'—')+'</td><td class="muted">'+(bn?e(bn):'—')+'</td></tr>'}).join('')+'</table>':'<div class="empty">Уроков пока нет.</div>')+'</div>';
+   ls.map(l=>{let g=(l.grades||{})[s.id];let a=(l.attendance||{})[s.id];let bn=(l.behaviorNotes||{})[s.id];return '<tr class="click" onclick="openLessonModal(\''+l.id+'\')"'+(l.cancelled?' style="opacity:.5"':'')+'><td>'+fmtDate(l.date)+'</td><td>'+(S.tutorMode?studentFio(s):e(C(l.classId)?.name||'—'))+'</td><td>'+(l.cancelled?'🚫 Отменён':e(l.topic||'(без темы)'))+'</td><td>'+(g?e(gradeText(g)||'—'):'—')+'</td><td>'+(a?(a==='н'?'Отсутствовал':'Присутствовал'):'—')+'</td><td class="muted">'+(bn?e(bn):'—')+'</td></tr>'}).join('')+'</table>':'<div class="empty">Уроков пока нет.</div>')+'</div>';
 }
 function studentChartsCard(sid,lsDesc){
  let range=chartPeriodRange('student');
@@ -161,47 +161,49 @@ function classCheckboxes(selectedIds){
 }
 function readCheckedClassIds(){return [...document.querySelectorAll('.s-classcheck')].filter(x=>x.checked).map(x=>x.value)}
 function openNewStudent(classId){
- setModalHtml('Новый ученик',
-  '<label>Фамилия</label><input id="s-last">'+
-  '<label>Имя</label><input id="s-first">'+
-  '<label>Отчество</label><input id="s-mid">'+
-  '<label>Классы (можно выбрать несколько — например, если ученик учится у вас по разным предметам)</label>'+classCheckboxes(classId?[classId]:[])+
-  '<label class="attrow" style="cursor:pointer;margin-top:12px"><span>🏠 Домашнее / семейное обучение</span><input type="checkbox" id="s-homeschool" style="width:auto"></label>'+
-  '<p class="muted small" style="margin-top:-6px">Ученик числится в классе, но на уроки не ходит — приходит только на аттестацию. Не будет появляться в посещаемости, оценках и заметках о поведении в режиме урока.</p>'+
-  studentFormFields({customFields:{}}).join('')+
-  '<div class="toolbar" style="margin-top:14px"><button class="primary" onclick="saveNewStudent()">Сохранить</button><button onclick="closeModal()">Отмена</button></div>');
- initAutosize();
+  setModalHtml('Новый ученик',
+   '<label>Фамилия</label><input id="s-last">'+
+   '<label>Имя</label><input id="s-first">'+
+   '<label>Отчество</label><input id="s-mid">'+
+   (S.tutorMode?'':('<label>Классы (можно выбрать несколько — например, если ученик учится у вас по разным предметам)</label>'+classCheckboxes(classId?[classId]:[])))+
+   '<label class="attrow" style="cursor:pointer;margin-top:12px"><span>🏠 Домашнее / семейное обучение</span><input type="checkbox" id="s-homeschool" style="width:auto"></label>'+
+   '<p class="muted small" style="margin-top:-6px">Ученик числится в классе, но на уроки не ходит — приходит только на аттестацию. Не будет появляться в посещаемости, оценках и заметках о поведении в режиме урока.</p>'+
+   studentFormFields({customFields:{}}).join('')+
+   '<div class="toolbar" style="margin-top:14px"><button class="primary" onclick="saveNewStudent()">Сохранить</button><button onclick="closeModal()">Отмена</button></div>');
+  initAutosize();
 }
 function saveNewStudent(){
- let last=document.getElementById('s-last').value.trim(),first=document.getElementById('s-first').value.trim();
- if(!last||!first){alert('Заполните фамилию и имя.');return}
- let s={id:uid(),lastName:last,firstName:first,middleName:document.getElementById('s-mid').value.trim(),classIds:readCheckedClassIds(),status:'active',homeschool:document.getElementById('s-homeschool').checked,customFields:{}};
- D.settings.fields.student.filter(f=>f.visible).forEach(f=>{let el=document.getElementById('sf_'+f.key);if(el)s.customFields[f.key]=readFieldValue(f,el)});
- D.students.push(s);save();closeModal();render();
+  let last=document.getElementById('s-last').value.trim(),first=document.getElementById('s-first').value.trim();
+  if(!last||!first){alert('Заполните фамилию и имя.');return}
+  let classIds=S.tutorMode?[]:readCheckedClassIds();
+  let s={id:uid(),lastName:last,firstName:first,middleName:document.getElementById('s-mid').value.trim(),classIds:classIds,status:'active',homeschool:document.getElementById('s-homeschool').checked,customFields:{}};
+  if(S.tutorMode)s.classIds=[s.id];
+  D.settings.fields.student.filter(f=>f.visible).forEach(f=>{let el=document.getElementById('sf_'+f.key);if(el)s.customFields[f.key]=readFieldValue(f,el)});
+  D.students.push(s);save();closeModal();render();
 }
 function openEditStudent(id){
- let s=P(id);
- S.editReturnCtx={view:S.view,classId:S.classId,studentId:S.studentId,tab:S.tab,workTab:S.workTab};
- setModalHtml('Редактировать ученика',
-  '<label>Фамилия</label><input id="s-last" value="'+e(s.lastName)+'">'+
-  '<label>Имя</label><input id="s-first" value="'+e(s.firstName)+'">'+
-  '<label>Отчество</label><input id="s-mid" value="'+e(s.middleName)+'">'+
-  '<label>Классы (можно выбрать несколько)</label>'+classCheckboxes(s.classIds)+
-  '<label class="attrow" style="cursor:pointer;margin-top:12px"><span>🏠 Домашнее / семейное обучение</span><input type="checkbox" id="s-homeschool" '+(s.homeschool?'checked':'')+' style="width:auto"></label>'+
-  '<p class="muted small" style="margin-top:-6px">Ученик числится в классе, но на уроки не ходит — приходит только на аттестацию. Не будет появляться в посещаемости, оценках и заметках о поведении в режиме урока.</p>'+
-  studentFormFields(s).join('')+
-  '<div class="toolbar" style="margin-top:14px"><button class="primary" onclick="saveEditStudent(\''+id+'\')">Сохранить</button><button class="danger" onclick="removeStudentConfirm(\''+id+'\')">Удалить ученика</button><button onclick="closeModal()">Отмена</button></div>');
- initAutosize();
+  let s=P(id);
+  S.editReturnCtx={view:S.view,classId:S.classId,studentId:S.studentId,tab:S.tab,workTab:S.workTab};
+  setModalHtml('Редактировать ученика',
+   '<label>Фамилия</label><input id="s-last" value="'+e(s.lastName)+'">'+
+   '<label>Имя</label><input id="s-first" value="'+e(s.firstName)+'">'+
+   '<label>Отчество</label><input id="s-mid" value="'+e(s.middleName)+'">'+
+   (S.tutorMode?'':('<label>Классы (можно выбрать несколько)</label>'+classCheckboxes(s.classIds)))+
+   '<label class="attrow" style="cursor:pointer;margin-top:12px"><span>🏠 Домашнее / семейное обучение</span><input type="checkbox" id="s-homeschool" '+(s.homeschool?'checked':'')+' style="width:auto"></label>'+
+   '<p class="muted small" style="margin-top:-6px">Ученик числится в классе, но на уроки не ходит — приходит только на аттестацию. Не будет появляться в посещаемости, оценках и заметках о поведении в режиме урока.</p>'+
+   studentFormFields(s).join('')+
+   '<div class="toolbar" style="margin-top:14px"><button class="primary" onclick="saveEditStudent(\''+id+'\')">Сохранить</button><button class="danger" onclick="removeStudentConfirm(\''+id+'\')">Удалить ученика</button><button onclick="closeModal()">Отмена</button></div>');
+  initAutosize();
 }
 function saveEditStudent(id){
- let s=P(id);
- s.lastName=document.getElementById('s-last').value.trim();s.firstName=document.getElementById('s-first').value.trim();s.middleName=document.getElementById('s-mid').value.trim();
- s.classIds=readCheckedClassIds();
- s.homeschool=document.getElementById('s-homeschool').checked;
- D.settings.fields.student.filter(f=>f.visible).forEach(f=>{let el=document.getElementById('sf_'+f.key);if(el)s.customFields[f.key]=readFieldValue(f,el)});
- save();closeModal();
- if(S.editReturnCtx){Object.assign(S,S.editReturnCtx);S.editReturnCtx=null}
- render();
+  let s=P(id);
+  s.lastName=document.getElementById('s-last').value.trim();s.firstName=document.getElementById('s-first').value.trim();s.middleName=document.getElementById('s-mid').value.trim();
+  s.classIds=S.tutorMode?[s.id]:readCheckedClassIds();
+  s.homeschool=document.getElementById('s-homeschool').checked;
+  D.settings.fields.student.filter(f=>f.visible).forEach(f=>{let el=document.getElementById('sf_'+f.key);if(el)s.customFields[f.key]=readFieldValue(f,el)});
+  save();closeModal();
+  if(S.editReturnCtx){Object.assign(S,S.editReturnCtx);S.editReturnCtx=null}
+  render();
 }
 function toggleHomeschool(id){
  let s=P(id);if(!s)return;
@@ -217,14 +219,14 @@ function removeStudentConfirm(id){
 function archiveStudent(id){P(id).status='archived';save();render()}
 function restoreStudent(id){P(id).status='active';save();render()}
 function openMassAdd(presetClassId){
- setModalHtml('Массовое добавление',
-  '<div class="notice">По одному ученику на строку — просто ФИО, без знаков препинания. Первое слово будет фамилией, второе — именем, остальное — отчеством.</div>'+
-  '<label>Классы для всех учеников из списка</label>'+classCheckboxes(presetClassId?[presetClassId]:[]).replace(/class="s-classcheck"/g,'class="mass-classcheck"')+
-  '<label>Список ФИО (по одному на строку)</label>'+
-  '<textarea id="mass-text" class="autosize" style="min-height:180px" placeholder="Иванов Иван Петрович\nПетрова Мария\nСидоров Алексей Николаевич" oninput="massAddPreview()"></textarea>'+
-  '<div id="mass-preview" class="small muted" style="margin-top:8px"></div>'+
-  '<div class="toolbar" style="margin-top:12px"><button class="primary" onclick="doMassAdd()">Добавить</button><button onclick="closeModal()">Отмена</button></div>');
- initAutosize();
+  setModalHtml('Массовое добавление',
+   '<div class="notice">По одному ученику на строку — просто ФИО, без знаков препинания. Первое слово будет фамилией, второе — именем, остальное — отчеством.</div>'+
+   (S.tutorMode?'':('<label>Классы для всех учеников из списка</label>'+classCheckboxes(presetClassId?[presetClassId]:[]).replace(/class="s-classcheck"/g,'class="mass-classcheck"')))+
+   '<label>Список ФИО (по одному на строку)</label>'+
+   '<textarea id="mass-text" class="autosize" style="min-height:180px" placeholder="Иванов Иван Петрович\nПетрова Мария\nСидоров Алексей Николаевич" oninput="massAddPreview()"></textarea>'+
+   '<div id="mass-preview" class="small muted" style="margin-top:8px"></div>'+
+   '<div class="toolbar" style="margin-top:12px"><button class="primary" onclick="doMassAdd()">Добавить</button><button onclick="closeModal()">Отмена</button></div>');
+  initAutosize();
 }
 function parseFio(line){
  let parts=line.trim().split(/\s+/).filter(Boolean);
@@ -238,15 +240,16 @@ function massAddPreview(){
  box.innerHTML='Будет добавлено: '+lines.length+' чел. Например: '+lines.slice(0,3).map(l=>{let p=parseFio(l);return p?('«'+p.lastName+' '+p.firstName+(p.middleName?' '+p.middleName:'')+'»'):''}).join(', ')+(lines.length>3?'…':'');
 }
 function doMassAdd(){
- let classIds=[...document.querySelectorAll('.mass-classcheck')].filter(x=>x.checked).map(x=>x.value);
- let text=document.getElementById('mass-text').value;
- let count=0;
- text.split(/\n/).map(x=>x.trim()).filter(Boolean).forEach(line=>{
-  let p=parseFio(line);
-  if(!p||!p.lastName||!p.firstName)return;
-  D.students.push({id:uid(),lastName:p.lastName,firstName:p.firstName,middleName:p.middleName,classIds:[...classIds],status:'active',customFields:{}});
-  count++;
- });
- save();closeModal();alert('Добавлено учеников: '+count);goto('students');
+  let classIds=[...document.querySelectorAll('.mass-classcheck')].filter(x=>x.checked).map(x=>x.value);
+  let text=document.getElementById('mass-text').value;
+  let count=0;
+  text.split(/\n/).map(x=>x.trim()).filter(Boolean).forEach(line=>{
+   let p=parseFio(line);
+   if(!p||!p.lastName||!p.firstName)return;
+   let cid=uid();
+   D.students.push({id:cid,lastName:p.lastName,firstName:p.firstName,middleName:p.middleName,classIds:S.tutorMode?[cid]:[...classIds],status:'active',customFields:{}});
+   count++;
+  });
+  save();closeModal();alert('Добавлено учеников: '+count);goto('students');
 }
 

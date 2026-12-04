@@ -1,5 +1,10 @@
 /* ===================== СВОДНЫЕ ВЕДОМОСТИ (НЕСКОЛЬКО КЛАССОВ) ===================== */
-function reportsClassList(){return sortedClasses(D.classes.filter(c=>c.type!=='club')).concat(sortedClasses(D.classes.filter(c=>c.type==='club')))}
+function reportsClassList(){
+  if(S.tutorMode){
+    return tutorStudentsList().map(s=>({id:s.id,name:studentFio(s),subject:'',type:'tutor',gradeNumber:null,gradeLetter:''}));
+  }
+  return sortedClasses(D.classes.filter(c=>c.type!=='club')).concat(sortedClasses(D.classes.filter(c=>c.type==='club')))
+}
 /* если выбран и кружок, и его подгруппа — подгруппа уже входит в кружок, второй раз её не печатаем */
 function reportsDedupe(list){
  let ids=new Set(list.map(c=>c.id));
@@ -11,10 +16,12 @@ function selectAllReportClasses(){S.reportsSelClasses=new Set(reportsClassList()
 function clearReportClasses(){S.reportsSelClasses=new Set();render()}
 function setReportLessonDate(id,v){S.reportsLessonDates[id]=v}
 function reportClassCard(c){
- let on=S.reportsSelClasses.has(c.id);
- return '<label class="rp-card'+(on?' on':'')+'"><input type="checkbox" '+(on?'checked':'')+' onchange="toggleReportClass(\''+c.id+'\')"><div class="rp-card-body"><div class="rp-card-name">'+e(c.name)+'</div>'+(c.subject?'<div class="rp-card-sub">'+e(c.subject)+'</div>':'')+'</div></label>';
+  let on=S.reportsSelClasses.has(c.id);
+  let isTutor=c.type==='tutor';
+  let sub=isTutor?'':(c.subject?'<div class="rp-card-sub">'+e(c.subject)+'</div>':'');
+  return '<label class="rp-card'+(on?' on':'')+'"><input type="checkbox" '+(on?'checked':'')+' onchange="toggleReportClass(\''+c.id+'\')"><div class="rp-card-body"><div class="rp-card-name">'+e(c.name)+'</div>'+sub+'</div></label>';
 }
-function reportGradeKey(c){return c.type==='club'?'club':(c.gradeNumber==null?'other':String(c.gradeNumber))}
+function reportGradeKey(c){return c.type==='tutor'?'tutor':(c.type==='club'?'club':(c.gradeNumber==null?'other':String(c.gradeNumber)))}
 function toggleReportGrade(k){
  let list=reportsClassList().filter(c=>reportGradeKey(c)===k);
  let all=list.every(c=>S.reportsSelClasses.has(c.id));
@@ -35,15 +42,20 @@ function reportsClassesWidgetHtml(){
    '<button onclick="selectOnlyClubs()">Только кружки</button>'+
    '<button onclick="clearReportClasses()">Снять выбор</button>'+
   '</div>';
- order.filter(k=>k!=='club').forEach(k=>{
+  order.filter(k=>k!=='club'&&k!=='tutor').forEach(k=>{
   let list=groups[k];
   let all=list.every(c=>sel.has(c.id));
   html+='<div class="rp-row"><button class="rp-head'+(all?' on':'')+'" onclick="toggleReportGrade(\''+k+'\')" title="Выбрать / снять всю параллель">'+e(k)+'</button><div class="rp-cells">'+list.map(reportClassCard).join('')+'</div></div>';
- });
- if(clubs.length){
+  });
+  if(clubs.length){
   let all=clubs.every(c=>sel.has(c.id));
   html+='<div class="rp-row"><button class="rp-head'+(all?' on':'')+'" onclick="toggleReportGrade(\'club\')" title="Выбрать / снять все кружки">Кружки</button><div class="rp-cells">'+clubs.map(reportClassCard).join('')+'</div></div>';
- }
+  }
+  let tutorList=groups['tutor']||[];
+  if(tutorList.length){
+  let all=tutorList.every(c=>sel.has(c.id));
+  html+='<div class="rp-row"><button class="rp-head'+(all?' on':'')+'" onclick="toggleReportGrade(\'tutor\')" title="Выбрать / снять всех учеников">Ученики</button><div class="rp-cells">'+tutorList.map(reportClassCard).join('')+'</div></div>';
+  }
  html+='<label class="attrow" style="cursor:pointer;margin-top:12px"><span>🏠 Включать учеников на домашнем/семейном обучении в печать</span><input type="checkbox" '+(S.reportsIncludeHomeschool?'checked':'')+' onchange="S.reportsIncludeHomeschool=this.checked" style="width:auto"></label>'+
   '</div>';
  return html;
@@ -60,15 +72,18 @@ function reportsPeriodWidgetHtml(){
   '</div>';
 }
 function selectOnlyParallels(){
- let list=reportsClassList().filter(c=>c.type!=='club');
- S.reportsSelClasses=new Set(list.map(c=>c.id));render();
+  if(S.tutorMode){S.reportsSelClasses=new Set(tutorStudentsList().map(s=>s.id));render();return}
+  let list=reportsClassList().filter(c=>c.type!=='club');
+  S.reportsSelClasses=new Set(list.map(c=>c.id));render();
 }
 function addAllReportClubs(){
- reportsClassList().filter(c=>c.type==='club').forEach(c=>S.reportsSelClasses.add(c.id));render();
+  if(S.tutorMode){return}
+  reportsClassList().filter(c=>c.type==='club').forEach(c=>S.reportsSelClasses.add(c.id));render();
 }
 function selectOnlyClubs(){
- let list=reportsClassList().filter(c=>c.type==='club');
- S.reportsSelClasses=new Set(list.map(c=>c.id));render();
+  if(S.tutorMode){return}
+  let list=reportsClassList().filter(c=>c.type==='club');
+  S.reportsSelClasses=new Set(list.map(c=>c.id));render();
 }
 function commentMatches(comment,query){
  let norm=x=>String(x||'').toLowerCase().replace(/ё/g,'е');
@@ -109,8 +124,8 @@ function printBehaviorSection(ps,ls){
   rows.map(r=>'<tr><td>'+studentFio(r.s)+'</td><td>'+fmtDate(r.l.date)+'</td><td>'+e(r.bn)+'</td></tr>').join('')+'</table>';
 }
 function reportsPage(){
- let classes=reportsClassList();
- if(!classes.length)return '<div class="top"><div><h1>Ведомости</h1></div></div><div class="card empty">Классов пока нет.</div>';
+  let classes=reportsClassList();
+  if(!classes.length)return '<div class="top"><div><h1>Ведомости</h1></div></div><div class="card empty">'+(S.tutorMode?'Учеников пока нет.':'Классов пока нет.')+'</div>';
  let selected=reportsSelectedClasses();
  let n=selected.length;
  return '<div class="top"><div><h1>Ведомости</h1><div class="muted">Сводная печать оценок, посещаемости и планов уроков сразу по нескольким классам и кружкам.</div></div></div>'+
@@ -266,10 +281,10 @@ function openPrintClassGrades(classId){
  openPrintWindow(printDocTitle([c.subject],'Ведомость — '+c.name),body);
 }
 function copyLessonResultsText(id){
- let l=L(id),cls=C(l.classId),ps=people(l.classId);
- let grades=l.grades||{};
- let lines=[];
- lines.push('Урок: '+(l.topic||'(без темы)')+' — '+(cls?cls.name:'—')+', '+fmtDate(l.date));
+  let l=L(id),cls=C(l.classId),student=S.tutorMode?P(l.classId):null,ps=people(l.classId);
+  let grades=l.grades||{};
+  let lines=[];
+  lines.push('Урок: '+(l.topic||'(без темы)')+' — '+(S.tutorMode?(student?studentFio(student):'—'):(cls?cls.name:'—'))+', '+fmtDate(l.date));
  if(lessonField(l,'planText'))lines.push('Задания/план: '+lessonField(l,'planText'));
  D.settings.fields.lesson.filter(f=>f.visible&&!LESSON_KNOWN_KEYS.includes(f.key)).forEach(f=>{let v=lessonField(l,f.key);if(v)lines.push(f.label+': '+v)});
  lines.push('');lines.push('Результаты:');

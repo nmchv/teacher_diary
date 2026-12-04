@@ -260,7 +260,7 @@ function presentBlockHtml(key,l,cls,extra){
   case 'attendance':return cls?presentAttendanceForm(l):'';
   case 'points':return cls?presentPointsForm(l):'';
   case 'behavior':return cls?presentBehaviorForm(l):'';
-  case 'seating':return cls&&cls.seating?'<div class="card present-seat"><h3 style="margin-top:0">Рассадка · '+e(cls.name)+'</h3>'+seatingGridHtml(cls,false,l.attendance||{})+'</div>':'<div class="card muted small">Рассадка для этого класса не настроена.</div>';
+  case 'seating':return !S.tutorMode&&cls&&cls.seating?'<div class="card present-seat"><h3 style="margin-top:0">Рассадка · '+e(cls.name)+'</h3>'+seatingGridHtml(cls,false,l.attendance||{})+'</div>':'<div class="card muted small">Рассадка для этого класса не настроена.</div>';
   default:return'';
  }
 }

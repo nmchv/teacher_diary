@@ -176,8 +176,16 @@ function settingsScheduleTab(){
     '<label class="set-field"><span>Конец</span><input id="lt-end" type="time" class="w-time"></label>'+
     addBtn('addLessonTime()','Добавить урок')+
    '</div>'+
-   '<div class="toolbar"><button type="button" class="danger" onclick="resetLessonTimes()">Сбросить к умолчанию</button></div>');
+   '<div class="toolbar"><button type="button" class="danger" onclick="resetLessonTimes()">Сбросить к умолчанию</button></div>')+
+    settingsBlock('Рабочие часы репетитора',
+    '<p class="muted small">Укажите начало и конец рабочего дня. По этим часам строится таблица недельного расписания в режиме репетитора.</p>'+
+    '<div class="row" style="display:flex;gap:12px;align-items:flex-end">'+
+     '<div style="flex:1"><label>Начало рабочего дня</label><input type="time" id="tutor-work-start" value="'+e(D.settings.tutorWorkStart||'08:00')+'" onchange="setTutorWorkStart(this.value)"></div>'+
+     '<div style="flex:1"><label>Конец рабочего дня</label><input type="time" id="tutor-work-end" value="'+e(D.settings.tutorWorkEnd||'22:00')+'" onchange="setTutorWorkEnd(this.value)"></div>'+
+    '</div>');
 }
+function setTutorWorkStart(v){D.settings.tutorWorkStart=v;save();render()}
+function setTutorWorkEnd(v){D.settings.tutorWorkEnd=v;save();render()}
 function toggleShowSaturday(val){D.settings.showSaturday=val;save()}
 function openAddQuarter(){
  setModalHtml('Новая четверть',

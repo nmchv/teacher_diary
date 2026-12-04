@@ -127,29 +127,41 @@ function statsFilterBar(){
    [['all','Весь период'],['year','Текущий учебный год']].map(o=>'<option value="'+o[0]+'"'+(f.period===o[0]?' selected':'')+'>'+o[1]+'</option>').join('')+
    quarterOpts+
    [['month','Месяц'],['custom','Произвольный период']].map(o=>'<option value="'+o[0]+'"'+(f.period===o[0]?' selected':'')+'>'+o[1]+'</option>').join('')+'</select></div>'+
-  '<div><label>Класс</label><select onchange="S.statsFilter.classId=this.value;render()"><option value="">Все классы</option>'+classOptionsHtml(f.classId)+'</select></div>'+
+  '<div><label>Класс</label><select onchange="S.statsFilter.classId=this.value;render()">'+(S.tutorMode?'<option value="">Все ученики</option>'+tutorStudentsList().map(s=>'<option value="'+s.id+'"'+(f.classId===s.id?' selected':'')+'>'+e(studentFio(s))+'</option>').join(''):'<option value="">Все классы</option>'+classOptionsHtml(f.classId))+'</select></div>'+
   (f.period==='custom'?'<div><label>С</label><input type="date" value="'+e(f.from)+'" onchange="S.statsFilter.from=this.value;render()"></div><div><label>По</label><input type="date" value="'+e(f.to)+'" onchange="S.statsFilter.to=this.value;render()"></div>':'')+
   '</div></div>';
 }
 function statsClassesCard(){
- let f=S.statsFilter,r=periodRange();
- let rows=D.classes.map(c=>{
-  let ls=groupLessons(c.id).filter(l=>!l.cancelled&&l.date>=r.from&&l.date<=r.to);
-  let gv=[];ls.forEach(l=>Object.values(l.grades||{}).forEach(g=>{let n=gradeNumericValue(g.value);if(n!==null)gv.push(n)}));
-  let attPct=avgAttendancePctPerLesson(ls);
-  let behaviorCount=0;ls.forEach(l=>{behaviorCount+=Object.keys(l.behaviorNotes||{}).length});
-  return {c,studentsCount:peopleGroup(c.id).length,lessonsCount:ls.length,avgGrade:avg(gv),attendancePct:attPct===null?null:Math.round(attPct*10)/10,behaviorCount,
-   planned:ls.filter(l=>lessonStatus(l)==='red').length,partial:ls.filter(l=>lessonStatus(l)==='yellow').length,prepared:ls.filter(l=>lessonStatus(l)==='blue').length,done:ls.filter(l=>lessonStatus(l)==='green').length};
- });
+  let f=S.statsFilter,r=periodRange();
+  let rows;
+  if(S.tutorMode){
+    rows=tutorStudentsList().map(s=>{
+      let ls=tutorLessons(s.id).filter(l=>l.date>=r.from&&l.date<=r.to);
+      let gv=[];ls.forEach(l=>Object.values(l.grades||{}).forEach(g=>{let n=gradeNumericValue(g.value);if(n!==null)gv.push(n)}));
+      let attPct=avgAttendancePctPerLesson(ls);
+      let behaviorCount=0;ls.forEach(l=>{behaviorCount+=Object.keys(l.behaviorNotes||{}).length});
+      return {c:s,studentsCount:1,lessonsCount:ls.length,avgGrade:avg(gv),attendancePct:attPct===null?null:Math.round(attPct*10)/10,behaviorCount,
+        planned:ls.filter(l=>lessonStatus(l)==='red').length,partial:ls.filter(l=>lessonStatus(l)==='yellow').length,prepared:ls.filter(l=>lessonStatus(l)==='blue').length,done:ls.filter(l=>lessonStatus(l)==='green').length};
+    });
+  }else{
+    rows=D.classes.map(c=>{
+      let ls=groupLessons(c.id).filter(l=>!l.cancelled&&l.date>=r.from&&l.date<=r.to);
+      let gv=[];ls.forEach(l=>Object.values(l.grades||{}).forEach(g=>{let n=gradeNumericValue(g.value);if(n!==null)gv.push(n)}));
+      let attPct=avgAttendancePctPerLesson(ls);
+      let behaviorCount=0;ls.forEach(l=>{behaviorCount+=Object.keys(l.behaviorNotes||{}).length});
+      return {c,studentsCount:peopleGroup(c.id).length,lessonsCount:ls.length,avgGrade:avg(gv),attendancePct:attPct===null?null:Math.round(attPct*10)/10,behaviorCount,
+        planned:ls.filter(l=>lessonStatus(l)==='red').length,partial:ls.filter(l=>lessonStatus(l)==='yellow').length,prepared:ls.filter(l=>lessonStatus(l)==='blue').length,done:ls.filter(l=>lessonStatus(l)==='green').length};
+    });
+  }
   let sortKey=S.statsFilter.sortClasses;
   let sortDir=S.statsFilter.sortDirClasses==='desc'?-1:1;
-  let sorters={name:(a,b)=>compareClasses(a.c,b.c)*sortDir,avg:(a,b)=>((a.avgGrade||0)-(b.avgGrade||0))*sortDir,att:(a,b)=>((a.attendancePct||0)-(b.attendancePct||0))*sortDir,lessons:(a,b)=>(a.lessonsCount-b.lessonsCount)*sortDir};
+  let sorters={name:(a,b)=>S.tutorMode?(a.s.lastName+a.s.firstName).localeCompare(b.s.lastName+b.s.firstName,'ru')*sortDir:compareClasses(a.c,b.c)*sortDir,avg:(a,b)=>((a.avgGrade||0)-(b.avgGrade||0))*sortDir,att:(a,b)=>((a.attendancePct||0)-(b.attendancePct||0))*sortDir,lessons:(a,b)=>(a.lessonsCount-b.lessonsCount)*sortDir};
   rows.sort(sorters[sortKey]||sorters.name);
-   return '<div class="card"><div class="top"><h2 style="margin:0 0 10px">Статистика по классам</h2><div style="display:flex;align-items:center;gap:6px"><select class="sort-select" onchange="S.statsFilter.sortClasses=this.value;render()" style="width:150px">'+
+   return '<div class="card"><div class="top"><h2 style="margin:0 0 10px">'+(S.tutorMode?'Статистика по ученикам':'Статистика по классам')+'</h2><div style="display:flex;align-items:center;gap:6px"><select class="sort-select" onchange="S.statsFilter.sortClasses=this.value;render()" style="width:150px">'+
     [['name','По алфавиту'],['avg','По среднему баллу'],['att','По посещаемости'],['lessons','По количеству уроков']].map(o=>'<option value="'+o[0]+'"'+(sortKey===o[0]?' selected':'')+'>'+o[1]+'</option>').join('')+'</select>'+
     '<button class="sort-dir-btn" onclick="S.statsFilter.sortDirClasses=S.statsFilter.sortDirClasses===\'asc\'?\'desc\':\'asc\';render()">'+icon(S.statsFilter.sortDirClasses==='asc'?'arrowUp':'arrowDown')+'</button></div></div>'+
-   (rows.length?'<table class="table stats-classes-table"><tr><th class="click">Класс</th><th>Учеников</th><th>Средняя</th><th>Посещаемость</th><th>Уроков</th><th>Заметок о поведении</th></tr>'+
-   rows.map(r=>'<tr class="click" onclick="openClass(\''+r.c.id+'\')"><td><b>'+e(r.c.name)+'</b></td><td>'+r.studentsCount+'</td><td>'+round2(r.avgGrade)+'</td><td>'+(r.attendancePct===null?'—':r.attendancePct+'%')+'</td><td>'+r.lessonsCount+'</td><td>'+r.behaviorCount+'</td></tr>').join('')+'</table>':'<div class="empty">Классов пока нет.</div>')+'</div>';
+   (rows.length?'<table class="table stats-classes-table"><tr><th class="click">'+(S.tutorMode?'Ученик':'Класс')+'</th><th>Уроков</th><th>Средняя</th><th>Посещаемость</th><th>Заметок о поведении</th></tr>'+
+   rows.map(r=>'<tr class="click" onclick="'+(S.tutorMode?'openStudentPage':'openClass')+'(\''+r.c.id+'\')"><td><b>'+e(S.tutorMode?studentFio(r.c):r.c.name)+'</b></td><td>'+r.lessonsCount+'</td><td>'+round2(r.avgGrade)+'</td><td>'+(r.attendancePct===null?'—':r.attendancePct+'%')+'</td><td>'+r.behaviorCount+'</td></tr>').join('')+'</table>':'<div class="empty">'+(S.tutorMode?'Учеников пока нет.':'Классов пока нет.')+'</div>')+'</div>';
 }
 function studentsLeaderboardCard(){
  let f=S.statsFilter,r=periodRange();
@@ -161,11 +173,13 @@ function studentsLeaderboardCard(){
   return {s,avgGrade:avg(gv),gradesCount:gv.length,attendancePct:at?Math.round(ap/at*1000)/10:null,absences:at-ap,lessonsCount:ls.length};
  }).filter(x=>x.lessonsCount>0);
  if(!rows.length)return '<div class="card"><h2 style="margin-top:0">Рейтинг учеников</h2><div class="muted small">Недостаточно данных для рейтинга.</div></div>';
- let topAll=[...rows].filter(x=>x.avgGrade!==null).sort((a,b)=>(b.avgGrade||0)-(a.avgGrade||0)).slice(0,3);
- let lowAll=[...rows].filter(x=>x.avgGrade!==null).sort((a,b)=>(a.avgGrade||0)-(b.avgGrade||0)).slice(0,3);
- let lowAtt=[...rows].filter(x=>x.attendancePct!==null).sort((a,b)=>(a.attendancePct||0)-(b.attendancePct||0)).slice(0,3);
- let parallels={};
- D.classes.filter(c=>c.type!=='club').forEach(c=>{
+  let topAll=[...rows].filter(x=>x.avgGrade!==null).sort((a,b)=>(b.avgGrade||0)-(a.avgGrade||0)).slice(0,3);
+  let lowAll=[...rows].filter(x=>x.avgGrade!==null).sort((a,b)=>(a.avgGrade||0)-(b.avgGrade||0)).slice(0,3);
+  let lowAtt=[...rows].filter(x=>x.attendancePct!==null).sort((a,b)=>(a.attendancePct||0)-(b.attendancePct||0)).slice(0,3);
+  let parallelCards=[];
+  if(!S.tutorMode){
+  let parallels={};
+  D.classes.filter(c=>c.type!=='club').forEach(c=>{
   let m=c.name.match(/^(\d+)/);
   if(!m)return;
   let g=m[1];
@@ -180,8 +194,9 @@ function studentsLeaderboardCard(){
   if(!brows.length)return;
   let top=[...brows].sort((a,b)=>(b.avgGrade||0)-(a.avgGrade||0)).slice(0,3);
   parallelCards.push(leaderboardCardHtml('Параллель '+g+' — лучшие',top,'avg'));
- });
- return '<div class="card"><div class="top"><h2 style="margin:0 0 10px">Рейтинг учеников</h2></div>'+
+  });
+  }
+  return '<div class="card"><div class="top"><h2 style="margin:0 0 10px">Рейтинг учеников</h2></div>'+
    leaderboardCardHtml('Высокие средние баллы (все классы)',topAll,'avg',true)+
    leaderboardCardHtml('Низкие средние баллы',lowAll,'avg',true)+
    leaderboardCardHtml('Низкая посещаемость',lowAtt,'att',true)+
@@ -205,7 +220,7 @@ function studentRegularClasses(s){
  let cs=(s.classIds||[]).map(id=>C(id)).filter(Boolean).filter(c=>c.type!=='club');
  return cs.length?cs.map(c=>c.name).join(', '):'—';
 }
-function openClass(id){S.view='class';S.classId=id;S.tab='lessons';render()}
+function openClass(id){if(S.tutorMode){S.view='student';S.studentId=id;S.classId=null;render();return}S.view='class';S.classId=id;S.tab='lessons';render()}
 function studentInitials(s){return ((s.lastName||'')[0]||'')+((s.firstName||'')[0]||'')}
 function behaviorLeaderboardData(){
  let ls=filteredLessons();

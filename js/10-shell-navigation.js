@@ -80,6 +80,15 @@ function render(){
   if(S.view==='work'&&S.workTab==='colleagues')initColumnResize('colleagues-table','colleagueColWidths');
 }
 function classesSidebar(){
+  if(S.tutorMode){
+    let list=tutorStudentsList();
+    if(!list.length)return '<div class="small muted" style="padding:6px 8px">Учеников пока нет</div>';
+    let html='<div class="classes-head">Ученики <button type="button" onclick="openNewStudent()" aria-label="Добавить" title="Добавить">'+icon('plus')+'</button></div>';
+    html+='<table class="classtable"><tbody>';
+    list.forEach(s=>html+='<tr><td><button class="label" onclick="openStudentPage(\''+s.id+'\')">'+studentFio(s)+'</button></td><td><button class="label" data-ic="edit" onclick="event.stopPropagation();openEditStudent(\''+s.id+'\')" aria-label="Изменить" title="Изменить">'+icon('edit')+'</button></td></tr>');
+    html+='</tbody></table>';
+    return html;
+  }
   let html='',sec=(title,kind)=>{
    let list=sortedClasses(D.classes.filter(c=>c.type===kind));
    if(!list.length)return;
@@ -95,10 +104,11 @@ function classesSidebar(){
 function navBtn(view,label){return '<button type="button" class="nav" data-view="'+view+'" onclick="goto(\''+view+'\')" aria-label="'+label+'" title="'+label+'">'+icon(view)+'<span class="label">'+label+'</span></button>'}
 function goto(v){S.view=v;render()}
 function page(){
- if(S.view==='classes')return '<div class="card" style="max-width:640px;margin:0 auto">'+classesSidebar()+'</div>';
- if(S.view==='students')return studentsPage();
- if(S.view==='student')return studentPage();
- if(S.view==='class')return classPage();
+  if(S.tutorMode&&S.view==='class'){S.view='student';S.studentId=S.classId;S.classId=null;}
+  if(S.view==='classes')return '<div class="card" style="max-width:640px;margin:0 auto">'+classesSidebar()+'</div>';
+  if(S.view==='students')return studentsPage();
+  if(S.view==='student')return studentPage();
+  if(S.view==='class')return classPage();
  if(S.view==='search')return searchPage();
  if(S.view==='stats')return statsPage();
  if(S.view==='reports')return reportsPage();
