@@ -55,7 +55,8 @@ function saveNewField(entity){
  save();closeModal();render();
 }
 function settingsAppearanceTab(){
- return sCard('Профиль','<label>Ваше ФИО (используется в заголовках печатных отчётов)</label><input id="teacher-name" value="'+e(D.settings.teacherName||'')+'" placeholder="Иванова Мария Петровна" onchange="setTeacherName(this.value)">')+
+  let n=assistantSettings().notes;
+  return sCard('Профиль','<label>Ваше ФИО (используется в заголовках печатных отчётов)</label><input id="teacher-name" value="'+e(D.settings.teacherName||'')+'" placeholder="Иванова Мария Петровна" onchange="setTeacherName(this.value)">')+
   sCard('Параллели в библиотеке уроков и материалах','<p class="muted small">Список папок-параллелей для группировки и фильтра в разделах «Библиотека уроков» и «Материалы». Уберите лишние или добавьте свои — например «10А спецкласс».</p>'+
   '<div class="checks" style="max-height:none">'+(D.settings.libraryGradeLevels||[]).map((g,i)=>'<div class="attrow"><span class="toolbar" style="flex:0"><button '+(i===0?'disabled':'')+' onclick="moveGradeLevel('+i+',-1)">↑</button><button '+(i===(D.settings.libraryGradeLevels.length-1)?'disabled':'')+' onclick="moveGradeLevel('+i+',1)">↓</button></span><span>'+e(g)+'</span><button class="danger" onclick="removeGradeLevel('+i+')">✕</button></div>').join('')+'</div>'+
   '<div class="toolbar" style="margin-top:10px"><input id="new-grade-level" placeholder="например, 10" style="max-width:200px"><button onclick="addGradeLevel()">＋ Добавить параллель</button></div>')+
@@ -80,14 +81,33 @@ function settingsAppearanceTab(){
   '</div></div>'+
   '<div style="margin-top:10px"><label>Как часто напоминать о себе</label><div class="toolbar">'+
    [[10,'10 мин'],[20,'20 мин'],[40,'40 мин'],[60,'1 час']].map(o=>'<button class="'+(assistantSettings().freq===o[0]?'primary':'')+'" onclick="setAssistantFreq('+o[0]+')">'+o[1]+'</button>').join('')+
-  '</div></div>'+
-  '<p class="muted small" style="margin-top:10px">Кнопка «🫥 Спрятать частично» у ассистента оставляет его выглядывающим с края экрана — нажмите на него снова, чтобы вернуть полностью. Чтобы выключить совсем — снимите галочку выше или нажмите «Отключить» в его подсказке.</p>'+
+   '</div></div>'+
+   '<div style="margin-top:14px"><h3 style="margin:0 0 8px">Заметки ассистента в статистике</h3>'+
+   '<label class="attrow" style="cursor:pointer"><span>Показывать заметки ассистента</span><input type="checkbox" '+(n.enabled!==false?'checked':'')+' style="width:auto" onchange="setAssistantNotesEnabled(this.checked)"></label>'+
+   '<p class="muted small" style="margin-top:6px">Что показывать:</p>'+
+   '<div class="checks">'+
+    '<label class="attrow" style="cursor:pointer"><span>Сравнение классов по средней оценке</span><input type="checkbox" '+(n.classCompare!==false?'checked':'')+' style="width:auto" onchange="setAssistantNote(\'classCompare\',this.checked)"></label>'+
+    '<label class="attrow" style="cursor:pointer"><span>Посещаемость ниже 75% по классам</span><input type="checkbox" '+(n.attendance!==false?'checked':'')+' style="width:auto" onchange="setAssistantNote(\'attendance\',this.checked)"></label>'+
+    '<label class="attrow" style="cursor:pointer"><span>Заметки о поведении по классам</span><input type="checkbox" '+(n.behaviorClass!==false?'checked':'')+' style="width:auto" onchange="setAssistantNote(\'behaviorClass\',this.checked)"></label>'+
+    '<label class="attrow" style="cursor:pointer"><span>Сильные ученики по оценкам</span><input type="checkbox" '+(n.strongStudents!==false?'checked':'')+' style="width:auto" onchange="setAssistantNote(\'strongStudents\',this.checked)"></label>'+
+    '<label class="attrow" style="cursor:pointer"><span>Ученикам нужна поддержка (оценки ниже среднего)</span><input type="checkbox" '+(n.weakStudents!==false?'checked':'')+' style="width:auto" onchange="setAssistantNote(\'weakStudents\',this.checked)"></label>'+
+    '<label class="attrow" style="cursor:pointer"><span>Ученики с множеством пропусков</span><input type="checkbox" '+(n.absences!==false?'checked':'')+' style="width:auto" onchange="setAssistantNote(\'absences\',this.checked)"></label>'+
+    '<label class="attrow" style="cursor:pointer"><span>Ученики с заметками о поведении</span><input type="checkbox" '+(n.behaviorStudent!==false?'checked':'')+' style="width:auto" onchange="setAssistantNote(\'behaviorStudent\',this.checked)"></label>'+
+   '</div>'+
+   '<p class="muted small" style="margin-top:8px">Какие классы анализировать (пусто — все классы):</p>'+
+   '<div style="max-height:220px;overflow:auto;border:1px solid var(--color-border);border-radius:var(--radius-sm);padding:8px;background:var(--color-surface)">'+
+    D.classes.map(c=>'<label class="attrow" style="cursor:pointer"><span>'+e(c.name)+'</span><input type="checkbox" '+(n.classes&&n.classes.includes(c.id)?'checked':'')+' style="width:auto" onchange="toggleAssistantNoteClass(\''+c.id+'\')"></label>').join('')+
+   '</div>'+
+   '<p class="muted small" style="margin-top:10px">Кнопка «🫥 Спрятать частично» у ассистента оставляет его выглядывающим с края экрана — нажмите на него снова, чтобы вернуть полностью. Чтобы выключить совсем — снимите галочку выше или нажмите «Отключить» в его подсказке.</p>'+
   '<div class="toolbar" style="margin-top:12px;flex-wrap:wrap"><button class="primary" onclick="assistantSpeak()">Спросить совет прямо сейчас</button><button onclick="assistantMotivate()">💛 Попросить поддержку</button><button onclick="assistantPeek()">🫥 Спрятать частично</button></div>');
 }
 function setAssistantEnabled(v){assistantSettings().enabled=v;if(v)assistantSettings().peeked=false;save();initAssistant()}
 function setAssistantMotivation(v){assistantSettings().motivation=v;save()}
 function setAssistantChar(k){assistantSettings().character=k;save();initAssistant();render()}
 function setAssistantFreq(n){assistantSettings().freq=n;save();initAssistant();render()}
+function setAssistantNotesEnabled(v){let n=assistantSettings().notes;n.enabled=v;save();render()}
+function setAssistantNote(k,v){let n=assistantSettings().notes;n[k]=v;save();render()}
+function toggleAssistantNoteClass(id){let n=assistantSettings().notes;n.classes=n.classes||[];let i=n.classes.indexOf(id);if(i>=0)n.classes.splice(i,1);else n.classes.push(id);save();render()}
 function addGradeScale(){
  let el=document.getElementById('new-grade-scale');
  let v=el.value.trim();

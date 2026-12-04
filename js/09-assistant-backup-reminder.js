@@ -1,5 +1,5 @@
 /* ---- Ассистент ---- */
-function assistantSettings(){if(!D.settings.assistant)D.settings.assistant={enabled:true,character:'dog',freq:20,lastTipAt:null,peeked:false,motivation:true};return D.settings.assistant}
+function assistantSettings(){if(!D.settings.assistant)D.settings.assistant={enabled:true,character:'dog',freq:20,lastTipAt:null,peeked:false,motivation:true,notes:{enabled:true,classCompare:true,attendance:true,behaviorClass:true,strongStudents:true,weakStudents:true,absences:true,behaviorStudent:true,classes:[]}};return D.settings.assistant}
 let assistantTimer=null,assistantPos=null;
 function initAssistant(){
  let a=assistantSettings();

@@ -371,6 +371,13 @@ button.primary:active{transform:scale(.97)}
 button.danger{background:rgb(239 91 100 / .15);color:var(--color-bad)}
 button.ghost{background:transparent}
 button:disabled{opacity:.45;cursor:default}
+.sort-dir-btn{
+  display:grid;place-items:center;width:34px;height:38px;padding:0;border:1px solid var(--color-border);border-radius:var(--radius);background:var(--color-surface-elevated);color:var(--color-text-secondary);font-size:13px;line-height:1;cursor:pointer;transition:background-color .2s var(--ease),color .2s var(--ease),border-color .2s var(--ease)
+}
+.sort-dir-btn:hover{background:var(--color-surface);color:var(--color-text-primary);border-color:var(--color-accent)}
+.sort-dir-btn:active{transform:scale(.96)}
+.sort-select{width:auto;padding:8px 10px;font-size:13px;border:1px solid var(--color-border);border-radius:var(--radius);background:var(--color-surface);color:var(--color-text-primary);cursor:pointer}
+.sort-select:focus{outline:none;border-color:var(--color-accent)}
 .click{cursor:pointer;transition:background-color .15s var(--ease),transform .15s var(--ease)}
 .click:active{transform:scale(.98)}
 .click:hover{background:var(--color-surface-elevated)}

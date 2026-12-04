@@ -14,18 +14,22 @@ function filteredLessons(){
  return activeLessons().filter(l=>!l.cancelled&&l.date>=r.from&&l.date<=r.to&&(!f.classId||groupIds(f.classId).includes(l.classId)));
 }
 function assistantStatsAnalysis(){
- let r=periodRange();
- let ls=filteredLessons();
+  let r=periodRange();
+  let a=assistantSettings(),n=a.notes||{};
+  if(n.enabled===false)return[];
+  let classFilter=n.classes&&n.classes.length?new Set(n.classes):null;
+  let ls=filteredLessons();
  if(!ls.length)return[{tone:'info',icon:'💤',text:'Пока нет данных за выбранный период — как только появятся уроки с оценками и посещаемостью, я смогу сделать выводы.',chips:[]}];
  let notes=[];
- let classRows=D.classes.map(c=>{
-  let cls_ls=groupLessons(c.id).filter(l=>!l.cancelled&&l.date>=r.from&&l.date<=r.to);
+  let classRows=D.classes.map(c=>{
+   if(classFilter&&!classFilter.has(c.id))return null;
+   let cls_ls=groupLessons(c.id).filter(l=>!l.cancelled&&l.date>=r.from&&l.date<=r.to);
   let gv=[];cls_ls.forEach(l=>Object.values(l.grades||{}).forEach(g=>{let n=gradeNumericValue(g.value);if(n!==null)gv.push(n)}));
   let attPct=avgAttendancePctPerLesson(cls_ls);
   let behaviorCount=0;cls_ls.forEach(l=>{behaviorCount+=Object.keys(l.behaviorNotes||{}).length});
-  return{c,avg:avg(gv),att:attPct,behaviorCount,lessonsCount:cls_ls.length};
- }).filter(x=>x.lessonsCount>0);
- if(classRows.length>1){
+   return{c,avg:avg(gv),att:attPct,behaviorCount,lessonsCount:cls_ls.length};
+  }).filter(Boolean).filter(x=>x.lessonsCount>0);
+  if(n.classCompare!==false&&classRows.length>1){
   let withAvg=classRows.filter(x=>x.avg!==null);
   if(withAvg.length>1){
    let best=[...withAvg].sort((a,b)=>b.avg-a.avg)[0];
@@ -34,15 +38,19 @@ function assistantStatsAnalysis(){
     notes.push({tone:'info',icon:'📊',text:'Заметная разница между классами: в «'+e(best.c.name)+'» средняя оценка '+round2(best.avg)+', а в «'+e(worst.c.name)+'» — '+round2(worst.avg)+'. Возможно, стоит присмотреться, что помогает в одном классе и чего не хватает в другом.',
      chips:[{kind:'class',id:best.c.id,label:best.c.name+' · '+round2(best.avg)},{kind:'class',id:worst.c.id,label:worst.c.name+' · '+round2(worst.avg)}]});
    }
+   }
   }
-  let lowAtt=classRows.filter(x=>x.att!==null&&x.att<75);
-  if(lowAtt.length)notes.push({tone:'warn',icon:'📉',text:'Посещаемость ниже 75% в классах: '+lowAtt.map(x=>e(x.c.name)).join(', ')+'. Возможно, стоит выяснить причину пропусков.',
+   if(n.attendance!==false){
+   let lowAtt=classRows.filter(x=>x.att!==null&&x.att<75);
+   if(lowAtt.length)notes.push({tone:'warn',icon:'📉',text:'Посещаемость ниже 75% в классах: '+lowAtt.map(x=>e(x.c.name)).join(', ')+'. Возможно, стоит выяснить причину пропусков.',
    chips:lowAtt.map(x=>({kind:'class',id:x.c.id,label:x.c.name}))});
-  let highBeh=classRows.filter(x=>x.behaviorCount>=3).sort((a,b)=>b.behaviorCount-a.behaviorCount);
-  if(highBeh.length)notes.push({tone:'warn',icon:'⚠️',text:'Больше всего заметок о поведении накопилось в классах: '+highBeh.slice(0,3).map(x=>e(x.c.name)+' ('+x.behaviorCount+')').join(', ')+'.',
+  }
+  if(n.behaviorClass!==false){
+   let highBeh=classRows.filter(x=>x.behaviorCount>=3).sort((a,b)=>b.behaviorCount-a.behaviorCount);
+   if(highBeh.length)notes.push({tone:'warn',icon:'⚠️',text:'Больше всего заметок о поведении накопилось в классах: '+highBeh.slice(0,3).map(x=>e(x.c.name)+' ('+x.behaviorCount+')').join(', ')+'.',
    chips:highBeh.slice(0,3).map(x=>({kind:'class',id:x.c.id,label:x.c.name+' ('+x.behaviorCount+')'}))});
- }
- let students=D.students.filter(s=>s.status!=='archived');
+  }
+  let students=D.students.filter(s=>s.status!=='archived'&&(!classFilter||(s.classIds||[]).some(i=>classFilter.has(i))));
  let studentRows=students.map(s=>{
   let sls=activeLessons().filter(l=>(s.classIds||[]).includes(l.classId)&&!l.cancelled&&l.date>=r.from&&l.date<=r.to);
   let gv=[];sls.forEach(l=>{let g=(l.grades||{})[s.id];if(g){let n=gradeNumericValue(g.value);if(n!==null)gv.push(n)}});
@@ -50,22 +58,28 @@ function assistantStatsAnalysis(){
   let behaviorCount=0;sls.forEach(l=>{if((l.behaviorNotes||{})[s.id])behaviorCount++});
   return{s,avg:avg(gv),attPct:at?ap/at*100:null,absences:at-ap,behaviorCount,lessonsCount:sls.length};
  }).filter(x=>x.lessonsCount>0);
- let allAvg=avg(studentRows.map(x=>x.avg).filter(x=>x!==null));
- if(allAvg){
-  let strong=studentRows.filter(x=>x.avg!==null&&x.avg-allAvg>=1).sort((a,b)=>b.avg-a.avg).slice(0,3);
-  if(strong.length)notes.push({tone:'good',icon:'⭐',text:'Стабильно выше среднего по оценкам: '+strong.map(x=>studentFio(x.s)).join(', ')+'.',
-   chips:strong.map(x=>({kind:'student',id:x.s.id,label:studentFioPlain(x.s)+' · '+round2(x.avg)}))});
-  let weak=studentRows.filter(x=>x.avg!==null&&allAvg-x.avg>=1).sort((a,b)=>a.avg-b.avg).slice(0,3);
-  if(weak.length)notes.push({tone:'warn',icon:'🤝',text:'Возможно, нужна дополнительная поддержка: '+weak.map(x=>studentFio(x.s)).join(', ')+' — их средняя заметно ниже общей по выборке.',
-   chips:weak.map(x=>({kind:'student',id:x.s.id,label:studentFioPlain(x.s)+' · '+round2(x.avg)}))});
- }
- let manyAbs=studentRows.filter(x=>x.absences>=3).sort((a,b)=>b.absences-a.absences).slice(0,3);
+  let allAvg=avg(studentRows.map(x=>x.avg).filter(x=>x!==null));
+  if(n.strongStudents!==false&&allAvg){
+   let strong=studentRows.filter(x=>x.avg!==null&&x.avg-allAvg>=1).sort((a,b)=>b.avg-a.avg).slice(0,3);
+   if(strong.length)notes.push({tone:'good',icon:'⭐',text:'Стабильно выше среднего по оценкам: '+strong.map(x=>studentFio(x.s)).join(', ')+'.',
+    chips:strong.map(x=>({kind:'student',id:x.s.id,label:studentFioPlain(x.s)+' · '+round2(x.avg)}))});
+  }
+  if(n.weakStudents!==false&&allAvg){
+   let weak=studentRows.filter(x=>x.avg!==null&&allAvg-x.avg>=1).sort((a,b)=>a.avg-b.avg).slice(0,3);
+   if(weak.length)notes.push({tone:'warn',icon:'🤝',text:'Возможно, нужна дополнительная поддержка: '+weak.map(x=>studentFio(x.s)).join(', ')+' — их средняя заметно ниже общей по выборке.',
+    chips:weak.map(x=>({kind:'student',id:x.s.id,label:studentFioPlain(x.s)+' · '+round2(x.avg)}))});
+  }
+  if(n.absences!==false){
+   let manyAbs=studentRows.filter(x=>x.absences>=3).sort((a,b)=>b.absences-a.absences).slice(0,3);
  if(manyAbs.length)notes.push({tone:'alert',icon:'🚪',text:'Много пропусков за период: '+manyAbs.map(x=>studentFio(x.s)+' ('+x.absences+')').join(', ')+'.',
-  chips:manyAbs.map(x=>({kind:'student',id:x.s.id,label:studentFioPlain(x.s)+' ('+x.absences+')'}))});
- let manyBeh=studentRows.filter(x=>x.behaviorCount>=2).sort((a,b)=>b.behaviorCount-a.behaviorCount).slice(0,3);
+   chips:manyAbs.map(x=>({kind:'student',id:x.s.id,label:studentFioPlain(x.s)+' ('+x.absences+')'}))});
+  }
+  if(n.behaviorStudent!==false){
+   let manyBeh=studentRows.filter(x=>x.behaviorCount>=2).sort((a,b)=>b.behaviorCount-a.behaviorCount).slice(0,3);
  if(manyBeh.length)notes.push({tone:'alert',icon:'❗',text:'Несколько заметок о поведении подряд: '+manyBeh.map(x=>studentFio(x.s)+' ('+x.behaviorCount+')').join(', ')+' — возможно, стоит поговорить лично.',
-  chips:manyBeh.map(x=>({kind:'student',id:x.s.id,label:studentFioPlain(x.s)+' ('+x.behaviorCount+')'}))});
- if(!notes.length)notes.push({tone:'good',icon:'✅',text:'Пока ничего тревожного не вижу — картина по оценкам, посещаемости и поведению выглядит ровно за выбранный период.',chips:[]});
+   chips:manyBeh.map(x=>({kind:'student',id:x.s.id,label:studentFioPlain(x.s)+' ('+x.behaviorCount+')'}))});
+   }
+  if(!notes.length)notes.push({tone:'good',icon:'✅',text:'Пока ничего тревожного не вижу — картина по оценкам, посещаемости и поведению выглядит ровно за выбранный период.',chips:[]});
  return notes;
 }
 function statsAssistantCard(){
@@ -131,9 +145,9 @@ function statsClassesCard(){
   let sortDir=S.statsFilter.sortDirClasses==='desc'?-1:1;
   let sorters={name:(a,b)=>compareClasses(a.c,b.c)*sortDir,avg:(a,b)=>((a.avgGrade||0)-(b.avgGrade||0))*sortDir,att:(a,b)=>((a.attendancePct||0)-(b.attendancePct||0))*sortDir,lessons:(a,b)=>(a.lessonsCount-b.lessonsCount)*sortDir};
   rows.sort(sorters[sortKey]||sorters.name);
-  return '<div class="card"><div class="top"><h2 style="margin:0 0 10px">Статистика по классам</h2><select class="sort-select" onchange="S.statsFilter.sortClasses=this.value;render()">'+
-   [['name','По алфавиту'],['avg','По среднему баллу'],['att','По посещаемости'],['lessons','По количеству уроков']].map(o=>'<option value="'+o[0]+'"'+(sortKey===o[0]?' selected':'')+'>'+o[1]+'</option>').join('')+'</select>'+
-   '<button class="sort-dir-btn" onclick="S.statsFilter.sortDirClasses=S.statsFilter.sortDirClasses===\'asc\'?\'desc\':\'asc\';render()">'+(S.statsFilter.sortDirClasses==='asc'?'↑':'↓')+'</button></div>'+
+   return '<div class="card"><div class="top"><h2 style="margin:0 0 10px">Статистика по классам</h2><div style="display:flex;align-items:center;gap:6px"><select class="sort-select" onchange="S.statsFilter.sortClasses=this.value;render()" style="width:150px">'+
+    [['name','По алфавиту'],['avg','По среднему баллу'],['att','По посещаемости'],['lessons','По количеству уроков']].map(o=>'<option value="'+o[0]+'"'+(sortKey===o[0]?' selected':'')+'>'+o[1]+'</option>').join('')+'</select>'+
+    '<button class="sort-dir-btn" onclick="S.statsFilter.sortDirClasses=S.statsFilter.sortDirClasses===\'asc\'?\'desc\':\'asc\';render()">'+(S.statsFilter.sortDirClasses==='asc'?'↑':'↓')+'</button></div></div>'+
    (rows.length?'<table class="table stats-classes-table"><tr><th class="click">Класс</th><th>Учеников</th><th>Средняя</th><th>Посещаемость</th><th>Уроков</th><th>Заметок о поведении</th></tr>'+
    rows.map(r=>'<tr class="click" onclick="openClass(\''+r.c.id+'\')"><td><b>'+e(r.c.name)+'</b></td><td>'+r.studentsCount+'</td><td>'+round2(r.avgGrade)+'</td><td>'+(r.attendancePct===null?'—':r.attendancePct+'%')+'</td><td>'+r.lessonsCount+'</td><td>'+r.behaviorCount+'</td></tr>').join('')+'</table>':'<div class="empty">Классов пока нет.</div>')+'</div>';
 }
