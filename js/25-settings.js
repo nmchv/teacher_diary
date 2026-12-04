@@ -6,7 +6,7 @@ function settingsPage(){
   (tab==='main'?settingsMainTab():tab==='appearance'?settingsAppearanceTab():tab==='schedule'?settingsScheduleTab():settingsOtherTab());
 }
 function settingsBlock(title,body){
- return '<div class="settings-section"><h2>'+title+'</h2><div class="settings-body">'+body+'</div></div>';
+ return '<div class="settings-section"><h2 onclick="this.parentElement.classList.toggle(\'settings-section--open\')">'+title+' <span class="sec-che">▾</span></h2><div class="settings-body">'+body+'</div></div>';
 }
 function settingsMainTab(){
  let sub=S.fieldsSub||'student';

@@ -908,3 +908,10 @@ html .pk-matrix button.pk-cell.s-pending{background:var(--color-surface-elevated
 .settings-body .empty{padding:14px;text-align:center;color:var(--color-text-secondary)}
 .settings-section table{width:100%;margin-top:8px}
 .settings-section th:last-child,.settings-section td:last-child{text-align:right;width:18%}
+
+/* ---- Секции настроек: скрыты по умолчанию, раскрываются по клику ---- */
+.settings-section h2{cursor:pointer;display:flex;align-items:center;justify-content:space-between}
+.settings-section .sec-che{flex:0 0 auto;font-size:12px;opacity:.6;transition:transform .2s var(--ease)}
+.settings-section .settings-body{display:none}
+.settings-section.settings-section--open .settings-body{display:block}
+.settings-section.settings-section--open .sec-che{transform:rotate(180deg)}
