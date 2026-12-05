@@ -34,41 +34,6 @@ function quickCreateClubConfirm(date){
   let l={id:uid(),date,lessonNumber:null,startTime,endTime,classId,topic,customFields:{},attendance:{},grades:{},materialIds:[]};
   D.lessons.push(l);save();closeModal();openLessonModal(l.id);
 }
-function quickCreateLessonTutorInline(date,studentId){
-  if(!checkNotBlocked(date,null))return;
-  let students=tutorStudentsList();
-  let s=students.find(x=>x.id===studentId);
-  if(!s)return;
-  setModalHtml('Новый урок','<div class="notice">'+fmtDate(date)+' · '+studentFio(s)+'</div>'+
-   '<label>Время начала</label><input id="qc-inline-start" type="time" value="15:00">'+
-   '<label>Время окончания</label><input id="qc-inline-end" type="time" value="16:00">'+
-   '<label>Тема</label><input id="qc-inline-topic" placeholder="Тема урока">'+
-   '<div class="toolbar" style="margin-top:14px"><button class="primary" onclick="quickCreateTutorConfirm(\''+date+'\')">Создать</button><button onclick="closeModal()">Отмена</button></div>');
-  window._tutorInlineStudentId=studentId;
-}
-function openTutorCellPicker(date,startMin,endMin){
-  let students=tutorStudentsList();
-  if(!students.length){alert('Сначала создайте ученика.');return}
-  let opts=students.map(s=>'<option value="'+s.id+'">'+e(studentFio(s))+'</option>').join('');
-  setModalHtml('Новый урок','<div class="notice">'+fmtDate(date)+' · '+minToTimeStr(startMin)+'–'+minToTimeStr(endMin)+'</div>'+
-   '<label>Ученик</label><select id="tutor-cell-student">'+opts+'</select>'+
-   '<label>Время начала</label><input id="tutor-cell-start" type="time" value="'+minToTimeStr(startMin)+'">'+
-   '<label>Время окончания</label><input id="tutor-cell-end" type="time" value="'+minToTimeStr(endMin)+'">'+
-   '<label>Тема</label><input id="tutor-cell-topic" placeholder="Тема урока">'+
-   '<div class="toolbar" style="margin-top:14px"><button class="primary" onclick="saveTutorCellLesson(\''+date+'\')">Создать</button><button onclick="closeModal()">Отмена</button></div>');
-  window._tutorCellDate=date;
-}
-function saveTutorCellLesson(date){
-  let studentId=document.getElementById('tutor-cell-student').value;
-  let startTime=document.getElementById('tutor-cell-start').value;
-  let endTime=document.getElementById('tutor-cell-end').value;
-  let topic=document.getElementById('tutor-cell-topic').value.trim();
-  if(!studentId||!startTime||!endTime){alert('Заполните ученика и время.');return}
-  if(!checkNotBlocked(date,null))return;
-  let l={id:uid(),date,lessonNumber:null,startTime,endTime,classId:studentId,topic,customFields:{},attendance:{},grades:{},materialIds:[]};
-  D.lessons.push(l);save();closeModal();openLessonModal(l.id);render();
-  delete window._tutorCellDate;
-}
 function quickCreateMeeting(date){
   setModalHtml('Новое совещание','<div class="notice">'+fmtDate(date)+' · '+DAY_NAMES[dayIndexOfDate(date)]+'</div>'+
    '<label>Тема</label><input id="mt-title" placeholder="Педсовет">'+
@@ -218,65 +183,6 @@ function createWeekLessonsFromFormal(){
   render();
 }
 function widgetSchedule(){
-  if(S.tutorMode){
-    let dates=weekDates(S.weekStart);
-    let todayStr=toISO(new Date());
-    let now=new Date();
-    let todayIndex=dates.indexOf(todayStr);
-    let students=tutorStudentsList();
-    if(!students.length)return'<div class="card"><h2 style="margin-top:0">Расписание недели</h2><div class="empty">Учеников пока нет. Создайте ученика, чтобы видеть расписание уроков.</div></div>';
-    let workStart=timeToMin(D.settings.tutorWorkStart||'08:00');
-    let workEnd=timeToMin(D.settings.tutorWorkEnd||'22:00');
-    if(workStart===null||workEnd===null||workEnd<=workStart){workStart=480;workEnd=1320;}
-    let slots=[];
-    for(let m=workStart;m<workEnd;m+=60)slots.push({start:m,end:m+60});
-    let headHtml='<th class="numcol">Время</th>';
-    dates.forEach((d,i)=>{
-     let isToday=i===todayIndex;
-     let dayNameFull=['Понедельник','Вторник','Среда','Четверг','Пятница','Суббота'][i];
-     headHtml+='<th class="daycol'+(isToday?' today':'')+'">'+dayNameFull+'<br>'+fmtDateShort(d)+(isToday?' <span class="badge blue" style="font-size:9px">сегодня</span>':'')+'</th>';
-    });
-    let rowsHtml='';
-    slots.forEach(slot=>{
-     let rowCells='<td class="numcol">'+minToTimeStr(slot.start)+'–'+minToTimeStr(slot.end)+'</td>';
-     dates.forEach((d,i)=>{
-      let isToday=i===todayIndex;
-      let isPast=(d<todayStr)||(isToday&&now.getHours()*60+now.getMinutes()>=slot.end);
-      let cellLessons=[];
-      students.forEach(s=>{
-       tutorLessons(s.id).forEach(l=>{
-        if(l.date===d&&!l.cancelled){
-         let lStart=timeToMin(l.startTime),lEnd=timeToMin(l.endTime);
-         if(lStart!==null&&lEnd!==null&&lStart<slot.end&&lEnd>slot.start)cellLessons.push({s,l,overlap:Math.min(lEnd,slot.end)-Math.max(lStart,slot.start)});
-        }
-       });
-      });
-      if(cellLessons.length){
-       cellLessons.sort((a,b)=>b.overlap-a.overlap);
-       let l=cellLessons[0];
-       rowCells+='<td class="cell'+(isToday?' today':'')+' click" onclick="openStudentPage(\''+l.s.id+'\')" style="position:relative"><div style="font-size:10.5px;line-height:1.3"><b>'+e(l.l.startTime||'')+(l.l.endTime?'–'+e(l.l.endTime):'')+'</b> '+e(l.l.topic||'(без темы)')+'<br><span class="muted small" style="font-weight:600">'+studentFio(l.s)+'</span></div>'+(cellLessons.length>1?'<span class="muted small" style="font-size:9px;opacity:.7">+'+(cellLessons.length-1)+'</span>':'')+'</td>';
-      }else{
-       rowCells+='<td class="cell'+(isToday?' today':'')+(isPast?' past':'')+' click" onclick="openTutorCellPicker(\''+d+'\','+slot.start+','+slot.end+')">+</td>';
-      }
-     });
-     rowsHtml+='<tr>'+rowCells+'</tr>';
-    });
-    let weekRange=fmtDateShort(dates[0])+' — '+fmtDateShort(dates[dates.length-1]);
-    return '<div class="card ws-card">'+
-     '<div class="ws-head">'+
-      '<h2 style="margin:0">Расписание недели (репетитор)</h2>'+
-      '<div class="ws-head-nav">'+
-       '<button type="button" class="ws-arrow" onclick="shiftWeek(-1)" aria-label="Предыдущая неделя">'+icon('left')+'</button>'+
-       '<span class="ws-title">'+weekRange+'</span>'+
-       '<button type="button" class="ws-arrow" onclick="shiftWeek(1)" aria-label="Следующая неделя">'+icon('right')+'</button>'+
-      '</div>'+
-      '<button class="ws-open" onclick="setSettingsTab(\'schedule\');render()">Настройте рабочие часы</button>'+
-     '</div>'+
-     '<div style="overflow-x:auto">'+
-     '<table class="tutor-sched"><thead><tr>'+headHtml+'</tr></thead><tbody>'+rowsHtml+'</tbody></table>'+
-     '</div>'+
-    '</div>';
-  }
   let dates=weekDates(S.weekStart);
  let todayStr=toISO(new Date());
  let now=new Date();
@@ -440,11 +346,11 @@ function widgetTasks(){
 }
 function widgetBirthdays(){
   let items=[];
-  D.students.filter(s=>s.status!=='archived'&&s.customFields.birthDate).forEach(s=>{
+  modeStudents().filter(s=>s.status!=='archived'&&s.customFields.birthDate).forEach(s=>{
     let days=bdayDiff(s.customFields.birthDate);
     if(days>=-1&&days<=14)items.push({days,type:'student',html:'<span class="click" onclick="openStudentPage(\''+s.id+'\')">'+studentFio(s)+' <span class="muted small">· '+e(studentClassNames(s))+'</span></span>'});
   });
-  (D.colleagues||[]).filter(c=>colleagueField(c,'birthDate')).forEach(c=>{
+  (S.tutorMode?[]:(D.colleagues||[])).filter(c=>colleagueField(c,'birthDate')).forEach(c=>{
     let days=bdayDiff(colleagueField(c,'birthDate'));
     if(days>=-1&&days<=14)items.push({days,type:'colleague',html:'<span class="click" onclick="openColleagueCard(\''+c.id+'\')">'+colleagueFio(c)+' <span class="muted small">· коллега'+(colleagueField(c,'position')?', '+e(colleagueField(c,'position')):'')+'</span></span>'});
   });

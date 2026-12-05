@@ -32,9 +32,13 @@ function setChartPeriod(scope,period){S.chartPeriods[scope].period=period;render
 function setChartCustomDate(scope,which,val){S.chartPeriods[scope][which]=val;render()}
 function toggleTutorMode(){
   S.tutorMode=!S.tutorMode;
-  const btn=document.getElementById('header-btn-tutor');
-  if(btn){btn.setAttribute('aria-pressed',String(S.tutorMode));btn.classList.toggle('on',S.tutorMode);}
-  S.classId=null;S.studentId=null;
+  D.settings.tutorMode=S.tutorMode;save();
+  S.classId=null;S.studentId=null;S.q='';S.selectedStudentIds=new Set();S.recentFilter.classId='';S.statsFilter.classId='';
+  if(typeof closeModal==='function')closeModal();
+  /* разделы, которых нет в новом режиме, — на главную */
+  if(!navItems().some(n=>n[0]===S.view))S.view='home';
+  if(S.view==='student'||S.view==='class')S.view='students';
+  syncTutorHeader();
   render();
 }
 function periodPickerHtml(scope){

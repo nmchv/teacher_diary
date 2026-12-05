@@ -50,7 +50,7 @@ function assistantStatsAnalysis(){
    if(highBeh.length)notes.push({tone:'warn',icon:'⚠️',text:'Больше всего заметок о поведении накопилось в классах: '+highBeh.slice(0,3).map(x=>e(x.c.name)+' ('+x.behaviorCount+')').join(', ')+'.',
    chips:highBeh.slice(0,3).map(x=>({kind:'class',id:x.c.id,label:x.c.name+' ('+x.behaviorCount+')'}))});
   }
-  let students=D.students.filter(s=>s.status!=='archived'&&(!classFilter||(s.classIds||[]).some(i=>classFilter.has(i))));
+  let students=modeStudents().filter(s=>s.status!=='archived'&&(!classFilter||(s.classIds||[]).some(i=>classFilter.has(i))));
  let studentRows=students.map(s=>{
   let sls=activeLessons().filter(l=>(s.classIds||[]).includes(l.classId)&&!l.cancelled&&l.date>=r.from&&l.date<=r.to);
   let gv=[];sls.forEach(l=>{let g=(l.grades||{})[s.id];if(g){let n=gradeNumericValue(g.value);if(n!==null)gv.push(n)}});
@@ -102,7 +102,7 @@ function statsPage(){
  let absencesCount=0;ls.forEach(l=>Object.values(l.attendance||{}).forEach(v=>{if(v==='н')absencesCount++}));
  let behaviorCount=0;ls.forEach(l=>{behaviorCount+=Object.keys(l.behaviorNotes||{}).length});
  let planned=ls.filter(l=>lessonStatus(l)==='red').length,partial=ls.filter(l=>lessonStatus(l)==='yellow').length,prepared=ls.filter(l=>lessonStatus(l)==='blue').length,done=ls.filter(l=>lessonStatus(l)==='green').length;
- let activeStudents=D.students.filter(s=>s.status!=='archived').length,archivedStudents=D.students.filter(s=>s.status==='archived').length;
+ let activeStudents=modeStudents().filter(s=>s.status!=='archived').length,archivedStudents=modeStudents().filter(s=>s.status==='archived').length;
  let scope=f.classId?'class':'global',scopeId=f.classId||'';
  return '<div class="top"><div><h1>Статистика</h1><div class="muted">Показатели учителя, классов и учеников</div></div></div>'+
   statsFilterBar()+
@@ -165,7 +165,7 @@ function statsClassesCard(){
 }
 function studentsLeaderboardCard(){
  let f=S.statsFilter,r=periodRange();
- let students=D.students.filter(s=>s.status!=='archived'&&(!f.classId||(s.classIds||[]).some(i=>groupIds(f.classId).includes(i))));
+ let students=modeStudents().filter(s=>s.status!=='archived'&&(!f.classId||(s.classIds||[]).some(i=>groupIds(f.classId).includes(i))));
  let rows=students.map(s=>{
   let ls=activeLessons().filter(l=>(s.classIds||[]).includes(l.classId)&&!l.cancelled&&l.date>=r.from&&l.date<=r.to);
   let gv=[];ls.forEach(l=>{let g=(l.grades||{})[s.id];if(g){let n=gradeNumericValue(g.value);if(n!==null)gv.push(n)}});

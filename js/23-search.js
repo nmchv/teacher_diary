@@ -8,7 +8,7 @@ function searchPage(){
 function renderSearchResults(){document.getElementById('results').innerHTML=searchResults((S.q||'').toLowerCase())}
 function searchResults(q){
  if(!q)return '<div class="card empty">Введите запрос для поиска.</div>';
- let ps=sortStudentsList(D.students.filter(s=>(s.lastName+' '+s.firstName+' '+s.middleName+' '+Object.values(s.customFields||{}).join(' ')).toLowerCase().includes(q)),S.studentSort);
+ let ps=sortStudentsList(modeStudents().filter(s=>(s.lastName+' '+s.firstName+' '+s.middleName+' '+Object.values(s.customFields||{}).join(' ')).toLowerCase().includes(q)),S.studentSort);
  let ls=activeLessons().filter(l=>(l.topic+' '+Object.values(l.customFields||{}).join(' ')).toLowerCase().includes(q));
  let ms=D.materials.filter(m=>(m.filename+' '+(m.category||'')).toLowerCase().includes(q));
  let mts=D.meetings.filter(m=>(m.title+' '+(m.location||'')+' '+(m.participants||'')+' '+(m.agenda||'')).toLowerCase().includes(q));

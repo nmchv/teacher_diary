@@ -9,6 +9,13 @@ const NAV_ITEMS=[
  ['materials','Материалы'],['library','Библиотека уроков'],['planning','Планирование уроков'],['announcements','Объявления'],['work','Работа'],
  ['settings','Настройки'],['backup','Резервная копия']
 ];
+/* В режиме репетитора набор разделов свой */
+const TUTOR_NAV_ITEMS=[
+ ['home','Главная'],['students','Ученики'],['finance','Оплаты'],['stats','Статистика'],['reports','Отчёты родителям'],
+ ['planning','Программы'],['materials','Материалы'],['library','Библиотека уроков'],['search','Поиск'],['work','Задачи и документы'],
+ ['settings','Настройки'],['backup','Резервная копия']
+];
+function navItems(){return S.tutorMode?TUTOR_NAV_ITEMS:NAV_ITEMS}
 function toggleAltNav(){altNav=!altNav;syncSidebar();}
 function setSideOpen(open,delay){
   clearTimeout(sideTimer);
@@ -24,19 +31,22 @@ function setSideOpen(open,delay){
    поэтому анимации не обрываются и не проигрываются заново. */
 function buildShell(){
   const app=document.getElementById('app');
-  if(app.querySelector('.side'))return;
+  const mode=S.tutorMode?'tutor':'school';
+  if(app.querySelector('.side')&&app.dataset.mode===mode)return;
+  app.dataset.mode=mode;
+  const NAV=navItems(),altLabel=S.tutorMode?'Ученики':'Классы и группы';
   app.innerHTML=
   '<aside class="side" aria-label="Разделы">'+
    '<div class="side-stage">'+
-    '<nav class="side-pane side-rail">'+NAV_ITEMS.map(n=>navBtn(n[0],n[1])).join('')+'</nav>'+
+    '<nav class="side-pane side-rail">'+NAV.map(n=>navBtn(n[0],n[1])).join('')+'</nav>'+
     '<div class="side-pane side-groups">'+
-     '<nav class="side-grid">'+NAV_ITEMS.map(n=>navBtn(n[0],n[1])).join('')+'</nav>'+
+     '<nav class="side-grid">'+NAV.map(n=>navBtn(n[0],n[1])).join('')+'</nav>'+
      '<div class="side-classes"></div>'+
     '</div>'+
    '</div>'+
    '<div class="side-foot">'+
-    '<button type="button" class="nav navmode" onclick="toggleAltNav()" aria-pressed="false" aria-label="Классы и группы" title="Классы и группы">'+
-     icon('classes')+'<span class="label">Классы и группы</span>'+
+    '<button type="button" class="nav navmode" onclick="toggleAltNav()" aria-pressed="false" aria-label="'+altLabel+'" title="'+altLabel+'">'+
+     icon(S.tutorMode?'students':'classes')+'<span class="label">'+altLabel+'</span>'+
     '</button>'+
    '</div>'+
   '</aside><main class="main"></main>';
@@ -73,22 +83,14 @@ function render(){
   main.innerHTML=page();
   if(main._view!==S.view){main.scrollTop=0;main._view=S.view}
   initAutosize();
-  if(S.view==='planning')planAfterRender();
+  if(S.view==='planning'&&!S.tutorMode)planAfterRender();
   if(S.lessonModal)renderLessonModal();
   if(S.view==='home')startClockTicker();
   else if(window._clockInterval){clearInterval(window._clockInterval);window._clockInterval=null}
   if(S.view==='work'&&S.workTab==='colleagues')initColumnResize('colleagues-table','colleagueColWidths');
 }
 function classesSidebar(){
-  if(S.tutorMode){
-    let list=tutorStudentsList();
-    if(!list.length)return '<div class="small muted" style="padding:6px 8px">Учеников пока нет</div>';
-    let html='<div class="classes-head">Ученики <button type="button" onclick="openNewStudent()" aria-label="Добавить" title="Добавить">'+icon('plus')+'</button></div>';
-    html+='<table class="classtable"><tbody>';
-    list.forEach(s=>html+='<tr><td><button class="label" onclick="openStudentPage(\''+s.id+'\')">'+studentFio(s)+'</button></td><td><button class="label" data-ic="edit" onclick="event.stopPropagation();openEditStudent(\''+s.id+'\')" aria-label="Изменить" title="Изменить">'+icon('edit')+'</button></td></tr>');
-    html+='</tbody></table>';
-    return html;
-  }
+  if(S.tutorMode)return tutorSidebarHtml();
   let html='',sec=(title,kind)=>{
    let list=sortedClasses(D.classes.filter(c=>c.type===kind));
    if(!list.length)return;
@@ -105,6 +107,7 @@ function navBtn(view,label){return '<button type="button" class="nav" data-view=
 function goto(v){S.view=v;render()}
 function page(){
   if(S.tutorMode&&S.view==='class'){S.view='student';S.studentId=S.classId;S.classId=null;}
+  if(S.tutorMode){let t=tutorPage();if(t!==null)return t}
   if(S.view==='classes')return '<div class="card" style="max-width:640px;margin:0 auto">'+classesSidebar()+'</div>';
   if(S.view==='students')return studentsPage();
   if(S.view==='student')return studentPage();

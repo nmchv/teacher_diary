@@ -76,7 +76,7 @@ if(!D.settings.assistant)D.settings.assistant={enabled:true,character:'dog',freq
   if(!D.planCalendar)D.planCalendar={};
   if(!D.settings.planSettings)D.settings.planSettings={academicYear:D.settings.academicYear,visible:{materials:true,note:true},widths:{num:56,date:130,topic:300,materials:200,note:220}};
 }
-function save(){if(typeof ktpSync==='function')ktpSync();localStorage.setItem(LS_KEY,JSON.stringify(D))}
+function save(){if(typeof ktpSync==='function')ktpSync();if(typeof tutorNormalize==='function')tutorNormalize();localStorage.setItem(LS_KEY,JSON.stringify(D))}
 
 function migrateFromV2(){
  try{

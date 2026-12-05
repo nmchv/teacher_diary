@@ -89,7 +89,7 @@ function deleteAllStudentsInTable(tableId){
 function studentsPage(){
  let q=(S.q||'').toLowerCase();
  let showArchived=S.showArchived;
- let all=D.students.filter(s=>showArchived?true:s.status!=='archived');
+ let all=modeStudents().filter(s=>showArchived?true:s.status!=='archived');
  let filtered=sortStudentsList(all.filter(s=>(s.lastName+' '+s.firstName+' '+s.middleName).toLowerCase().includes(q)),S.studentSort);
  return '<div class="top"><div><h1>Ученики</h1><div class="muted">Единый список и персональные карточки</div></div>'+
   '<div class="toolbar"><button onclick="openMassAdd()">＋ Массовое добавление</button><button class="primary" onclick="openNewStudent()">＋ Новый ученик</button></div></div>'+
@@ -102,7 +102,7 @@ function studentsPage(){
 }
 function renderStudentsList(){
  let q=(S.q||'').toLowerCase();
- let all=D.students.filter(s=>S.showArchived?true:s.status!=='archived');
+ let all=modeStudents().filter(s=>S.showArchived?true:s.status!=='archived');
  let list=sortStudentsList(all.filter(s=>(s.lastName+' '+s.firstName+' '+s.middleName).toLowerCase().includes(q)),S.studentSort);
  document.getElementById('st').innerHTML='<div class="card">'+studentTable(list,'student-table')+'</div>';
 }
@@ -122,7 +122,7 @@ function studentPage(){
   let ls=S.tutorMode?tutorLessons(s.id):activeLessons().filter(l=>(s.classIds||[]).includes(l.classId)).sort((a,b)=>b.date.localeCompare(a.date));
   let clsNames=S.tutorMode?studentFio(s):studentClassNames(s);
   let st=studentStats(s.id);
- let baseline=avg(D.students.filter(x=>x.status!=='archived').map(x=>studentStats(x.id).avgGrade).filter(x=>x!==null));
+ let baseline=avg(modeStudents().filter(x=>x.status!=='archived').map(x=>studentStats(x.id).avgGrade).filter(x=>x!==null));
  let badgeInfo=studentBadgeInfo(st,baseline);
  let sf=D.settings.fields.student.filter(f=>f.visible);
  return '<div class="top"><div>'+textIconBtn('arrowLeft','goto(\'students\')','Все ученики','btn-back')+'<h1>'+studentFio(s)+studentBadgeHtml(st,baseline)+'</h1><div class="muted">'+e(clsNames)+' · '+age(s.customFields.birthDate)+' лет'+(s.status==='archived'?' · <span class="badge red">Архив</span>':'')+(s.homeschool?' · <span class="badge blue">🏠 Домашнее/семейное обучение</span>':'')+'</div>'+

@@ -46,7 +46,10 @@ function classOptionsHtml(selectedId){
 }
 const P=i=>D.students.find(x=>x.id===i);
 const L=i=>D.lessons.find(x=>x.id===i);
-function activeLessons(){return D.lessons.filter(l=>!l.archived)}
+/* Уроки и ученики делятся на два пространства: школьное и репетиторское (флаг tutor).
+   В каждом режиме видны только «свои» данные. */
+function activeLessons(){let t=!!S.tutorMode;return D.lessons.filter(l=>!l.archived&&!!l.tutor===t)}
+function modeStudents(){let t=!!S.tutorMode;return D.students.filter(s=>!!s.tutor===t)}
 function purgeOldArchivedLessons(){
  let today=toISO(new Date());
  D.lessons=D.lessons.filter(l=>{
@@ -74,7 +77,7 @@ function groupLessons(cid){if(S.tutorMode){return activeLessons().filter(l=>l.cl
 function peopleGroup(cid){if(S.tutorMode){let s=P(cid);return s&&s.status!=='archived'?[s]:[]}let ids=groupIds(cid);return D.students.filter(s=>s.status!=='archived'&&(s.classIds||[]).some(i=>ids.includes(i))).sort((a,b)=>(a.lastName+a.firstName).localeCompare(b.lastName+b.firstName,'ru'))}
 function attendablePeople(cid){return people(cid).filter(s=>!s.homeschool)}
 function studentClassObjs(s){return (s.classIds||[]).map(id=>C(id)).filter(Boolean)}
-function studentClassNames(s){if(S.tutorMode)return e(s.lastName)+' '+s.firstName+(s.middleName?' '+s.middleName:'');let cs=studentClassObjs(s);return cs.length?cs.map(c=>c.name+(c.subject?' ('+c.subject+')':'')).join(', '):'Без класса'}
+function studentClassNames(s){if(s&&s.tutor)return tutorStudentSubline(s)||'Индивидуальные занятия';let cs=studentClassObjs(s);return cs.length?cs.map(c=>c.name+(c.subject?' ('+c.subject+')':'')).join(', '):'Без класса'}
 function studentFio(s){return e(s.lastName)+' '+e(s.firstName)+(s.middleName?' '+e(s.middleName):'')}
 function avg(nums){if(!nums.length)return null;return nums.reduce((a,b)=>a+b,0)/nums.length}
 function round2(n){return n===null||n===undefined?'—':Math.round(n*100)/100}
@@ -84,6 +87,6 @@ function tutorStudentId(){return S.tutorMode?S.studentId:null}
 function tutorStudent(cid){return P(cid)}
 function tutorLessons(studentId){return activeLessons().filter(l=>l.classId===studentId&&!l.archived).sort((a,b)=>b.date.localeCompare(a.date))}
 function tutorStudentsList(){
-  return D.students.filter(s=>s.status!=='archived').sort((a,b)=>(a.lastName+a.firstName).localeCompare(b.lastName+b.firstName,'ru'))
+  return D.students.filter(s=>s.tutor&&s.status!=='archived').sort((a,b)=>(a.lastName+a.firstName).localeCompare(b.lastName+b.firstName,'ru'))
 }
 
