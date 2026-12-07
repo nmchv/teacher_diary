@@ -7,11 +7,11 @@
   // Общие для всех сайтов столбики: меняются здесь.
   const COLUMNS = [
     ['Сервисы', [
-      ['Дневник учителя', 'https://www.teacher.nmchv.ru'],
+      ['Персональный сайт автора', 'https://www.nmchv.ru'],
       ['Геотренажер', 'https://www.geotrainer.nmchv.ru'],
       ['Тьюторская платформа', 'https://www.tutor.nmchv.ru'],
-      ['Exam trainer', 'https://www.exam.nmchv.ru'],
-      ['Учебные материалы', 'https://www.wiki.nmchv.ru'],
+      ['Формы и тесты', 'https://www.forms.nmchv.ru'],
+      ['Авторские учебные материалы', 'https://www.wiki.nmchv.ru'],
     ]],
     ['Помощь и связь', [
       ['Жалобы и предложения', 'https://www.forms.nmchv.ru/?assistant=support'],
