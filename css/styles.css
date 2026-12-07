@@ -55,7 +55,7 @@ a{color:inherit;text-decoration:none}
 mark{background:rgb(255 235 120 / .9);color:#000;padding:0 2px;border-radius:2px;font-weight:700}
 button,input,textarea,select{font:inherit;color:inherit}
 button{cursor:pointer}
-.app{display:flex;min-height:100vh}
+.app{display:flex;min-height:calc(100vh - var(--header-h))}
 /* ---- Общий стиль иконок ---- */
 .ic{width:20px;height:20px;flex:0 0 auto;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
 
@@ -65,12 +65,15 @@ button{cursor:pointer}
 .side{
   --side-time:.32s;
   --side-ease:cubic-bezier(.32,.72,0,1);
-  position:fixed;top:var(--header-h);left:0;bottom:0;
+  /* sticky, а не fixed: панель заканчивается там, где начинается подвал.
+     Отрицательный отступ справа оставляет в потоке 64px, раскрытая панель ложится поверх содержимого. */
+  position:sticky;top:var(--header-h);align-self:flex-start;flex:0 0 auto;
+  height:calc(100vh - var(--header-h));height:calc(100dvh - var(--header-h));margin-right:0;
   width:64px;display:flex;flex-direction:column;overflow:hidden;
   background:var(--color-surface);border-right:1px solid var(--color-border);z-index:50;
-  transition:width var(--side-time) var(--side-ease),box-shadow var(--side-time) var(--side-ease);
+  transition:width var(--side-time) var(--side-ease),margin-right var(--side-time) var(--side-ease),box-shadow var(--side-time) var(--side-ease);
 }
-.side.side-open{width:256px;box-shadow:16px 0 40px rgb(20 33 61 / .10)}
+.side.side-open{width:256px;margin-right:-192px;box-shadow:16px 0 40px rgb(20 33 61 / .10)}
 html.dark .side.side-open{box-shadow:16px 0 40px rgb(0 0 0 / .4)}
 .side-stage{position:relative;flex:1;min-height:0}
 .side-pane{position:absolute;inset:0;overflow-x:hidden;overflow-y:auto;scrollbar-width:none;transition:opacity .22s var(--ease),transform .28s var(--side-ease),visibility 0s linear 0s}
@@ -111,7 +114,7 @@ table.classtable td:first-child{border-radius:8px 0 0 8px}
 table.classtable td:last-child{width:36px;padding:2px 4px;border-radius:0 8px 8px 0}
 table.classtable tr:hover td{background:var(--color-surface-elevated)}
 table.classtable button.label{display:block;width:100%;height:32px;padding:0 10px;background:transparent;color:inherit;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.main{margin-left:64px;flex:1;overflow:auto;padding:12px 30px;max-width:none}
+.main{flex:1;min-width:0;overflow:auto;padding:12px 30px;max-width:none}
 .top{display:flex;justify-content:space-between;align-items:flex-start;gap:15px;margin-bottom:20px;flex-wrap:wrap}
 h1{font-size:28px;margin:0 0 4px}
 h2{font-size:20px;margin:0 0 14px}
@@ -752,6 +755,7 @@ html.scroll-lock{overflow:hidden}
    visibility сохраняет позицию прокрутки страницы до возврата. */
 body.present-open .site-header,
 body.present-open .app,
+body.present-open nmchv-footer,
 body.present-open #assistant-wrap,
 body.present-open #assistant-toggle{visibility:hidden}
 body.present-open{background:var(--color-background)}
@@ -1037,3 +1041,9 @@ label.set-toggle{justify-content:space-between;margin:0;font-size:14px;font-weig
 
 @property --mx{syntax:"*";inherits:false}
 @property --my{syntax:"*";inherits:false}
+
+/* ---- Подвал ---- */
+/* место под плавающие кнопки (ассистент, консоль темы «Голограмма»), чтобы они не закрывали текст */
+html.holo nmchv-footer{padding-bottom:48px}
+@media(max-width:700px){nmchv-footer{padding-bottom:72px}}
+@media print{nmchv-footer{display:none}}
