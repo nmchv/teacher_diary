@@ -1,48 +1,65 @@
 <!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Дневник учителя</title>
-<link rel="stylesheet" href="css/styles.css?v=10"><link rel="stylesheet" href="css/theme-cyber.css?v=4"><link rel="stylesheet" href="css/theme-web3.css?v=2"><link rel="stylesheet" href="css/theme-korean.css?v=1"><link rel="stylesheet" href="css/theme-holo.css?v=1"><link rel="stylesheet" href="css/tutor.css?v=1"></head>
+
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="preconnect" href="https://api.open-meteo.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&amp;display=swap" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="css/styles.css?v=11">
+<script>
+/* Подключаем стили и шрифты только выбранной темы — остальные загружаются при переключении. */
+(function(){
+var T=window.THEME_ASSETS={
+ cyber:{css:'css/theme-cyber.css?v=5',font:'https://fonts.googleapis.com/css2?family=Exo+2:wght@400;500;600;700&family=Russo+One&family=JetBrains+Mono:wght@400;600&display=swap'},
+ web3:{css:'css/theme-web3.css?v=3',font:'https://fonts.googleapis.com/css2?family=Unbounded:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap'},
+ korean:{css:'css/theme-korean.css?v=2',font:'https://fonts.googleapis.com/css2?family=Noto+Serif:wght@400;500;600;700&family=Manrope:wght@400;500;600;700&display=swap'},
+ holo:{css:'css/theme-holo.css?v=2',font:'https://fonts.googleapis.com/css2?family=Tektur:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap'}
+};
+var t=null;try{t=localStorage.getItem('teacher-diary-theme')}catch(e){}
+if(!/^(light|dark|korean|holo|cyber|web3)$/.test(t))t=window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';
+var r=document.documentElement;r.setAttribute('data-theme',t);
+if(/^(dark|cyber|web3)$/.test(t))r.classList.add('dark');
+if(T[t]){r.classList.add(t);document.write('<link rel="stylesheet" href="'+T[t].css+'" data-theme-css="'+t+'"><link rel="stylesheet" href="'+T[t].font+'" media="print" onload="this.media=\'all\'" data-theme-font="'+t+'">')}
+})();
+</script>
+<link rel="stylesheet" href="css/tutor.css?v=1" id="tutor-css">
+<link rel="stylesheet" href="css/cursors.css?v=1">
+</head>
 <body><header class="site-header" role="banner"><div class="header-wrap"><a href="#" class="brand" onclick="goto('home');return false;" aria-label="Главная — Дневник учителя"><img src="favicon.svg" alt="" class="brand-icon" width="28" height="28"><span class="brand-name">Дневник учителя</span></a><nav class="header-nav"><a href="#" class="header-btn" onclick="goto('home');return false;">Главная</a><button class="header-btn header-btn-empty" disabled type="button">Личный кабинет</button><button id="header-btn-tutor" class="header-btn header-btn-empty" type="button" onclick="toggleTutorMode()" aria-pressed="false" aria-label="Режим репетитора" title="Режим репетитора">Репетитор</button></nav><div class="header-actions"><div class="theme-menu"><button class="theme-toggle" data-theme-menu-button type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="theme-menu-list" aria-label="Выбрать тему" title="Выбрать тему"><span class="theme-current" data-theme-current aria-hidden="true"></span><svg class="theme-chevron" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 9 6 6 6-6"/></svg></button><div class="theme-list" id="theme-menu-list" role="menu" aria-label="Тема оформления" hidden></div></div></div></div></header><div id="app" class="app"></div><div id="modal"></div><div id="present"></div><div id="assistant-wrap" class="hidden"></div><div id="assistant-toggle" onclick="assistantShow()" title="Показать ассистента">🐾</div>
-<script src="https://admin.nmchv.ru/maintenance.js" data-service="teacher_diary"></script>
-<script src="js/01-constants.js?v=4"></script>
-<script src="js/02-storage.js?v=6"></script>
-<script src="js/03-indexeddb.js?v=4"></script>
-<script src="js/04-utils.js?v=5"></script>
-<script src="js/05-charts.js?v=4"></script>
-<script src="js/06-lesson-status.js?v=5"></script>
-<script src="js/07-state.js?v=5"></script>
-<script src="js/08-theme.js?v=9"></script>
-<script src="js/08b-theme-fx.js?v=1"></script>
-<script src="js/09-assistant-backup-reminder.js?v=4"></script>
-<script src="js/09a-icons.js?v=6"></script>
-<script src="js/09b-overlays.js?v=4"></script>
-<script src="js/10-shell-navigation.js?v=7"></script>
-<script src="js/11-home-schedule.js?v=6"></script>
-<script src="js/11a-weather.js?v=4"></script>
-<script src="js/11b-school-year.js?v=4"></script>
-<script src="js/12-lesson-modal.js?v=6"></script>
-<script src="js/13-lesson-duplicate-print.js?v=5"></script>
-<script src="js/14-reports.js?v=4"></script>
-<script src="js/15-custom-fields.js?v=4"></script>
-<script src="js/16-classes.js?v=6"></script>
-<script src="js/17-seating.js?v=5"></script>
-<script src="js/18-lesson-present.js?v=5"></script>
-<script src="js/19-announcements.js?v=5"></script>
-<script src="js/20-students.js?v=6"></script>
-<script src="js/21-materials.js?v=6"></script>
-<script src="js/22-work.js?v=5"></script>
-<script src="js/23-search.js?v=5"></script>
-<script src="js/24-stats.js?v=6"></script>
-<script src="js/25-settings.js?v=10"></script>
-<script src="js/26-backup.js?v=5"></script>
-<script src="js/28-planning.js?v=9"></script>
-<script src="js/29-tutor-core.js?v=1"></script>
-<script src="js/30-tutor-home.js?v=1"></script>
-<script src="js/31-tutor-lessons.js?v=1"></script>
-<script src="js/32-tutor-students.js?v=1"></script>
-<script src="js/33-tutor-pages.js?v=1"></script>
-<script src="js/27-init.js?v=9"></script>
-<nmchv-footer site-title="Название сайта">
-  <a href="/">Главная</a>
-  <a href="/about.html">О проекте</a>
-</nmchv-footer>
-<script src="/nmchv-footer.js" defer></script>
+<script async src="https://admin.nmchv.ru/maintenance.js" data-service="teacher_diary"></script>
+<script defer src="js/01-constants.js?v=4"></script>
+<script defer src="js/02-storage.js?v=6"></script>
+<script defer src="js/03-indexeddb.js?v=4"></script>
+<script defer src="js/04-utils.js?v=5"></script>
+<script defer src="js/05-charts.js?v=4"></script>
+<script defer src="js/06-lesson-status.js?v=5"></script>
+<script defer src="js/07-state.js?v=5"></script>
+<script defer src="js/08-theme.js?v=10"></script>
+<script defer src="js/08b-theme-fx.js?v=2"></script>
+<script defer src="js/09-assistant-backup-reminder.js?v=4"></script>
+<script defer src="js/09a-icons.js?v=6"></script>
+<script defer src="js/09b-overlays.js?v=4"></script>
+<script defer src="js/10-shell-navigation.js?v=7"></script>
+<script defer src="js/11-home-schedule.js?v=6"></script>
+<script defer src="js/11a-weather.js?v=5"></script>
+<script defer src="js/11b-school-year.js?v=4"></script>
+<script defer src="js/12-lesson-modal.js?v=6"></script>
+<script defer src="js/13-lesson-duplicate-print.js?v=5"></script>
+<script defer src="js/14-reports.js?v=4"></script>
+<script defer src="js/15-custom-fields.js?v=4"></script>
+<script defer src="js/16-classes.js?v=6"></script>
+<script defer src="js/17-seating.js?v=5"></script>
+<script defer src="js/18-lesson-present.js?v=5"></script>
+<script defer src="js/19-announcements.js?v=5"></script>
+<script defer src="js/20-students.js?v=6"></script>
+<script defer src="js/21-materials.js?v=6"></script>
+<script defer src="js/22-work.js?v=5"></script>
+<script defer src="js/23-search.js?v=5"></script>
+<script defer src="js/24-stats.js?v=6"></script>
+<script defer src="js/25-settings.js?v=10"></script>
+<script defer src="js/26-backup.js?v=5"></script>
+<script defer src="js/28-planning.js?v=9"></script>
+<script defer src="js/29-tutor-core.js?v=1"></script>
+<script defer src="js/30-tutor-home.js?v=1"></script>
+<script defer src="js/31-tutor-lessons.js?v=1"></script>
+<script defer src="js/32-tutor-students.js?v=1"></script>
+<script defer src="js/33-tutor-pages.js?v=1"></script>
+<script defer src="js/27-init.js?v=9"></script>
 </body></html>

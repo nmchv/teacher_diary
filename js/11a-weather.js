@@ -18,7 +18,7 @@ function fetchWeather(){
   weatherError=false;
   if(city!==weatherCityName())return;
   S.weather={city:city,data:json.current,hourly:json.hourly||{},daily:json.daily||{},fetchedAt:new Date()};
-  render();
+  if(S.view==='home')render();
   if(document.querySelector('.sheet-weather'))openWeatherDetail(true);
  }).catch(err=>{
   weatherError=true;

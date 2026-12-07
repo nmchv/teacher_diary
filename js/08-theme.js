@@ -81,7 +81,35 @@
       if(cur)cur.focus({preventScroll:true});
     }else if(focusButton)m.button.focus({preventScroll:true});
   }
-  function apply(theme){
+  /* Стили темы подгружаются по требованию; тема включается, когда они готовы, чтобы экран не мигал. */
+  function withAssets(theme,done){
+    var a=window.THEME_ASSETS&&window.THEME_ASSETS[theme];
+    if(!a)return done();
+    var link=document.querySelector('link[data-theme-css="'+theme+'"]');
+    if(!link){
+      var before=document.getElementById('tutor-css');
+      var font=document.createElement('link');
+      font.rel='stylesheet';font.href=a.font;
+      document.head.insertBefore(font,before);
+      link=document.createElement('link');
+      link.rel='stylesheet';link.href=a.css;
+      link.setAttribute('data-theme-css',theme);
+      document.head.insertBefore(link,before);
+    }
+    if(link.sheet)return done();
+    link.addEventListener('load',done,{once:true});
+    link.addEventListener('error',function(){link.remove();done();},{once:true});
+  }
+  var wanted=null;
+  function apply(theme,after){
+    wanted=theme;
+    withAssets(theme,function(){
+      if(wanted!==theme)return;
+      paint(theme);
+      if(after)after();
+    });
+  }
+  function paint(theme){
     root.setAttribute('data-theme',theme);
     root.classList.toggle('dark',!!DARK_BASED[theme]);
     OWN_CLASS.forEach(function(c){root.classList.toggle(c,theme===c);});
@@ -89,25 +117,26 @@
     try{window.dispatchEvent(new CustomEvent('teacher-diary:themechange',{detail:{theme:theme}}));}catch(e){}
   }
   var animTimer;
-  function set(theme,animate){
+  function set(theme,animate,after){
     if(!valid(theme))return;
+    save(theme);
+    apply(theme,after);
     if(animate){
       root.classList.add('theme-anim');
       clearTimeout(animTimer);
       animTimer=setTimeout(function(){root.classList.remove('theme-anim');},400);
     }
-    save(theme);
-    apply(theme);
   }
   /* Выбор пользователя: применяем и сразу записываем в настройки приложения,
      иначе после перезагрузки вернётся прежняя тема из D.settings. */
   function choose(theme){
     if(!valid(theme))return;
     var changed=theme!==root.getAttribute('data-theme');
-    set(theme,true);
+    set(theme,true,function(){
+      if(typeof S!=='undefined'&&S.view==='settings'&&typeof window.render==='function')window.render();
+      if(changed){try{window.dispatchEvent(new CustomEvent('teacher-diary:themepicked',{detail:{theme:theme}}));}catch(e){}}
+    });
     if(typeof D!=='undefined'&&D&&typeof window.save==='function')window.save();
-    if(typeof S!=='undefined'&&S.view==='settings'&&typeof window.render==='function')window.render();
-    if(changed){try{window.dispatchEvent(new CustomEvent('teacher-diary:themepicked',{detail:{theme:theme}}));}catch(e){}}
   }
   apply(resolve());
   buildMenu();
@@ -164,8 +193,8 @@
     pointerFrame=requestAnimationFrame(function(){
       pointerFrame=0;
       var p=lastPointer;
-      root.style.setProperty('--mx',p.clientX+'px');
-      root.style.setProperty('--my',p.clientY+'px');
+      document.body.style.setProperty('--mx',p.clientX+'px');
+      document.body.style.setProperty('--my',p.clientY+'px');
       var card=p.target&&p.target.closest?p.target.closest('.card,.modal'):null;
       if(lastCard&&lastCard!==card){lastCard.style.removeProperty('--cx');lastCard.style.removeProperty('--cy');}
       if(card){

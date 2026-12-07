@@ -106,18 +106,21 @@
       var grad=ctx.createLinearGradient(c-R,c-R,c+R,c+R);
       grad.addColorStop(0,'#00b8e6');grad.addColorStop(.5,'#7a5cff');grad.addColorStop(1,'#ff4fc3');
       ctx.strokeStyle=grad;ctx.fillStyle=grad;ctx.lineWidth=1;
+      /* отрезки собираем в два контура (ближняя и дальняя сторона) и рисуем за два вызова */
+      var front=new Path2D(),back=new Path2D();
       function line(fn,steps){
         var a=fn(0);
         for(var i=1;i<=steps;i++){
-          var b=fn(i/steps);
-          ctx.globalAlpha=(a[2]+b[2])>0?.55:.14;
-          ctx.beginPath();ctx.moveTo(a[0],a[1]);ctx.lineTo(b[0],b[1]);ctx.stroke();
+          var b=fn(i/steps),path=(a[2]+b[2])>0?front:back;
+          path.moveTo(a[0],a[1]);path.lineTo(b[0],b[1]);
           a=b;
         }
       }
       var m,p;
       for(m=0;m<12;m++)(function(lon){line(function(u){return point((u-.5)*Math.PI,lon);},36);})(m*Math.PI/6);
       for(p=-2;p<=2;p++)(function(lat){line(function(u){return point(lat,u*Math.PI*2);},64);})(p*Math.PI/7);
+      ctx.globalAlpha=.14;ctx.stroke(back);
+      ctx.globalAlpha=.55;ctx.stroke(front);
       /* орбиты со спутниками */
       [[1.28,.34,-.45,1],[1.45,.22,.6,-.7]].forEach(function(o){
         ctx.save();ctx.translate(c,c);ctx.rotate(o[2]);

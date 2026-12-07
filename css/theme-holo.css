@@ -1,4 +1,3 @@
-@import url('https://fonts.googleapis.com/css2?family=Tektur:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap');
 /* ===================== ТЕМА «ГОЛОГРАММА» =====================
    Включается классом html.holo (поверх светлой темы).
    Ориентир — эстетика CloneX / RTFKT: много белого воздуха, прозрачное стекло,
@@ -33,7 +32,6 @@ html.holo{
   --radius-sm:10px;
   --accent:#6a4ae8;
   --border:var(--hl-line);
-  --mx:50vw;--my:30vh;
   color-scheme:light;
   background:var(--color-background);
 }
@@ -53,7 +51,7 @@ html.holo body::before{
 html.holo body::after{
   content:'';position:fixed;inset:0;z-index:-1;pointer-events:none;
   background:
-    radial-gradient(420px circle at var(--mx) var(--my),rgb(255 255 255 / .75),transparent 65%),
+    radial-gradient(420px circle at var(--mx,50vw) var(--my,30vh),rgb(255 255 255 / .75),transparent 65%),
     linear-gradient(rgb(20 24 46 / .045) 1px,transparent 1px) 0 0/56px 56px,
     linear-gradient(90deg,rgb(20 24 46 / .045) 1px,transparent 1px) 0 0/56px 56px;
 }
@@ -293,3 +291,6 @@ body.present-open .holo-console,body.present-open .holo-globe,body:has(.modalbg)
 @media print{
   html.holo body::before,html.holo body::after,.holo-globe,.holo-console,.holo-cursor,.holo-boot{display:none!important}
 }
+
+/* Координаты курсора не наследуются: при движении мыши пересчитывается только фон. */
+html.holo body::after{--mx:inherit;--my:inherit}

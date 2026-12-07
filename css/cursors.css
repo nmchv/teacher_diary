@@ -1,0 +1,78 @@
+/* ===================== КУРСОРЫ ТЕМ =====================
+   Обычные CSS-курсоры (SVG внутри файла): без скриптов и без дополнительных запросов.
+   У «Голограммы» свой анимированный курсор (js/08b-theme-fx.js). Только для мыши.
+*/
+@media (hover:hover) and (pointer:fine){
+html{
+  --cur:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Cpath d='M4 3v22l6-5.500 4 9 4.500-2-4-8.800h8.500Z' fill='%231c2433' stroke='%23ffffff' stroke-width='1.800' stroke-linejoin='round'/%3E%3C/svg%3E") 4 3,default;
+  --cur-pointer:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Cpath d='M4 3v22l6-5.500 4 9 4.500-2-4-8.800h8.500Z' fill='%232c5fd0' stroke='%23ffffff' stroke-width='1.800' stroke-linejoin='round'/%3E%3Ccircle cx='24' cy='7' r='4' fill='%232c5fd0' stroke='%23fff' stroke-width='1.500'/%3E%3C/svg%3E") 4 3,pointer;
+  --cur-text:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Cg fill='none' stroke-linecap='round'%3E%3Cpath d='M11 6q5 0 5 4q0-4 5-4M16 10v12M11 26q5 0 5-4q0 4 5 4M13 16h6' stroke='%23ffffff' stroke-width='4'/%3E%3Cpath d='M11 6q5 0 5 4q0-4 5-4M16 10v12M11 26q5 0 5-4q0 4 5 4M13 16h6' stroke='%231c2433' stroke-width='1.800'/%3E%3C/g%3E%3C/svg%3E") 16 16,text;
+}
+html.dark{
+  --cur:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Cpath d='M4 3v22l6-5.500 4 9 4.500-2-4-8.800h8.500Z' fill='%23f2f4f8' stroke='%23111318' stroke-width='1.800' stroke-linejoin='round'/%3E%3C/svg%3E") 4 3,default;
+  --cur-pointer:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Cpath d='M4 3v22l6-5.500 4 9 4.500-2-4-8.800h8.500Z' fill='%235b8def' stroke='%23ffffff' stroke-width='1.800' stroke-linejoin='round'/%3E%3Ccircle cx='24' cy='7' r='4' fill='%235b8def' stroke='%23fff' stroke-width='1.500'/%3E%3C/svg%3E") 4 3,pointer;
+  --cur-text:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Cg fill='none' stroke-linecap='round'%3E%3Cpath d='M11 6q5 0 5 4q0-4 5-4M16 10v12M11 26q5 0 5-4q0 4 5 4M13 16h6' stroke='%23111318' stroke-width='4'/%3E%3Cpath d='M11 6q5 0 5 4q0-4 5-4M16 10v12M11 26q5 0 5-4q0 4 5 4M13 16h6' stroke='%23f2f4f8' stroke-width='1.800'/%3E%3C/g%3E%3C/svg%3E") 16 16,text;
+}
+html.korean{
+  --cur:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Cpath d='M3 3C14 3 24 9 24 17c0 4-3 6-6 4 1 4-2 6-5 5C7 23 3 14 3 3Z' fill='%23fbd6e0' stroke='%237d2f4c' stroke-width='1.600' stroke-linejoin='round'/%3E%3Cpath d='M5 5q8 7 11 15' fill='none' stroke='%23e0698f' stroke-width='1.400' stroke-linecap='round'/%3E%3C/svg%3E") 3 3,default;
+  --cur-pointer:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Cellipse cx='16' cy='8.500' rx='5' ry='7' transform='rotate(0 16 16)' fill='%23f2a3bb' stroke='%237d2f4c' stroke-width='1.200'/%3E%3Cellipse cx='16' cy='8.500' rx='5' ry='7' transform='rotate(72 16 16)' fill='%23f2a3bb' stroke='%237d2f4c' stroke-width='1.200'/%3E%3Cellipse cx='16' cy='8.500' rx='5' ry='7' transform='rotate(144 16 16)' fill='%23f2a3bb' stroke='%237d2f4c' stroke-width='1.200'/%3E%3Cellipse cx='16' cy='8.500' rx='5' ry='7' transform='rotate(216 16 16)' fill='%23f2a3bb' stroke='%237d2f4c' stroke-width='1.200'/%3E%3Cellipse cx='16' cy='8.500' rx='5' ry='7' transform='rotate(288 16 16)' fill='%23f2a3bb' stroke='%237d2f4c' stroke-width='1.200'/%3E%3Ccircle cx='16' cy='16' r='3.500' fill='%23fbf3dc' stroke='%237d2f4c' stroke-width='1.200'/%3E%3C/svg%3E") 16 16,pointer;
+  --cur-text:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Cg fill='none' stroke-linecap='round'%3E%3Cpath d='M11 6q5 0 5 4q0-4 5-4M16 10v12M11 26q5 0 5-4q0 4 5 4M13 16h6' stroke='%23fbf3dc' stroke-width='4'/%3E%3Cpath d='M11 6q5 0 5 4q0-4 5-4M16 10v12M11 26q5 0 5-4q0 4 5 4M13 16h6' stroke='%237d2f4c' stroke-width='1.800'/%3E%3C/g%3E%3C/svg%3E") 16 16,text;
+}
+html.cyber{
+  --cur:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Cpath d='M3 3l22 12-10 2-5 11Z' fill='%23ff2bd6' transform='translate(2.500 2)'/%3E%3Cpath d='M3 3l22 12-10 2-5 11Z' fill='%2304050d' stroke='%2300f0ff' stroke-width='2'/%3E%3C/svg%3E") 3 3,default;
+  --cur-pointer:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Cg fill='none' stroke-width='2.500'%3E%3Cpath d='M5 11V5h6M21 5h6v6M27 21v6h-6M11 27H5v-6' stroke='%2304050d' stroke-width='5'/%3E%3Cpath d='M5 11V5h6M21 5h6v6' stroke='%2300f0ff'/%3E%3Cpath d='M27 21v6h-6M11 27H5v-6' stroke='%23ff2bd6'/%3E%3C/g%3E%3Cpath d='m16 12 4 4-4 4-4-4Z' fill='%23fcee0a' stroke='%2304050d'/%3E%3C/svg%3E") 16 16,pointer;
+  --cur-text:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Cg fill='none' stroke-linecap='round'%3E%3Cpath d='M11 6q5 0 5 4q0-4 5-4M16 10v12M11 26q5 0 5-4q0 4 5 4M13 16h6' stroke='%2304050d' stroke-width='4'/%3E%3Cpath d='M11 6q5 0 5 4q0-4 5-4M16 10v12M11 26q5 0 5-4q0 4 5 4M13 16h6' stroke='%2300f0ff' stroke-width='1.800'/%3E%3C/g%3E%3C/svg%3E") 16 16,text;
+}
+html.web3{
+  --cur:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop stop-color='%237fd3ff'/%3E%3Cstop offset='.5' stop-color='%23b38cff'/%3E%3Cstop offset='1' stop-color='%23ff8ade'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M4 3v22l6-5.500 4 9 4.500-2-4-8.800h8.500Z' fill='url(%23g)' stroke='%23050507' stroke-width='1.800' stroke-linejoin='round'/%3E%3C/svg%3E") 4 3,default;
+  --cur-pointer:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop stop-color='%237fd3ff'/%3E%3Cstop offset='.5' stop-color='%23b38cff'/%3E%3Cstop offset='1' stop-color='%23ff8ade'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M16 2c1 8 6 13 14 14-8 1-13 6-14 14-1-8-6-13-14-14 8-1 13-6 14-14Z' fill='url(%23g)' stroke='%23050507' stroke-width='1.500' stroke-linejoin='round'/%3E%3Ccircle cx='16' cy='16' r='2' fill='%23fff'/%3E%3C/svg%3E") 16 16,pointer;
+  --cur-text:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Cg fill='none' stroke-linecap='round'%3E%3Cpath d='M11 6q5 0 5 4q0-4 5-4M16 10v12M11 26q5 0 5-4q0 4 5 4M13 16h6' stroke='%23050507' stroke-width='4'/%3E%3Cpath d='M11 6q5 0 5 4q0-4 5-4M16 10v12M11 26q5 0 5-4q0 4 5 4M13 16h6' stroke='%23b9a4ff' stroke-width='1.800'/%3E%3C/g%3E%3C/svg%3E") 16 16,text;
+}
+html:not(.holo){cursor:var(--cur)}
+html:not(.holo) :is(.settings-section h2.settings-head,
+  :root input[type=checkbox].switch,
+  a[href],
+  button,
+  select,
+  summary,
+  [onclick],
+  [role=button],
+  input[type=checkbox],
+  input[type=radio],
+  input[type=range],
+  input[type=button],
+  input[type=submit],
+  input[type=color],
+  input[type=file],
+  .click,
+  .chip-link,
+  .rank-row,
+  .sched-cell,
+  .sched-meeting-chip,
+  .seat-box,
+  .meeting-chip,
+  .ws-cell,
+  .ws-extra-item,
+  .ws-meeting-item,
+  .ws-extra-empty,
+  .rp-head,
+  .rp-card,
+  label.fed-item,
+  label.set-toggle,
+  .switch-inline,
+  .tu-check,
+  .tu-scard,
+  .tu-color,
+  .tu-prog-check,
+  .tu-cal-ev,
+  .home-weather,
+  .home-progress-btn,
+  #assistant-toggle,
+  #assistant-wrap.peeked .assistant-char,
+  .fed-preview summary,
+  details.card.collapsible>summary,
+  [style*="cursor:pointer"]){cursor:var(--cur-pointer)}
+html:not(.holo) [style*="cursor:pointer"]{cursor:var(--cur-pointer)!important}
+html:not(.holo) :is(textarea,[contenteditable="true"],input:not([type]),input[type=text],input[type=search],input[type=number],input[type=email],input[type=tel],input[type=password],input[type=url]){cursor:var(--cur-text)}
+html:not(.holo) :is(button:disabled,.sched-cell.sched-blocked,.ws-cell.ws-blocked){cursor:var(--cur)}
+}
