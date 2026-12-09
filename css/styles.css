@@ -1045,5 +1045,5 @@ label.set-toggle{justify-content:space-between;margin:0;font-size:14px;font-weig
 /* ---- Подвал ---- */
 /* место под плавающие кнопки (ассистент, консоль темы «Голограмма»), чтобы они не закрывали текст */
 html.holo nmchv-footer{padding-bottom:48px}
-@media(max-width:700px){nmchv-footer{padding-bottom:72px}}
+@media(max-width:700px){nmchv-footer{padding-bottom:60px}}
 @media print{nmchv-footer{display:none}}
