@@ -52,7 +52,10 @@ function settingsMainTab(){
  return settingsBlock('Профиль',
    '<label for="teacher-name">Ваше ФИО</label>'+
    '<input id="teacher-name" value="'+e(D.settings.teacherName||'')+'" placeholder="Иванова Мария Петровна" onchange="setTeacherName(this.value)">'+
-   '<p class="muted small">ФИО подставляется в шапки печатных отчётов и ведомостей.</p>')+
+   '<p class="muted small">ФИО подставляется в шапки печатных отчётов и ведомостей.</p>'+
+   '<label for="school-name">Название школы</label>'+
+   '<input id="school-name" value="'+e(D.settings.schoolName||'')+'" placeholder="МБОУ СОШ № 1" onchange="D.settings.schoolName=this.value.trim();save()">'+
+   '<p class="muted small">Необязательно. Появится в шапке при печати.</p>')+
    settingsBlock('Параллели в библиотеке уроков и материалах',
    '<p class="muted small">Список папок-параллелей для группировки и фильтра в разделах «Библиотека уроков» и «Материалы». Уберите лишние или добавьте свои — например «10А спецкласс».</p>'+
    settingsList('grade',levels,'moveGradeLevel','removeGradeLevel','Параллелей пока нет.')+

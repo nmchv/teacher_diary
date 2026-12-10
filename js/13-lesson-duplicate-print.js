@@ -59,25 +59,7 @@ function confirmDuplicateLesson(sourceId){
 }
 
 /* ===================== ПЕЧАТЬ / PDF / КОПИРОВАНИЕ ===================== */
-function openPrintWindow(title,bodyHtml){
- let w=window.open('','_blank');
- if(!w){alert('Браузер заблокировал всплывающее окно. Разрешите всплывающие окна для печати.');return}
- let todayStr=fmtDate(toISO(new Date()));
- w.document.write('<!doctype html><html><head><meta charset="utf-8"><title>'+e(title)+'</title><style>'+
-  'body{font-family:Arial,Helvetica,sans-serif;padding:28px;color:#111;max-width:900px;margin:0 auto}'+
-  'h1{font-size:21px;margin-bottom:2px}h3{font-size:14px;margin:16px 0 6px}'+
-  'table{width:100%;border-collapse:collapse;margin-top:6px}th,td{border:1px solid #ccc;padding:6px 8px;text-align:left;font-size:12.5px}'+
-  '.muted{color:#666}.toolbar{text-align:right;margin-bottom:16px}'+
-  '.pfooter{margin-top:26px;padding-top:12px;border-top:1px solid #ccc;font-size:13px;color:#333}'+
-  '@media print{.toolbar{display:none};.pfooter{position:fixed;bottom:14px;left:28px;right:28px}}'+
-  '@page{margin:16mm}'+
-  '</style></head><body><div class="toolbar"><button onclick="window.print()">🖨 Печать / Сохранить в PDF</button>'+
-  '<div class="muted" style="text-align:right;font-size:11.5px;margin-top:6px">Совет: в диалоге печати отключите опцию «Верхние и нижние колонтитулы» браузера — дата уже указана в самом документе ниже.</div></div>'+
-  bodyHtml+
-  '<div class="pfooter">Дата составления: '+todayStr+'</div>'+
-  '</body></html>');
- w.document.close();
-}
+/* Окно печати и шаблоны оформления — в 13a-print-templates.js */
 function teacherSurname(){let n=(D.settings.teacherName||'').trim();return n?n.split(/\s+/)[0]:''}
 function printDocTitle(subjects,fallback){
  let ts=teacherSurname();

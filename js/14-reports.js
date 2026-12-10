@@ -197,7 +197,7 @@ function openPrintFullReport(){
   let multi=ls.some(l=>l.classId!==c.id);
   body+='<h3>'+e(c.name)+(c.type==='club'?' (кружок)':'')+(c.subject?' · '+e(c.subject):'')+'</h3>';
   if(!ls.length){body+='<p class="muted">Занятий пока нет.</p>';return}
-  body+='<table><tr><th>Ученик</th>'+ls.map(l=>'<th>'+fmtDateShort(l.date)+(multi&&C(l.classId)?'<br><span class="muted" style="font-weight:400">'+e(C(l.classId).name)+'</span>':'')+'</th>').join('')+'</tr>'+
+  body+='<table class="matrix"><tr><th>Ученик</th>'+ls.map(l=>'<th>'+fmtDateShort(l.date)+(multi&&C(l.classId)?'<br><span class="muted" style="font-weight:400">'+e(C(l.classId).name)+'</span>':'')+'</th>').join('')+'</tr>'+
    ps.map(s=>'<tr><td>'+studentFio(s)+'</td>'+ls.map(l=>{let g=(l.grades||{})[s.id];let a=(l.attendance||{})[s.id];return '<td>'+(g?e(gradeText(g)):(a==='н'?'Н':''))+'</td>'}).join('')+'</tr>').join('')+
    '</table>'+printBehaviorSection(ps,ls);
  });
@@ -311,7 +311,7 @@ function openPrintClassGrades(classId){
  let ls=groupLessons(classId).filter(l=>!l.cancelled).sort((a,b)=>a.date.localeCompare(b.date));
  let multi=ls.some(l=>l.classId!==classId);
  let body='<h1>Ведомость оценок — '+e(c.name)+'</h1>'+
-  (ls.length?'<table><tr><th>Ученик</th>'+ls.map(l=>'<th>'+fmtDateShort(l.date)+(multi&&C(l.classId)?'<br><span class="muted" style="font-weight:400">'+e(C(l.classId).name)+'</span>':'')+'</th>').join('')+'</tr>'+
+  (ls.length?'<table class="matrix"><tr><th>Ученик</th>'+ls.map(l=>'<th>'+fmtDateShort(l.date)+(multi&&C(l.classId)?'<br><span class="muted" style="font-weight:400">'+e(C(l.classId).name)+'</span>':'')+'</th>').join('')+'</tr>'+
    ps.map(s=>'<tr><td>'+studentFio(s)+'</td>'+ls.map(l=>{let g=(l.grades||{})[s.id];let a=(l.attendance||{})[s.id];return '<td>'+(g?e(gradeText(g)):(a==='н'?'Н':''))+'</td>'}).join('')+'</tr>').join('')+'</table>'+printBehaviorSection(ps,ls):'<p class="muted">Уроков пока нет.</p>');
  openPrintWindow(printDocTitle([c.subject],'Ведомость — '+c.name),body);
 }
