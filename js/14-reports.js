@@ -122,20 +122,31 @@ function printBehaviorSection(ps,ls){
  return '<h3 style="font-size:13px;margin-top:12px">Замечания о поведении</h3><table><tr><th>Ученик</th><th>Дата</th><th>Замечание</th></tr>'+
   rows.map(r=>'<tr><td>'+studentFio(r.s)+'</td><td>'+fmtDate(r.l.date)+'</td><td>'+e(r.bn)+'</td></tr>').join('')+'</table>';
 }
-/* Эскизы печатного листа: по ним видно, как будет выглядеть каждая ведомость */
+/* Эскизы печатного листа: по ним видно, как будет выглядеть каждая ведомость.
+   Внутри каждого что-то движется (см. .rp-sketch в styles.css), --d — задержка элемента. */
 function reportSketch(kind){
- let r=(x,y,w,h,cls)=>'<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="1.5"'+(cls?' class="'+cls+'"':'')+'/>';
+ let r=(x,y,w,h,cls,d)=>'<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="1.5"'+(cls?' class="'+cls+'"':'')+(d===undefined?'':' style="--d:'+d+'s"')+'/>';
  let body=r(10,8,40,4,'ink');
  if(kind==='full'){
-  [18,27,36,45,54].forEach((y,i)=>{body+=r(10,y,30,5,i?'':'head');[44,57,70,83,96].forEach((x,j)=>{body+=r(x,y,10,5,!i?'head':((i*3+j*5)%4===0?'hot':''))})});
+  /* по строкам идёт подсветка, оценки появляются одна за другой */
+  body+=r(8,25.5,100,8,'band rows');
+  [18,27,36,45,54].forEach((y,i)=>{body+=r(10,y,30,5,i?'':'head');[44,57,70,83,96].forEach((x,j)=>{
+   let hot=i&&(i*3+j*5)%4===0;
+   body+=r(x,y,10,5,!i?'head':'');if(hot)body+=r(x,y,10,5,'hot pop',(i*.7+j*.25).toFixed(2));
+  })});
  }else if(kind==='plan'){
-  [19,31,43,55].forEach((y,i)=>{body+=r(10,y,14,5,'hot')+r(30,y,[66,52,72,44][i],2.5,'ink')+r(30,y+5,[44,70,38,60][i],2)});
+  /* темы «дописываются» строка за строкой */
+  [19,31,43,55].forEach((y,i)=>{body+=r(10,y,14,5,'hot pop',i*.5)+r(30,y,[66,52,72,44][i],2.5,'ink type',i*.5)+r(30,y+5,[44,70,38,60][i],2,'type',i*.5+.25)});
  }else if(kind==='lesson'){
-  [10,43,76].forEach((x,j)=>{body+=r(x,18,30,6,'head');[28,37,46,55].forEach((y,i)=>{body+=r(x,y,19,4)+r(x+22,y,8,4,(i+j)%3===0?'hot':'')})});
+  /* выделение переходит от даты к дате */
+  body+=r(8,15,34,48,'band cols');
+  [10,43,76].forEach((x,j)=>{body+=r(x,18,30,6,'head');[28,37,46,55].forEach((y,i)=>{body+=r(x,y,19,4)+r(x+22,y,8,4,(i+j)%3===0?'hot pop':'',(i+j)%3===0?j*1.4+i*.15:undefined)})});
  }else{
-  [19,29,39,49,59].forEach((y,i)=>{let hot=i===1||i===3;if(hot)body+=r(8,y-2.5,100,8,'band');body+=r(10,y,24,3,hot?'ink':'')+r(40,y,[48,60,36,54,42][i],3,hot?'hot':'')});
+  /* поиск пробегает по строкам и отмечает найденные */
+  body+=r(8,16.5,100,8,'band scan');
+  [19,29,39,49,59].forEach((y,i)=>{let hot=i===1||i===3;if(hot)body+=r(8,y-2.5,100,8,'band');body+=r(10,y,24,3,hot?'ink':'')+r(40,y,[48,60,36,54,42][i],3,hot?'hot found':'',hot?i*.8:undefined)});
  }
- return '<svg class="rp-sketch" viewBox="0 0 116 68" aria-hidden="true" focusable="false"><rect class="paper" x="1" y="1" width="114" height="66" rx="5"/>'+body+'</svg>';
+ return '<svg class="rp-sketch rp-sketch-'+kind+'" viewBox="0 0 116 68" aria-hidden="true" focusable="false"><rect class="paper" x="1" y="1" width="114" height="66" rx="5"/>'+body+'</svg>';
 }
 const REPORT_TYPES=[
  {id:'full',name:'Оценки и посещаемость',hint:'Все уроки за всё время',note:'По таблице на каждый класс, ученики по алфавиту. Замечания о поведении — списком под таблицей.',print:'openPrintFullReport'},
@@ -166,11 +177,13 @@ function reportsPage(){
   if(!classes.length)return '<div class="top"><div><h1>Ведомости</h1></div></div><div class="card empty">'+(S.tutorMode?'Учеников пока нет.':'Классов пока нет.')+'</div>';
  let selected=reportsSelectedClasses();
  let type=REPORT_TYPES.find(t=>t.id===S.reportsType)||REPORT_TYPES[0];
- return '<div class="rp"><div class="top"><div><h1>Ведомости</h1><div class="muted">Печать сразу по нескольким классам и кружкам</div></div></div>'+
+ /* страница перерисовывается на каждый клик — смещаем фазу, чтобы анимация эскизов не начиналась заново */
+ let phase=(-(performance.now()/1000)%6).toFixed(2);
+ return '<div class="rp" style="--rp-phase:'+phase+'s"><div class="top"><div><h1>Ведомости</h1><div class="muted">Печать сразу по нескольким классам и кружкам</div></div></div>'+
    reportsClassesWidgetHtml()+
-   '<div class="rp-types" role="group" aria-label="Что печатаем">'+
+   '<section class="card rp-kinds" aria-label="Что печатаем"><h2>Что печатаем</h2><div class="rp-types" role="group" aria-label="Что печатаем">'+
     REPORT_TYPES.map(t=>'<button type="button" class="rp-type'+(t===type?' on':'')+'" data-rp="t-'+t.id+'" aria-pressed="'+(t===type)+'" onclick="setReportsType(\''+t.id+'\')">'+reportSketch(t.id)+'<b>'+t.name+'</b><span>'+t.hint+'</span></button>').join('')+
-   '</div>'+
+   '</div></section>'+
    reportsPanelHtml(type,selected)+'</div>';
 }
 function openPrintFullReport(){

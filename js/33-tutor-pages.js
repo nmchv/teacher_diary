@@ -209,9 +209,9 @@ function tutorPlanTopic(id){
 /* ---- Задачи и документы ---- */
 function tutorWorkPage(){
   let tab=S.workTab==='documents'?'documents':'tasks';S.workTab=tab;
-  return '<div class="top"><div><h1>Задачи и документы</h1><div class="muted">Дела, напоминания и файлы, не привязанные к конкретному уроку</div></div></div>'+
-    '<div class="tabs">'+[['tasks','Задачи'],['documents','Документы']].map(x=>'<button class="'+(tab===x[0]?'active':'')+'" onclick="S.workTab=\''+x[0]+'\';render()">'+x[1]+'</button>').join('')+'</div>'+
-    (tab==='tasks'?workTasksTab():workDocumentsTab());
+  return '<div class="wk"><div class="top"><div><h1>Задачи и документы</h1><div class="muted">Дела, напоминания и файлы, не привязанные к конкретному уроку</div></div></div>'+
+    workTilesHtml(['tasks','documents'],tab)+
+    (tab==='tasks'?workTasksTab():workDocumentsTab())+'</div>';
 }
 
 /* ---- Настройки: вкладка «Репетитор» ---- */
