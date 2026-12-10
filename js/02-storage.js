@@ -1,9 +1,13 @@
 /* ===================== ХРАНИЛИЩЕ ===================== */
+/* Выбранная ранее тема, а при первом заходе — стандартная тёмная. */
+function startColorMode(){
+ try{return localStorage.getItem('teacher-diary-theme')||'dark'}catch(e){return 'dark'}
+}
 function defaultData(){
  return {version:3,classes:[],students:[],lessons:[],materials:[],scheduleBlocks:[],lessonTemplates:[],announcements:[],
   meetings:[],workTasks:[],colleagues:[],
   planKtp:[],planStatus:[],planEntries:[],planLessons:[],federalKtp:[],planCalendar:{},
-  settings:{colorMode:'light',weatherCity:'Ростов-на-Дону',academicYear:'2026–2027',
+  settings:{colorMode:startColorMode(),weatherCity:'Ростов-на-Дону',academicYear:'2026–2027',
    lastBackupAt:null,backupReminder:{lastShown:null},
    assistant:{enabled:true,character:'dog',freq:20,lastTipAt:null,peeked:false,motivation:true},
    planSettings:{academicYear:'2026–2027',visible:{materials:true,note:true},widths:{num:56,date:130,topic:300,materials:200,note:220}},
@@ -32,7 +36,7 @@ function loadData(){
  if(!D.settings.libraryGradeLevels)D.settings.libraryGradeLevels=[...LIBRARY_GRADE_LEVELS_DEFAULT];
  if(D.settings.showSaturday===undefined)D.settings.showSaturday=true;
  if(!D.settings.formalSchedule)D.settings.formalSchedule=[];
-if(!D.settings.colorMode)D.settings.colorMode='light';
+if(!D.settings.colorMode)D.settings.colorMode=startColorMode();
 if(D.settings.weatherCity===undefined)D.settings.weatherCity=WEATHER_DEFAULT_CITY;
 if(D.settings.lastBackupAt===undefined)D.settings.lastBackupAt=null;
  if(!D.settings.backupReminder)D.settings.backupReminder={lastShown:null};

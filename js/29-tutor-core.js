@@ -163,7 +163,7 @@ function tutorNormalize(){
 /* ---- шапка и переключение режима ---- */
 function syncTutorHeader(){
   const btn=document.getElementById('header-btn-tutor');
-  if(btn){btn.setAttribute('aria-pressed',String(!!S.tutorMode));btn.classList.toggle('on',!!S.tutorMode)}
+  if(btn)btn.setAttribute('aria-checked',String(!!S.tutorMode));
   const name=document.querySelector('.brand-name');
   if(name)name.textContent=S.tutorMode?'Дневник репетитора':'Дневник учителя';
   document.title=S.tutorMode?'Дневник репетитора':'Дневник учителя';

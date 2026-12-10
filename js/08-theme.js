@@ -28,7 +28,6 @@
   var OWN_CLASS=['cyber','web3','korean','holo'];
   function info(theme){return LIST[THEMES.indexOf(theme)]||LIST[0];}
   var root=document.documentElement;
-  var query=window.matchMedia?window.matchMedia('(prefers-color-scheme: dark)'):null;
 
   function valid(v){return THEMES.indexOf(v)!==-1;}
   function stored(){
@@ -39,11 +38,11 @@
     try{localStorage.setItem(KEY,v);}catch(e){}
     if(typeof D!=='undefined'&&D&&D.settings)D.settings.colorMode=v;
   }
-  function systemTheme(){return query&&query.matches?'dark':'light';}
+  var DEFAULT_THEME='dark';
   function resolve(){
     if(typeof D!=='undefined'&&D&&D.settings&&valid(D.settings.colorMode))return D.settings.colorMode;
     var s=stored();if(s)return s;
-    return systemTheme();
+    return DEFAULT_THEME;
   }
   /* ---- Выпадающий список тем в шапке ---- */
   function menuEls(){
@@ -168,14 +167,6 @@
     else if(e.key==='End')n=items.length-1;
     if(n!==null){e.preventDefault();items[n].focus({preventScroll:true});}
   });
-  if(query){
-    var onSystem=function(){
-      var hasChoice=stored()||(typeof D!=='undefined'&&D&&D.settings&&valid(D.settings.colorMode));
-      if(!hasChoice)apply(systemTheme());
-    };
-    if(query.addEventListener)query.addEventListener('change',onSystem);
-    else if(query.addListener)query.addListener(onSystem);
-  }
   window.addEventListener('storage',function(e){if(e.key===KEY&&valid(e.newValue))apply(e.newValue);});
   document.addEventListener('visibilitychange',function(){
     if(document.visibilityState!=='visible')return;

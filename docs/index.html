@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Документация — Дневник учителя</title>
+<link rel="icon" href="/favicon.svg">
+<link rel="stylesheet" href="/css/styles.css?v=14">
+<link rel="stylesheet" href="/css/cursors.css?v=2">
+<script>
+(function(){
+  var t=null;try{t=localStorage.getItem('teacher-diary-theme')}catch(e){}
+  var light=/^(light|korean|holo)$/.test(t);
+  var r=document.documentElement;r.setAttribute('data-theme',light?'light':'dark');
+  if(!light)r.classList.add('dark');
+})();
+</script>
+<style>
+  .docs-page{max-width:860px;margin:0 auto;padding:24px 16px}
+  .docs-page h1{font-size:1.5rem;margin:12px 0 16px}
+  .docs-page a.back{color:var(--color-accent);font-size:.875rem}
+  .docs-list{display:grid;gap:8px}
+  .docs-list a{display:block;padding:12px 16px;border:1px solid var(--color-border);border-radius:var(--radius);background:var(--color-surface);font-weight:600}
+  .docs-list a:hover,.docs-list a[aria-current]{border-color:var(--color-accent);color:var(--color-accent)}
+  .docs-view{margin-top:16px}
+  .docs-view iframe{display:block;width:100%;height:75vh;border:1px solid var(--color-border);border-radius:var(--radius);background:#fff}
+</style>
+</head>
+<body>
+<main class="docs-page">
+  <a class="back" href="/">← Вернуться в дневник</a>
+  <h1>Документация</h1>
+  <ul class="docs-list" id="list"></ul>
+  <p id="status">Загрузка…</p>
+  <div class="docs-view" id="view" hidden>
+    <p><a class="back" id="open" target="_blank" rel="noopener">Открыть в отдельной вкладке</a></p>
+    <iframe id="frame" title="Документ"></iframe>
+  </div>
+</main>
+<script>
+(async()=>{
+  const list=document.getElementById('list'),status=document.getElementById('status');
+  const view=document.getElementById('view'),frame=document.getElementById('frame'),open=document.getElementById('open');
+  // встроенный просмотр PDF есть не везде (многие телефоны): там открываем файл напрямую
+  const inline=navigator.pdfViewerEnabled!==false&&matchMedia('(min-width:700px)').matches;
+  try{
+    const docs=await (await fetch('list.json',{cache:'no-cache'})).json();
+    // показываем только те документы, файлы которых уже загружены
+    const found=await Promise.all(docs.map(d=>fetch(encodeURI(d.file),{method:'HEAD',cache:'no-cache'}).then(r=>r.ok,()=>false)));
+    docs.filter((d,i)=>found[i]).forEach(d=>{
+      const a=document.createElement('a'),li=document.createElement('li');
+      a.href=encodeURI(d.file);a.textContent=d.title;
+      a.addEventListener('click',event=>{
+        if(!inline||!/\.(pdf|html?|txt)$/i.test(d.file))return;
+        event.preventDefault();
+        list.querySelectorAll('a').forEach(x=>x.removeAttribute('aria-current'));
+        a.setAttribute('aria-current','true');
+        frame.src=a.href;open.href=a.href;view.hidden=false;
+      });
+      li.append(a);list.append(li);
+    });
+    status.textContent=list.children.length?'':'Документы пока не загружены.';
+  }catch(e){status.textContent='Не удалось загрузить список документов.'}
+})();
+</script>
+</body>
+</html>

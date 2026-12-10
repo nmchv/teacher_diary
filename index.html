@@ -2,7 +2,7 @@
 
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="preconnect" href="https://api.open-meteo.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&amp;display=swap" media="print" onload="this.media='all'">
-<link rel="stylesheet" href="css/styles.css?v=13">
+<link rel="stylesheet" href="css/styles.css?v=14">
 <script>
 /* Подключаем стили и шрифты только выбранной темы — остальные загружаются при переключении. */
 (function(){
@@ -13,7 +13,7 @@ var T=window.THEME_ASSETS={
  holo:{css:'css/theme-holo.css?v=2',font:'https://fonts.googleapis.com/css2?family=Tektur:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap'}
 };
 var t=null;try{t=localStorage.getItem('teacher-diary-theme')}catch(e){}
-if(!/^(light|dark|korean|holo|cyber|web3)$/.test(t))t=window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';
+if(!/^(light|dark|korean|holo|cyber|web3)$/.test(t))t='dark';
 var r=document.documentElement;r.setAttribute('data-theme',t);
 if(/^(dark|cyber|web3)$/.test(t))r.classList.add('dark');
 if(T[t]){r.classList.add(t);document.write('<link rel="stylesheet" href="'+T[t].css+'" data-theme-css="'+t+'"><link rel="stylesheet" href="'+T[t].font+'" media="print" onload="this.media=\'all\'" data-theme-font="'+t+'">')}
@@ -22,16 +22,16 @@ if(T[t]){r.classList.add(t);document.write('<link rel="stylesheet" href="'+T[t].
 <link rel="stylesheet" href="css/tutor.css?v=1" id="tutor-css">
 <link rel="stylesheet" href="css/cursors.css?v=2">
 </head>
-<body><header class="site-header" role="banner"><div class="header-wrap"><a href="#" class="brand" onclick="goto('home');return false;" aria-label="Главная — Дневник учителя"><img src="favicon.svg" alt="" class="brand-icon" width="28" height="28"><span class="brand-name">Дневник учителя</span></a><nav class="header-nav"><a href="#" class="header-btn" onclick="goto('home');return false;">Главная</a><button class="header-btn header-btn-empty" disabled type="button">Личный кабинет</button><button id="header-btn-tutor" class="header-btn header-btn-empty" type="button" onclick="toggleTutorMode()" aria-pressed="false" aria-label="Режим репетитора" title="Режим репетитора">Репетитор</button></nav><div class="header-actions"><div class="theme-menu"><button class="theme-toggle" data-theme-menu-button type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="theme-menu-list" aria-label="Выбрать тему" title="Выбрать тему"><span class="theme-current" data-theme-current aria-hidden="true"></span><svg class="theme-chevron" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 9 6 6 6-6"/></svg></button><div class="theme-list" id="theme-menu-list" role="menu" aria-label="Тема оформления" hidden></div></div></div></div></header><div id="app" class="app"></div><div id="modal"></div><div id="present"></div><div id="assistant-wrap" class="hidden"></div><div id="assistant-toggle" onclick="assistantShow()" title="Показать ассистента">🐾</div>
+<body><header class="site-header" role="banner"><div class="header-wrap"><a href="#" class="brand" onclick="goto('home');return false;" aria-label="Главная — Дневник учителя"><img src="favicon.svg" alt="" class="brand-icon" width="28" height="28"><span class="brand-name">Дневник учителя</span></a><nav class="header-nav"><a href="#" class="header-btn" onclick="goto('home');return false;">Главная</a><button class="header-btn header-btn-empty" disabled type="button">Личный кабинет</button><button id="header-btn-tutor" class="mode-switch" type="button" role="switch" aria-checked="false" onclick="toggleTutorMode()" aria-label="Режим репетитора" title="Переключить: учитель / репетитор"><span class="mode-label mode-teacher">Учитель</span><span class="mode-track" aria-hidden="true"><span class="mode-knob"><svg class="ic-teacher" viewBox="0 0 24 24"><path d="M3 9.500 12 5l9 4.500-9 4.500ZM7 12v4.500q5 3.500 10 0V12M21 9.500V15"/></svg><svg class="ic-tutor" viewBox="0 0 24 24"><path d="M4 20l1-4L16 5a2 2 0 0 1 3 3L8 19ZM14 7l3 3"/></svg></span></span><span class="mode-label mode-tutor">Репетитор</span></button></nav><div class="header-actions"><div class="theme-menu"><button class="theme-toggle" data-theme-menu-button type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="theme-menu-list" aria-label="Выбрать тему" title="Выбрать тему"><span class="theme-current" data-theme-current aria-hidden="true"></span><svg class="theme-chevron" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 9 6 6 6-6"/></svg></button><div class="theme-list" id="theme-menu-list" role="menu" aria-label="Тема оформления" hidden></div></div></div></div></header><div id="app" class="app"></div><div id="modal"></div><div id="present"></div><div id="assistant-wrap" class="hidden"></div><div id="assistant-toggle" onclick="assistantShow()" title="Показать ассистента">🐾</div>
 <script async src="https://admin.nmchv.ru/maintenance.js" data-service="teacher_diary"></script>
 <script defer src="js/01-constants.js?v=4"></script>
-<script defer src="js/02-storage.js?v=6"></script>
+<script defer src="js/02-storage.js?v=7"></script>
 <script defer src="js/03-indexeddb.js?v=4"></script>
 <script defer src="js/04-utils.js?v=5"></script>
 <script defer src="js/05-charts.js?v=4"></script>
 <script defer src="js/06-lesson-status.js?v=5"></script>
 <script defer src="js/07-state.js?v=5"></script>
-<script defer src="js/08-theme.js?v=10"></script>
+<script defer src="js/08-theme.js?v=11"></script>
 <script defer src="js/08b-theme-fx.js?v=2"></script>
 <script defer src="js/09-assistant-backup-reminder.js?v=4"></script>
 <script defer src="js/09a-icons.js?v=6"></script>
@@ -56,12 +56,12 @@ if(T[t]){r.classList.add(t);document.write('<link rel="stylesheet" href="'+T[t].
 <script defer src="js/25-settings.js?v=10"></script>
 <script defer src="js/26-backup.js?v=5"></script>
 <script defer src="js/28-planning.js?v=9"></script>
-<script defer src="js/29-tutor-core.js?v=1"></script>
+<script defer src="js/29-tutor-core.js?v=2"></script>
 <script defer src="js/30-tutor-home.js?v=1"></script>
 <script defer src="js/31-tutor-lessons.js?v=1"></script>
 <script defer src="js/32-tutor-students.js?v=1"></script>
 <script defer src="js/33-tutor-pages.js?v=1"></script>
 <script defer src="js/27-init.js?v=9"></script>
 <nmchv-footer></nmchv-footer>
-<script defer src="/nmchv-footer.js?v=3"></script>
+<script defer src="/nmchv-footer.js?v=4"></script>
 </body></html>
