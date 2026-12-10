@@ -550,29 +550,85 @@ html.dark .progress-track{background:rgba(255,255,255,.06)}
 @keyframes fogMove{0%,100%{transform:translateX(0)}50%{transform:translateX(20%)}}
 @keyframes bgPulse{0%,100%{transform:scale(1);opacity:.25}50%{transform:scale(1.05);opacity:.4}}
 
-/* ---- Ведомости: виджет выбора классов и кружков (карточки по параллелям) ---- */
-.rp-picker .rp-toolbar{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
-.rp-picker .rp-toolbar button{font-size:12px;padding:6px 10px}
-.rp-row{display:flex;align-items:flex-start;gap:10px;margin-bottom:8px;flex-wrap:wrap}
-.rp-head{padding:8px 12px;background:var(--color-surface-elevated);border:1px solid var(--color-border);border-radius:var(--radius-sm);font-weight:700;cursor:pointer;font-size:13px;white-space:nowrap;flex:0 0 auto;min-width:64px}
-.rp-head:hover{background:rgb(91 141 239 / .1)}
-.rp-head.on{background:rgb(91 141 239 / .12);color:var(--color-accent-hover);border-color:var(--color-accent)}
-.rp-cells{display:flex;flex-wrap:wrap;gap:8px;align-items:center;flex:1 1 auto;min-width:0}
-.rp-card{display:flex;align-items:center;gap:8px;padding:6px 10px;border:1px solid var(--color-border);border-radius:var(--radius-sm);background:var(--color-surface);cursor:pointer;font-size:12.5px;min-width:120px;flex:0 0 auto}
-.rp-card input{width:auto;flex:0 0;margin-top:1px}
-.rp-card:hover{border-color:rgb(91 141 239 / .45)}
-.rp-card.on{border-color:var(--color-accent);background:rgb(91 141 239 / .08)}
-.rp-card-body{flex:1;min-width:0}
-.rp-card-name{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.rp-card-sub{font-size:11px;color:var(--color-text-secondary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.rp-badge{font-size:10px;padding:1px 6px;border-radius:10px;background:rgb(229 169 33 / .15);color:var(--color-warn);font-weight:600;margin-left:auto}
+/* ===================== ВЕДОМОСТИ ===================== */
+.rp{max-width:980px;margin:0 auto}
+.rp .top{margin-bottom:14px}
+.rp section.card{padding:20px;margin-bottom:12px}
+.rp section.card:hover{transform:none;box-shadow:none;border-color:var(--color-border)}
+.rp h2{font-size:17px;line-height:1.3;margin:0}
+.rp h3{margin:16px 0 8px}
+.rp-count,.rp-note{font-size:13px;color:var(--color-text-secondary)}
+.rp-note{margin:2px 0 14px;max-width:70ch}
 
-/* ---- Ведомости: виджет периода ---- */
-.rp-period select{width:auto;max-width:360px}
-.rp-dates{display:flex;gap:10px;flex-wrap:wrap}
-.rp-date{display:flex;flex-direction:column;gap:4px}
-.rp-date b{font-size:12.5px;color:var(--color-text-secondary)}
-.rp-date input{width:auto;max-width:170px}
+/* выбор классов: параллели колонками */
+.rp-picker-top{display:flex;justify-content:space-between;align-items:flex-start;gap:8px 16px;flex-wrap:wrap;margin-bottom:14px}
+.rp-quick{display:flex;flex-wrap:wrap;gap:2px}
+.rp .rp-link{background:transparent;padding:5px 10px;font-size:12.5px;font-weight:600;color:var(--color-text-secondary);border-radius:20px}
+.rp .rp-link:hover{color:var(--color-accent)}
+.rp-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(78px,1fr));gap:12px 8px}
+.rp-col{display:flex;flex-direction:column;gap:6px;min-width:0}
+.rp-row{display:flex;flex-wrap:wrap;gap:6px;align-items:stretch;margin-top:12px;padding-top:12px;border-top:1px dashed var(--color-border)}
+.rp .rp-head{padding:3px 6px;background:transparent;border:0;border-bottom:2px solid var(--color-border);border-radius:0;font-size:12.5px;font-weight:700;color:var(--color-text-secondary);white-space:nowrap}
+.rp .rp-head:hover{color:var(--color-accent);border-bottom-color:var(--color-accent)}
+.rp .rp-head.on{color:var(--color-accent);border-bottom-color:var(--color-accent)}
+.rp-row .rp-head{min-width:78px;margin-right:2px}
+.rp .rp-card,.rp .rp-chip{position:relative;display:flex;margin:0;border:1px solid var(--color-border);background:var(--color-surface-elevated);color:var(--color-text-primary);cursor:pointer;text-transform:none;letter-spacing:0;transition:background-color .2s var(--ease),border-color .2s var(--ease)}
+.rp .rp-card{flex-direction:column;align-items:center;justify-content:center;min-height:38px;padding:4px 8px;border-radius:var(--radius);line-height:1.25;min-width:0}
+.rp-row .rp-card{min-width:78px}
+.rp .rp-card:hover,.rp .rp-chip:hover{border-color:var(--color-accent)}
+.rp .rp-card.on,.rp .rp-chip.on{border-color:var(--color-accent);background:color-mix(in srgb,var(--color-accent) 18%,var(--color-surface));box-shadow:inset 0 0 0 1px var(--color-accent)}
+.rp .rp-card input,.rp .rp-chip input{position:absolute;opacity:0;width:1px;height:1px;margin:0;padding:0;pointer-events:none}
+.rp .rp-card:focus-within,.rp .rp-chip:focus-within{outline:2px solid var(--color-accent-hover);outline-offset:2px}
+.rp-card-name{font-size:14px;font-weight:700;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rp-card-sub{font-size:10.5px;font-weight:500;color:var(--color-text-secondary);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* виды ведомостей */
+.rp-types{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:12px}
+.rp .rp-type{display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;gap:2px;padding:12px;text-align:left;background:var(--color-surface);border:1px solid var(--color-border);border-radius:calc(var(--radius)*1.4);line-height:1.35}
+.rp .rp-type:hover{border-color:color-mix(in srgb,var(--color-accent) 55%,var(--color-border))}
+.rp .rp-type.on{border-color:var(--color-accent);background:color-mix(in srgb,var(--color-accent) 11%,var(--color-surface));box-shadow:inset 0 0 0 1px var(--color-accent)}
+.rp-type b{font-size:14px}
+.rp-type span{font-size:12px;color:var(--color-text-secondary)}
+.rp-sketch{width:100%;height:auto;margin-bottom:8px;transition:transform .25s var(--ease)}
+.rp-sketch rect{fill:color-mix(in srgb,var(--color-text-secondary) 24%,transparent)}
+.rp-sketch .paper{fill:var(--color-surface-elevated);stroke:var(--color-border)}
+.rp-sketch .ink{fill:color-mix(in srgb,var(--color-text-primary) 55%,transparent)}
+.rp-sketch .head{fill:color-mix(in srgb,var(--color-accent) 45%,transparent)}
+.rp-sketch .hot{fill:var(--color-accent)}
+.rp-sketch .band{fill:color-mix(in srgb,var(--color-accent) 16%,transparent)}
+.rp-type:hover .rp-sketch,.rp-type.on .rp-sketch{transform:translateY(-2px)}
+
+/* настройки выбранной ведомости */
+.rp-segs{display:flex;flex-wrap:wrap;gap:6px}
+.rp .rp-seg{display:flex;flex-direction:column;align-items:flex-start;padding:6px 14px;line-height:1.3;border:1px solid var(--color-border)}
+.rp-seg b{font-size:13px}
+.rp-seg span{font-size:11.5px;color:var(--color-text-secondary)}
+.rp .rp-seg.on{border-color:var(--color-accent);background:color-mix(in srgb,var(--color-accent) 18%,var(--color-surface));box-shadow:inset 0 0 0 1px var(--color-accent)}
+.rp-chips{display:flex;flex-wrap:wrap;gap:6px}
+.rp-chips-extra{margin-top:12px}
+.rp .rp-chip{align-items:center;padding:5px 12px;border-radius:20px;font-size:12.5px;font-weight:600;line-height:1.35}
+.rp-chip.on span::before{content:'✓ ';color:var(--color-accent)}
+.rp-dates{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px}
+.rp-segs+.rp-dates{margin-top:10px}
+.rp .rp-date{display:flex;align-items:center;gap:8px;margin:0;text-transform:none;letter-spacing:0}
+.rp-date span{flex:0 0 32px;font-size:13px;font-weight:700}
+.rp .rp-date input{flex:1;min-width:0;padding:6px 8px;font-size:13px}
+.rp .rp-search{max-width:420px}
+.rp-preview{margin-top:10px;max-height:320px;overflow:auto}
+.rp-foot{display:flex;flex-wrap:wrap;align-items:center;gap:12px 20px;margin-top:18px;padding-top:14px;border-top:1px solid var(--color-border)}
+.rp .rp-switch{display:flex;align-items:center;gap:8px;margin:0;font-weight:500;text-transform:none;letter-spacing:0;cursor:pointer}
+.rp .rp-switch input{width:auto;flex:0 0 auto;margin:0}
+.rp-go{display:flex;align-items:center;gap:14px;margin-left:auto}
+.rp .rp-print{display:flex;align-items:center;gap:8px;padding:10px 22px;font-weight:700}
+html[data-theme="light"] .rp .rp-print{color:#fff}
+
+@media(max-width:760px){
+ .rp-types{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .rp-grid{grid-template-columns:repeat(auto-fill,minmax(70px,1fr))}
+ .rp section.card{padding:16px}
+ .rp-go{width:100%;margin-left:0;justify-content:space-between}
+}
+@media(prefers-reduced-motion:reduce){.rp-sketch{transition:none}}
 
 /* ---- Статистика: таблица классов ---- */
 .stats-classes-table tr.click:hover{background:var(--color-surface-elevated)}

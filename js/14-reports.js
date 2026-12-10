@@ -11,79 +11,78 @@ function reportsDedupe(list){
  return list.filter(c=>{let p=c.parentClubId,guard=0;while(p&&guard++<20){if(ids.has(p))return false;let pc=C(p);p=pc?pc.parentClubId:null}return true});
 }
 function reportsSelectedClasses(){return reportsClassList().filter(c=>S.reportsSelClasses.has(c.id))}
-function toggleReportClass(id){if(S.reportsSelClasses.has(id))S.reportsSelClasses.delete(id);else S.reportsSelClasses.add(id);render()}
-function selectAllReportClasses(){S.reportsSelClasses=new Set(reportsClassList().map(c=>c.id));render()}
-function clearReportClasses(){S.reportsSelClasses=new Set();render()}
+function toggleReportClass(id){if(S.reportsSelClasses.has(id))S.reportsSelClasses.delete(id);else S.reportsSelClasses.add(id);reportsRender()}
+function selectAllReportClasses(){S.reportsSelClasses=new Set(reportsClassList().map(c=>c.id));reportsRender()}
+function clearReportClasses(){S.reportsSelClasses=new Set();reportsRender()}
 function setReportLessonDate(id,v){S.reportsLessonDates[id]=v}
-function reportClassCard(c){
+function reportClassCard(c,showSubject){
   let on=S.reportsSelClasses.has(c.id);
-  let isTutor=c.type==='tutor';
-  let sub=isTutor?'':(c.subject?'<div class="rp-card-sub">'+e(c.subject)+'</div>':'');
-  return '<label class="rp-card'+(on?' on':'')+'"><input type="checkbox" '+(on?'checked':'')+' onchange="toggleReportClass(\''+c.id+'\')"><div class="rp-card-body"><div class="rp-card-name">'+e(c.name)+'</div>'+sub+'</div></label>';
+  let sub=showSubject&&c.subject?'<span class="rp-card-sub">'+e(c.subject)+'</span>':'';
+  return '<label class="rp-card'+(on?' on':'')+'" title="'+e(c.name+(c.subject?' · '+c.subject:''))+'"><input type="checkbox" data-rp="c-'+c.id+'" '+(on?'checked':'')+' onchange="toggleReportClass(\''+c.id+'\')"><span class="rp-card-name">'+e(c.name)+'</span>'+sub+'</label>';
 }
 function reportGradeKey(c){return c.type==='tutor'?'tutor':(c.type==='club'?'club':(c.gradeNumber==null?'other':String(c.gradeNumber)))}
 function toggleReportGrade(k){
  let list=reportsClassList().filter(c=>reportGradeKey(c)===k);
  let all=list.every(c=>S.reportsSelClasses.has(c.id));
  list.forEach(c=>{if(all)S.reportsSelClasses.delete(c.id);else S.reportsSelClasses.add(c.id)});
- render();
+ reportsRender();
 }
+function reportsPlural(n,one,few,many){
+ let d=n%10,h=n%100;
+ return n+' '+(d===1&&h!==11?one:(d>=2&&d<=4&&(h<12||h>14)?few:many));
+}
+/* Перерисовка с сохранением фокуса — чтобы с клавиатуры можно было отмечать классы подряд */
+function reportsRender(){
+ let k=document.activeElement&&document.activeElement.getAttribute('data-rp');
+ render();
+ if(k){let el=document.querySelector('[data-rp="'+k+'"]');if(el)el.focus({preventScroll:true})}
+}
+/* Параллели стоят колонками рядом, как в сетке журнала; кружки — отдельной строкой */
 function reportsClassesWidgetHtml(){
  let classes=reportsClassList();
  let groups={},order=[];
  classes.forEach(c=>{let k=reportGradeKey(c);if(!groups[k]){groups[k]=[];order.push(k)}groups[k].push(c)});
  let sel=S.reportsSelClasses;
- let clubs=groups['club']||[];
- let html='<div class="card rp-picker"><h2>1. Классы и кружки</h2>'+
-  '<div class="rp-toolbar">'+
-   '<button onclick="selectAllReportClasses()">Выбрать всё</button>'+
-   '<button onclick="selectOnlyParallels()">Все параллели</button>'+
-   '<button onclick="addAllReportClubs()">Все кружки</button>'+
-   '<button onclick="selectOnlyClubs()">Только кружки</button>'+
-   '<button onclick="clearReportClasses()">Снять выбор</button>'+
-  '</div>';
-  order.filter(k=>k!=='club'&&k!=='tutor').forEach(k=>{
-  let list=groups[k];
-  let all=list.every(c=>sel.has(c.id));
-  html+='<div class="rp-row"><button class="rp-head'+(all?' on':'')+'" onclick="toggleReportGrade(\''+k+'\')" title="Выбрать / снять всю параллель">'+e(k)+'</button><div class="rp-cells">'+list.map(reportClassCard).join('')+'</div></div>';
-  });
-  if(clubs.length){
-  let all=clubs.every(c=>sel.has(c.id));
-  html+='<div class="rp-row"><button class="rp-head'+(all?' on':'')+'" onclick="toggleReportGrade(\'club\')" title="Выбрать / снять все кружки">Кружки</button><div class="rp-cells">'+clubs.map(reportClassCard).join('')+'</div></div>';
-  }
-  let tutorList=groups['tutor']||[];
-  if(tutorList.length){
-  let all=tutorList.every(c=>sel.has(c.id));
-  html+='<div class="rp-row"><button class="rp-head'+(all?' on':'')+'" onclick="toggleReportGrade(\'tutor\')" title="Выбрать / снять всех учеников">Ученики</button><div class="rp-cells">'+tutorList.map(reportClassCard).join('')+'</div></div>';
-  }
- html+='<label class="attrow" style="cursor:pointer;margin-top:12px"><span>🏠 Включать учеников на домашнем/семейном обучении в печать</span><input type="checkbox" '+(S.reportsIncludeHomeschool?'checked':'')+' onchange="S.reportsIncludeHomeschool=this.checked" style="width:auto"></label>'+
-  '</div>';
- return html;
+ /* предмет на карточке нужен, только если у классов он разный; у кружков — всегда */
+ let showSubject=new Set(classes.filter(c=>c.type!=='club').map(c=>c.subject).filter(Boolean)).size>1;
+ let head=(k,label,title)=>{
+  let on=groups[k].every(c=>sel.has(c.id));
+  return '<button type="button" class="rp-head'+(on?' on':'')+'" data-rp="g-'+k+'" aria-pressed="'+on+'" onclick="toggleReportGrade(\''+k+'\')" title="'+title+'">'+label+'</button>';
+ };
+ let cells=k=>groups[k].map(c=>reportClassCard(c,showSubject||k==='club')).join('');
+ let quick=(fn,label)=>'<button type="button" class="rp-link" data-rp="'+fn+'" onclick="'+fn+'()">'+label+'</button>';
+ let n=reportsSelectedClasses().length;
+ let hasClubs=!!groups.club;
+ let grades=order.filter(k=>k!=='club'&&k!=='tutor');
+ let html='<section class="card rp-picker" aria-label="Классы и кружки">'+
+  '<div class="rp-picker-top"><div><h2>Кого печатаем</h2>'+
+   '<div class="rp-count" aria-live="polite">'+(n?'Выбрано: '+n+' из '+classes.length:'Нажмите на класс или на номер параллели')+'</div></div>'+
+   '<div class="rp-quick">'+quick('selectAllReportClasses','Всё')+(hasClubs&&grades.length?quick('selectOnlyParallels','Только классы')+quick('selectOnlyClubs','Только кружки'):'')+quick('clearReportClasses','Сбросить')+'</div></div>';
+ if(grades.length)html+='<div class="rp-grid">'+grades.map(k=>'<div class="rp-col">'+head(k,k==='other'?'Другие':k+' кл.','Выбрать или снять всю параллель')+cells(k)+'</div>').join('')+'</div>';
+ if(hasClubs)html+='<div class="rp-row">'+head('club','Кружки','Выбрать или снять все кружки')+cells('club')+'</div>';
+ if(groups.tutor)html+='<div class="rp-row">'+head('tutor','Ученики','Выбрать или снять всех учеников')+cells('tutor')+'</div>';
+ return html+'</section>';
 }
 function reportsPeriodWidgetHtml(){
  let quarters=D.settings.quarters||[],today=toISO(new Date());
  let per=reportsPlanResolvePeriod();
- return '<div class="card rp-period"><h2>2. Период</h2><label>Период</label>'+
-  '<select onchange="setReportsPlanPeriod(this.value)">'+
-   quarters.map(q=>'<option value="'+q.id+'"'+(per===q.id?' selected':'')+'>'+e(q.name)+' ('+fmtDate(q.startDate)+' – '+fmtDate(q.endDate)+')</option>').join('')+
-   '<option value="custom"'+(per==='custom'?' selected':'')+'>Свой период по датам…</option>'+
-  '</select>'+
-  (per==='custom'?'<div class="rp-dates" style="margin-top:8px"><div class="rp-date"><b>С какой даты</b><input type="date" value="'+e(S.reportsPlanFrom||today)+'" onchange="S.reportsPlanFrom=this.value"></div><div class="rp-date"><b>По какую дату</b><input type="date" value="'+e(S.reportsPlanTo||today)+'" onchange="S.reportsPlanTo=this.value"></div></div>':'')+
-  '</div>';
+ let short=d=>fmtDate(d).slice(0,5);
+ let opt=(id,name,dates)=>'<button type="button" class="rp-seg'+(per===id?' on':'')+'" data-rp="p-'+id+'" aria-pressed="'+(per===id)+'" onclick="setReportsPlanPeriod(\''+id+'\')"><b>'+name+'</b><span>'+dates+'</span></button>';
+ return '<div class="rp-segs" role="group" aria-label="Период">'+
+   quarters.map(q=>opt(q.id,e(q.name),short(q.startDate)+' – '+short(q.endDate))).join('')+
+   opt('custom','Свой период','по датам')+
+  '</div>'+
+  (per==='custom'?'<div class="rp-dates"><label class="rp-date"><span>С</span><input type="date" value="'+e(S.reportsPlanFrom||today)+'" onchange="S.reportsPlanFrom=this.value"></label><label class="rp-date"><span>По</span><input type="date" value="'+e(S.reportsPlanTo||today)+'" onchange="S.reportsPlanTo=this.value"></label></div>':'');
 }
 function selectOnlyParallels(){
-  if(S.tutorMode){S.reportsSelClasses=new Set(tutorStudentsList().map(s=>s.id));render();return}
+  if(S.tutorMode){S.reportsSelClasses=new Set(tutorStudentsList().map(s=>s.id));reportsRender();return}
   let list=reportsClassList().filter(c=>c.type!=='club');
-  S.reportsSelClasses=new Set(list.map(c=>c.id));render();
-}
-function addAllReportClubs(){
-  if(S.tutorMode){return}
-  reportsClassList().filter(c=>c.type==='club').forEach(c=>S.reportsSelClasses.add(c.id));render();
+  S.reportsSelClasses=new Set(list.map(c=>c.id));reportsRender();
 }
 function selectOnlyClubs(){
   if(S.tutorMode){return}
   let list=reportsClassList().filter(c=>c.type==='club');
-  S.reportsSelClasses=new Set(list.map(c=>c.id));render();
+  S.reportsSelClasses=new Set(list.map(c=>c.id));reportsRender();
 }
 function commentMatches(comment,query){
  let norm=x=>String(x||'').toLowerCase().replace(/ё/g,'е');
@@ -123,24 +122,56 @@ function printBehaviorSection(ps,ls){
  return '<h3 style="font-size:13px;margin-top:12px">Замечания о поведении</h3><table><tr><th>Ученик</th><th>Дата</th><th>Замечание</th></tr>'+
   rows.map(r=>'<tr><td>'+studentFio(r.s)+'</td><td>'+fmtDate(r.l.date)+'</td><td>'+e(r.bn)+'</td></tr>').join('')+'</table>';
 }
+/* Эскизы печатного листа: по ним видно, как будет выглядеть каждая ведомость */
+function reportSketch(kind){
+ let r=(x,y,w,h,cls)=>'<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="1.5"'+(cls?' class="'+cls+'"':'')+'/>';
+ let body=r(10,8,40,4,'ink');
+ if(kind==='full'){
+  [18,27,36,45,54].forEach((y,i)=>{body+=r(10,y,30,5,i?'':'head');[44,57,70,83,96].forEach((x,j)=>{body+=r(x,y,10,5,!i?'head':((i*3+j*5)%4===0?'hot':''))})});
+ }else if(kind==='plan'){
+  [19,31,43,55].forEach((y,i)=>{body+=r(10,y,14,5,'hot')+r(30,y,[66,52,72,44][i],2.5,'ink')+r(30,y+5,[44,70,38,60][i],2)});
+ }else if(kind==='lesson'){
+  [10,43,76].forEach((x,j)=>{body+=r(x,18,30,6,'head');[28,37,46,55].forEach((y,i)=>{body+=r(x,y,19,4)+r(x+22,y,8,4,(i+j)%3===0?'hot':'')})});
+ }else{
+  [19,29,39,49,59].forEach((y,i)=>{let hot=i===1||i===3;if(hot)body+=r(8,y-2.5,100,8,'band');body+=r(10,y,24,3,hot?'ink':'')+r(40,y,[48,60,36,54,42][i],3,hot?'hot':'')});
+ }
+ return '<svg class="rp-sketch" viewBox="0 0 116 68" aria-hidden="true" focusable="false"><rect class="paper" x="1" y="1" width="114" height="66" rx="5"/>'+body+'</svg>';
+}
+const REPORT_TYPES=[
+ {id:'full',name:'Оценки и посещаемость',hint:'Все уроки за всё время',note:'По таблице на каждый класс, ученики по алфавиту. Замечания о поведении — списком под таблицей.',print:'openPrintFullReport'},
+ {id:'plan',name:'План уроков',hint:'Темы и задания за период',note:'По таблице на каждый класс с датами уроков за выбранный период.',print:'openPrintQuarterPlanReport'},
+ {id:'lesson',name:'Один урок по датам',hint:'Работа, прошедшая в разные дни',note:'Например, входная контрольная: укажите, когда она была в каждом классе.',print:'openPrintLessonReport'},
+ {id:'comment',name:'По комментарию',hint:'Поиск по тексту у оценок',note:'Введите часть слова, несколько слов или число баллов. Регистр не важен.',print:'openPrintCommentReport'}
+];
+function setReportsType(id){S.reportsType=id;reportsRender()}
+function reportsLessonDatesHtml(selected){
+ if(!selected.length)return '';
+ return '<div class="rp-dates">'+selected.map(c=>'<label class="rp-date"><span>'+e(c.name)+'</span><input type="date" value="'+e(S.reportsLessonDates[c.id]||'')+'" onchange="setReportLessonDate(\''+c.id+'\',this.value)"></label>').join('')+'</div>';
+}
+function reportsPanelHtml(type,selected){
+ let n=selected.length,body='';
+ if(type.id==='plan')body=reportsPeriodWidgetHtml()+reportsPlanControlsHtml();
+ else if(type.id==='lesson')body=reportsLessonDatesHtml(selected);
+ else if(type.id==='comment')body=commentInputHtml('report-comment',S.reportsComment||'',' class="rp-search" aria-label="Комментарий или его часть" oninput="S.reportsComment=this.value;updateCommentReportPreview()"')+
+   '<div id="report-comment-preview" class="rp-preview">'+commentReportPreviewHtml()+'</div>';
+ let homeschool=type.id==='plan'?'':'<label class="rp-switch"><input type="checkbox" data-rp="homeschool" '+(S.reportsIncludeHomeschool?'checked':'')+' onchange="S.reportsIncludeHomeschool=this.checked;updateCommentReportPreview()"><span>Вместе с учениками на домашнем и семейном обучении</span></label>';
+ let who=!n?'Сначала выберите, кого печатать':reportsPlural(n,'таблица','таблицы','таблиц');
+ return '<section class="card rp-panel" aria-label="'+type.name+'"><h2>'+type.name+'</h2><p class="rp-note">'+type.note+'</p>'+body+
+  '<div class="rp-foot">'+homeschool+
+   '<div class="rp-go"><span class="rp-count">'+who+'</span><button type="button" class="primary rp-print" data-rp="print" '+(n?'':'disabled')+' onclick="'+type.print+'()">'+icon('reports')+'<span>Напечатать</span></button></div>'+
+  '</div></section>';
+}
 function reportsPage(){
   let classes=reportsClassList();
   if(!classes.length)return '<div class="top"><div><h1>Ведомости</h1></div></div><div class="card empty">'+(S.tutorMode?'Учеников пока нет.':'Классов пока нет.')+'</div>';
  let selected=reportsSelectedClasses();
- let n=selected.length;
- return '<div class="top"><div><h1>Ведомости</h1><div class="muted">Сводная печать оценок, посещаемости и планов уроков сразу по нескольким классам и кружкам.</div></div></div>'+
-   reportsClassesWidgetHtml()+reportsPeriodWidgetHtml()+
-   '<div class="card"><h2>Общая ведомость (оценки + посещаемость)</h2><p class="muted small">Один файл на все выбранные классы и кружки: по каждому — своя таблица со всеми уроками за всё время, ученики внутри — по алфавиту, классы — по возрастанию (5 → 11). Замечания о поведении печатаются отдельным списком под таблицей каждого класса.</p>'+
-   '<div class="toolbar"><button class="primary" '+(n?'':'disabled')+' onclick="openPrintFullReport()">🖨 Напечатать общую ведомость'+(n?' ('+n+')':'')+'</button></div></div>'+
-   '<div class="card"><h2>План уроков на четверть</h2><p class="muted small">Один файл на все выбранные классы и кружки: для каждого — своя таблица с датами, темами и домашними заданиями за период, выбранный в виджете выше. Список колонок можно настроить ниже.</p>'+reportsPlanControlsHtml()+
-   '<div class="toolbar" style="margin-top:10px"><button class="primary" '+(n?'':'disabled')+' onclick="openPrintQuarterPlanReport()">🖨 Напечатать план на четверть'+(n?' ('+n+')':'')+'</button></div></div>'+
-   '<div class="card"><h2>Ведомость по одному уроку во всех классах</h2><p class="muted small">Например, входная контрольная прошла во всех классах, но в разные дни — укажите дату для каждого класса, и получите одну сводную ведомость с оценками, посещаемостью и замечаниями о поведении.</p>'+
-   (n?'<div class="rp-dates">'+selected.map(c=>'<div class="rp-date"><b>'+e(c.name)+'</b><input type="date" value="'+e(S.reportsLessonDates[c.id]||'')+'" onchange="setReportLessonDate(\''+c.id+'\',this.value)"></div>').join('')+'</div>':'<div class="muted small">Сначала выберите классы выше.</div>')+
-   '<div class="toolbar" style="margin-top:10px"><button class="primary" '+(n?'':'disabled')+' onclick="openPrintLessonReport()">🖨 Напечатать ведомость по дате</button></div></div>'+
-   '<div class="card"><h2>Ведомость по комментарию</h2><p class="muted small">Ищет по фрагменту текста, регистр не важен: можно ввести часть слова, несколько слов (найдутся комментарии, где есть все они) или число баллов. Ниже сразу видно, что найдётся.</p>'+
-   '<label>Комментарий (или его часть)</label>'+commentInputHtml('report-comment',S.reportsComment||'',' style="max-width:320px" oninput="S.reportsComment=this.value;updateCommentReportPreview()"')+
-   '<div id="report-comment-preview" style="margin-top:10px">'+commentReportPreviewHtml()+'</div>'+
-   '<div class="toolbar" style="margin-top:10px"><button class="primary" '+(n?'':'disabled')+' onclick="openPrintCommentReport()">🖨 Напечатать ведомость по комментарию</button></div></div>';
+ let type=REPORT_TYPES.find(t=>t.id===S.reportsType)||REPORT_TYPES[0];
+ return '<div class="rp"><div class="top"><div><h1>Ведомости</h1><div class="muted">Печать сразу по нескольким классам и кружкам</div></div></div>'+
+   reportsClassesWidgetHtml()+
+   '<div class="rp-types" role="group" aria-label="Что печатаем">'+
+    REPORT_TYPES.map(t=>'<button type="button" class="rp-type'+(t===type?' on':'')+'" data-rp="t-'+t.id+'" aria-pressed="'+(t===type)+'" onclick="setReportsType(\''+t.id+'\')">'+reportSketch(t.id)+'<b>'+t.name+'</b><span>'+t.hint+'</span></button>').join('')+
+   '</div>'+
+   reportsPanelHtml(type,selected)+'</div>';
 }
 function openPrintFullReport(){
  let classes=reportsDedupe(reportsSelectedClasses());
@@ -167,34 +198,25 @@ function reportsPlanResolvePeriod(){
  S.reportsPlanPeriod=per;
  return per;
 }
-function setReportsPlanPeriod(v){S.reportsPlanPeriod=v;render()}
+function setReportsPlanPeriod(v){S.reportsPlanPeriod=v;reportsRender()}
 function setReportsPlanOpt(k,v){S.reportsPlanOpts[k]=v}
+/* Поля урока, кроме тех, что уже есть среди основных колонок плана */
+function reportsPlanExtraFields(){
+ return D.settings.fields.lesson.filter(f=>f.visible&&!['topic','homework','planText'].includes(f.key));
+}
 function reportsPlanControlsHtml(){
   let o=S.reportsPlanOpts;
-  let visibleFields=D.settings.fields.lesson.filter(f=>f.visible);
-  let std=[
-    {k:'num',label:'№ урока по расписанию'},
-    {k:'topic',label:'Тема урока'},
-    {k:'hw',label:'Домашнее задание'},
-    {k:'plan',label:'План урока'},
-    {k:'cancelled',label:'Включать отменённые уроки'}
-  ];
-  let html='<div class="muted small" style="margin-bottom:8px">Период берётся из виджета «Период» выше — выберите четверть или укажите свои даты.</div>'+
-    '<div class="notice" style="margin-top:12px">Что включить в таблицу:</div>'+
-    std.map(x=>
-      '<label class="attrow" style="cursor:pointer;margin:0"><span>'+x.label+'</span><input type="checkbox" '+(o[x.k]?'checked':'')+' onchange="setReportsPlanOpt(\''+x.k+'\',this.checked)" style="width:auto"></label>').join('')+
-    visibleFields.map(f=>{
-      let k='f_'+f.key;
-      return '<label class="attrow" style="cursor:pointer;margin:0"><span>'+e(f.label)+'</span><input type="checkbox" '+(o[k]?'checked':'')+' onchange="setReportsPlanOpt(\''+k+'\',this.checked)" style="width:auto"></label>';
-    }).join('');
-  return html;
+  let chip=(k,label)=>'<label class="rp-chip'+(o[k]?' on':'')+'"><input type="checkbox" data-rp="o-'+k+'" '+(o[k]?'checked':'')+' onchange="setReportsPlanOpt(\''+k+'\',this.checked);this.parentNode.classList.toggle(\'on\',this.checked)"><span>'+e(label)+'</span></label>';
+  return '<h3>Колонки в таблице</h3><div class="rp-chips">'+
+    chip('num','№ урока по расписанию')+chip('topic','Тема урока')+chip('hw','Домашнее задание')+chip('plan','План урока')+
+    reportsPlanExtraFields().map(f=>chip('f_'+f.key,f.label)).join('')+
+   '</div><div class="rp-chips rp-chips-extra">'+chip('cancelled','Включать отменённые уроки')+'</div>';
 }
 function quarterPlanTableHtml(c,from,to,opts){
   let ls=groupLessons(c.id).filter(l=>l.date>=from&&l.date<=to&&(opts.cancelled||!l.cancelled)).sort((a,b)=>a.date.localeCompare(b.date)||(a.lessonNumber||0)-(b.lessonNumber||0));
   if(!ls.length)return '<p class="muted">Уроков за выбранный период нет.</p>';
   let multi=ls.some(l=>l.classId!==c.id);
-  let visibleFields=D.settings.fields.lesson.filter(f=>f.visible);
-  let extraFields=visibleFields.filter(f=>opts['f_'+f.key]);
+  let extraFields=reportsPlanExtraFields().filter(f=>opts['f_'+f.key]);
   let colLabels=['Дата'];
   if(multi)colLabels.push('Группа');
   if(opts.num)colLabels.push('№ урока');
