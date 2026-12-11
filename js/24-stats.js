@@ -99,17 +99,72 @@ function statsAnimFlags(){
  v.headKey=head;v.bodyKey=body;
  return flags;
 }
-/* Числа «набегают» от нуля. В разметке уже стоит итоговое значение. */
+/* Дополнительные иконки раздела (в общем наборе их нет) */
+Object.assign(ICON_PATHS,{
+ stBook:'<path d="M4.5 5.5A1.5 1.5 0 0 1 6 4h13v14.5H6A1.5 1.5 0 0 0 4.5 20Z"/><path d="M4.5 20A1.5 1.5 0 0 1 6 18.5h13"/>',
+ stStar:'<path d="m12 4 2.4 5 5.4.7-4 3.8 1 5.4-4.8-2.6-4.8 2.6 1-5.4-4-3.8 5.4-.7Z"/>',
+ stUserX:'<circle cx="9.5" cy="8.5" r="3.5"/><path d="M3 19.5c.6-3.3 3-5 6.5-5 1.2 0 2.2.2 3.1.6M16.5 14l4.5 4.5M21 14l-4.5 4.5"/>',
+ stFlag:'<path d="M5.5 20V4.5M5.5 5h11l-2 3.5 2 3.5h-11"/>',
+ stCalendar:'<rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
+ stSort:'<path d="M4 7h10M4 12h7M4 17h4M17 6v12M14 15l3 3 3-3"/>'
+});
+function statsReduced(){return !!(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches)}
+/* Ползунок под активным пунктом переключателя плавно переезжает на новое место.
+   Страница перерисовывается целиком, поэтому прошлое положение хранится отдельно. */
+function statsPlaceThumbs(instant){
+ let mem=statsView().segPos||(statsView().segPos={});
+ document.querySelectorAll('.st-seg[data-seg]').forEach(seg=>{
+  let on=seg.querySelector('button.on'),thumb=seg.querySelector('.st-seg-thumb');
+  if(!on||!thumb)return;
+  let key=seg.dataset.seg,now={x:on.offsetLeft,w:on.offsetWidth},prev=mem[key];
+  let put=p=>{thumb.style.width=p.w+'px';thumb.style.transform='translateX('+p.x+'px)'};
+  if(!instant&&prev&&(prev.x!==now.x||prev.w!==now.w)&&!statsReduced()){
+   thumb.style.transition='none';put(prev);thumb.getBoundingClientRect();thumb.style.transition='';
+   requestAnimationFrame(()=>put(now));
+  }else put(now);
+  mem[key]=now;
+ });
+}
+/* Выпадающие списки в шапке: открываются и закрываются без перерисовки страницы */
+function statsPickClose(){
+ document.querySelectorAll('.st-pick.open').forEach(b=>{
+  b.classList.remove('open');
+  let t=b.querySelector('.st-pick-btn');if(t)t.setAttribute('aria-expanded','false');
+ });
+}
+function statsPickToggle(btn){
+ let box=btn.closest('.st-pick'),open=!box.classList.contains('open');
+ statsPickClose();
+ if(!open)return;
+ box.classList.add('open');btn.setAttribute('aria-expanded','true');
+ let menu=box.querySelector('.st-pick-menu'),on=menu.querySelector('.on');
+ if(on)menu.scrollTop=on.offsetTop-(menu.clientHeight-on.offsetHeight)/2;
+}
+if(!window._statsBound){
+ window._statsBound=true;
+ document.addEventListener('click',ev=>{if(!ev.target.closest('.st-pick'))statsPickClose()});
+ document.addEventListener('keydown',ev=>{if(ev.key==='Escape')statsPickClose()});
+ window.addEventListener('resize',()=>{if(document.querySelector('.stats-page'))statsPlaceThumbs(true)});
+}
+/* Числа «набегают» от нуля. В разметке уже стоит итоговое значение.
+   data-delay — задержка старта в миллисекундах (для чисел над столбиками). */
 function statsAfterRender(){
- if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+ statsPlaceThumbs(false);
+ if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>statsPlaceThumbs(true));
+ /* Если заметок больше, чем помещается, нижний край списка плавно затухает */
+ document.querySelectorAll('.st-note-list').forEach(l=>{
+  let upd=()=>l.classList.toggle('more',l.scrollHeight-l.scrollTop-l.clientHeight>8);
+  upd();l.addEventListener('scroll',upd,{passive:true});
+ });
+ if(statsReduced())return;
  document.querySelectorAll('.st-go [data-count]').forEach(el=>{
-  let to=+el.dataset.count,dec=+el.dataset.dec||0,suf=el.dataset.suffix||'',t0=null;
+  let to=+el.dataset.count,dec=+el.dataset.dec||0,suf=el.dataset.suffix||'',delay=+el.dataset.delay||0,t0=null;
   let show=x=>{el.textContent=(Math.round(x*Math.pow(10,dec))/Math.pow(10,dec))+suf};
   show(0);
   let step=t=>{
    if(!el.isConnected)return;
    if(t0===null)t0=t;
-   let k=Math.min(1,(t-t0)/900);
+   let k=Math.min(1,Math.max(0,(t-t0-delay)/900));
    show(to*(1-Math.pow(1-k,3)));
    if(k<1)requestAnimationFrame(step);
   };
@@ -121,16 +176,32 @@ function statNum(n,dec,suffix){
  let val=Math.round(n*Math.pow(10,dec||0))/Math.pow(10,dec||0);
  return '<span data-count="'+val+'" data-dec="'+(dec||0)+'" data-suffix="'+(suffix||'')+'">'+val+(suffix||'')+'</span>';
 }
-function mstat(n,t,i){return '<div class="mstat st-tile" style="--i:'+(i||0)+'"><div class="mv">'+n+'</div><div class="ml">'+t+'</div></div>'}
-function statsRing(pct,value,label,color,onclick){
+/* Плитка со сводным числом: цветной значок, крупное число, подпись */
+function statsTile(ic,n,label,color,i){
+ return '<div class="st-tile" style="--i:'+i+';--c:'+color+'"><span class="st-tile-ic">'+icon(ic)+'</span>'+
+  '<span class="st-tile-txt"><b class="st-tile-n">'+n+'</b><span class="st-tile-l">'+label+'</span></span></div>';
+}
+/* Кольцо с числом внутри. Не кликабельное: это просто показатель. */
+function statsRing(pct,value,label,color){
  let p=pct===null?0:Math.max(0,Math.min(100,pct));
- let tag=onclick?'button type="button" onclick="'+onclick+'"':'div';
- return '<'+tag+' class="st-ring'+(onclick?' click':'')+'"><span class="st-ring-pic"><svg viewBox="0 0 120 120" aria-hidden="true"><circle class="st-ring-bg" cx="60" cy="60" r="52"/>'+
+ return '<div class="st-ring" style="--rc:'+color+'"><span class="st-ring-pic"><svg viewBox="0 0 120 120" aria-hidden="true"><circle class="st-ring-bg" cx="60" cy="60" r="52"/>'+
   (p>0?'<circle class="st-ring-val" cx="60" cy="60" r="52" pathLength="100" style="stroke:'+color+';stroke-dasharray:'+p+' 100"/>':'')+
-  '</svg><span class="st-ring-num">'+value+'</span></span><span class="st-ring-label">'+label+'</span></'+(onclick?'button':'div')+'>';
+  '</svg><span class="st-ring-num">'+value+'</span></span><span class="st-ring-label">'+label+'</span></div>';
 }
 function statsSeg(items,current,key,cls){
- return '<div class="st-seg'+(cls?' '+cls:'')+'">'+items.map(o=>'<button type="button" class="'+(current===o[0]?'on':'')+'" aria-pressed="'+(current===o[0])+'" onclick="statsSet(\''+key+'\',\''+o[0]+'\')">'+o[1]+'</button>').join('')+'</div>';
+ return '<div class="st-seg'+(cls?' '+cls:'')+'" data-seg="'+key+'"><span class="st-seg-thumb" aria-hidden="true"></span>'+
+  items.map(o=>'<button type="button" class="'+(current===o[0]?'on':'')+'" aria-pressed="'+(current===o[0])+'" onclick="statsSet(\''+key+'\',\''+o[0]+'\')">'+o[1]+'</button>').join('')+'</div>';
+}
+/* Выпадающий список-«пилюля». items: [значение, подпись (уже экранированная)] или {g:'Заголовок группы'}. */
+function statsPick(key,label,ic,items,current){
+ let opts=items.filter(x=>Array.isArray(x));
+ let cur=opts.find(o=>String(o[0])===String(current))||opts[0];
+ if(!cur)return '';
+ return '<div class="st-pick"><button type="button" class="st-pick-btn" aria-haspopup="listbox" aria-expanded="false" aria-label="'+e(label)+'" onclick="statsPickToggle(this)">'+
+  icon(ic)+'<span class="st-pick-val">'+cur[1]+'</span><span class="st-pick-chev" aria-hidden="true"></span></button>'+
+  '<div class="st-pick-menu" role="listbox" aria-label="'+e(label)+'">'+items.map(o=>Array.isArray(o)
+   ?'<button type="button" role="option" class="'+(o===cur?'on':'')+'" aria-selected="'+(o===cur)+'" data-v="'+e(o[0])+'" onclick="statsSetFilter(\''+key+'\',this.dataset.v)">'+o[1]+'</button>'
+   :'<div class="st-pick-group">'+o.g+'</div>').join('')+'</div></div>';
 }
 
 function statsPage(){
@@ -149,11 +220,15 @@ function statsPage(){
  let hero='<div class="card st-hero'+(anim.head?' st-go':'')+'">'+
   '<div class="st-rings">'+
    statsRing(avgGrade===null?null:avgGrade/5*100,statNum(avgGrade,2),'Средняя оценка','var(--color-accent)')+
-   statsRing(attPct,statNum(attPct,1,'%'),'Посещаемость','var(--color-ok)',"showAttendanceBreakdown('"+scope+"','"+scopeId+"','"+r.from+"','"+r.to+"')")+
+   statsRing(attPct,statNum(attPct,1,'%'),'Посещаемость','var(--color-ok)')+
   '</div>'+
   '<div class="st-hero-side"><div class="st-tiles">'+
-   mstat(statNum(ls.length),'Уроков',0)+mstat(statNum(gradeVals.length),'Оценок',1)+mstat(statNum(absences),'Пропусков',2)+
-   mstat(statNum(behaviorCount),'Замечаний',3)+mstat(statNum(D.classes.length),'Классов',4)+mstat(statNum(activeStudents),'Учеников',5)+
+   statsTile('stBook',statNum(ls.length),'Уроков','var(--color-accent)',0)+
+   statsTile('stStar',statNum(gradeVals.length),'Оценок','#8b6cf0',1)+
+   statsTile('stUserX',statNum(absences),'Пропусков','var(--color-warn)',2)+
+   statsTile('stFlag',statNum(behaviorCount),'Замечаний','var(--color-bad)',3)+
+   statsTile('classes',statNum(D.classes.length),'Классов','#1fb5c9',4)+
+   statsTile('students',statNum(activeStudents),'Учеников','var(--color-ok)',5)+
   '</div>'+statsReadinessBar(ls)+'</div></div>';
 
  let tabs=statsSeg([['overview','Обзор'],['classes',S.tutorMode?'По ученикам':'Классы'],['students','Рейтинги']],v.tab,'tab','st-tabs');
@@ -170,39 +245,66 @@ function statsPage(){
 function statsFilterBar(){
  let f=S.statsFilter;
  let periods=[['all','Весь период'],['year','Учебный год']].concat((D.settings.quarters||[]).map(q=>[q.id,e(q.name)]),[['month','Месяц'],['custom','Свой период']]);
+ let who;
+ if(S.tutorMode){
+  who=statsPick('classId','Ученик','students',[['','Все ученики']].concat(tutorStudentsList().map(s=>[s.id,e(studentFio(s))])),f.classId);
+ }else{
+  let items=[['','Все классы']];
+  let cls=sortedClasses(D.classes.filter(c=>c.type!=='club')),clubs=sortedClasses(D.classes.filter(c=>c.type==='club'));
+  if(cls.length){items.push({g:'Классы'});cls.forEach(c=>items.push([c.id,e(c.name)]))}
+  if(clubs.length){items.push({g:'Кружки'});clubs.forEach(c=>items.push([c.id,e(c.name)]))}
+  who=statsPick('classId','Класс','classes',items,f.classId);
+ }
  return '<div class="st-filters">'+
-  '<select aria-label="Период" onchange="statsSetFilter(\'period\',this.value)">'+periods.map(o=>'<option value="'+o[0]+'"'+(f.period===o[0]?' selected':'')+'>'+o[1]+'</option>').join('')+'</select>'+
-  '<select aria-label="'+(S.tutorMode?'Ученик':'Класс')+'" onchange="statsSetFilter(\'classId\',this.value)">'+(S.tutorMode?'<option value="">Все ученики</option>'+tutorStudentsList().map(s=>'<option value="'+s.id+'"'+(f.classId===s.id?' selected':'')+'>'+e(studentFio(s))+'</option>').join(''):'<option value="">Все классы</option>'+classOptionsHtml(f.classId))+'</select>'+
-  (f.period==='custom'?'<input type="date" aria-label="С" value="'+e(f.from)+'" onchange="statsSetFilter(\'from\',this.value)"><input type="date" aria-label="По" value="'+e(f.to)+'" onchange="statsSetFilter(\'to\',this.value)">':'')+
+  statsPick('period','Период','stCalendar',periods,f.period)+who+
+  (f.period==='custom'?'<label class="st-date"><span>с</span><input type="date" aria-label="С" value="'+e(f.from)+'" onchange="statsSetFilter(\'from\',this.value)"></label><label class="st-date"><span>по</span><input type="date" aria-label="По" value="'+e(f.to)+'" onchange="statsSetFilter(\'to\',this.value)"></label>':'')+
   '</div>';
 }
+/* Готовность уроков: цветная полоса и под ней четыре чётко читаемых показателя */
 function statsReadinessBar(ls){
  if(!ls.length)return '';
  let parts=[['green','Заполнены','var(--color-ok)'],['blue','Подготовлены','var(--color-accent)'],['yellow','Частично','var(--color-warn)'],['red','Не подготовлены','var(--color-bad)']]
   .map(p=>({label:p[1],color:p[2],n:ls.filter(l=>lessonStatus(l)===p[0]).length}));
- return '<div class="st-ready"><div class="st-ready-bar">'+parts.filter(p=>p.n).map(p=>'<span style="flex:'+p.n+';background:'+p.color+'" title="'+p.label+': '+p.n+'"></span>').join('')+'</div>'+
-  '<div class="st-legend">'+parts.map(p=>'<span><i style="background:'+p.color+'"></i>'+p.label+' <b>'+p.n+'</b></span>').join('')+'</div></div>';
+ return '<div class="st-ready"><div class="st-ready-title">Готовность уроков</div>'+
+  '<div class="st-ready-bar">'+parts.filter(p=>p.n).map(p=>'<span style="flex:'+p.n+';background:'+p.color+'" title="'+p.label+': '+p.n+'"></span>').join('')+'</div>'+
+  '<div class="st-legend">'+parts.map(p=>'<div class="st-leg'+(p.n?'':' zero')+'" style="--c:'+p.color+'"><span class="st-leg-n"><i></i>'+p.n+'</span><span class="st-leg-l">'+p.label+'</span></div>').join('')+'</div></div>';
 }
+/* Распределение оценок: столбики «вырастают» с упругим отскоком, число едет на их верхушке и набегает от нуля,
+   по блеску проходит блик. Кнопка столбика открывает список «кому и когда». */
 function statsGradesCard(data){
  let max=Math.max(1,...data.map(d=>d.value));
- let cols=data.some(d=>d.value>0)?'<div class="st-columns">'+data.map((d,i)=>{
+ let total=data.reduce((s,d)=>s+d.value,0);
+ let cols=total>0?'<div class="st-columns">'+data.map((d,i)=>{
   let click=d.onclick&&d.value>0;
-  return '<'+(click?'button type="button" onclick="'+e(d.onclick)+'" title="Показать, кому и когда"':'div')+' class="st-col'+(click?' click':'')+'" style="--i:'+i+'">'+
-   '<span class="st-col-track"><span class="st-col-num">'+(d.value||'')+'</span><span class="st-col-bar" style="height:'+(d.value/max*100).toFixed(1)+'%;background:'+d.color+'"></span></span>'+
-   '<span class="st-col-label">'+e(d.label)+'</span></'+(click?'button':'div')+'>';
+  let pct=Math.round(d.value/total*100);
+  let delay=i*80;
+  let tip='Оценка «'+d.label+'»: '+d.value+' ('+pct+'%)'+(click?' — показать, кому и когда':'');
+  return '<'+(click?'button type="button" onclick="'+e(d.onclick)+'"':'div')+' class="st-col'+(click?' click':'')+(d.value?'':' zero')+'" style="--i:'+i+';--c:'+d.color+'" title="'+e(tip)+'">'+
+   '<span class="st-col-plot">'+
+    (d.value?'<span class="st-col-fill" style="height:'+(d.value/max*100).toFixed(1)+'%;animation-delay:'+(delay+120)+'ms">'+
+     '<span class="st-col-num" data-count="'+d.value+'" data-delay="'+(delay+280)+'" style="animation-delay:'+(delay+520)+'ms">'+d.value+'</span>'+
+     '<span class="st-col-bar" style="--shine:'+(delay+900)+'ms"></span></span>':'')+
+   '</span>'+
+   '<span class="st-col-label">'+e(d.label)+'</span>'+
+   '<span class="st-col-pct">'+(d.value?pct+'%':'')+'</span></'+(click?'button':'div')+'>';
  }).join('')+'</div>':'<div class="empty">За выбранный период оценок нет.</div>';
- return '<div class="card"><h2>Распределение оценок</h2>'+cols+'</div>';
+ return '<div class="card st-grades"><div class="st-card-head"><h2>Распределение оценок</h2>'+
+  (total>0?'<span class="st-pill">Всего <b data-count="'+total+'">'+total+'</b></span>':'')+'</div>'+cols+'</div>';
 }
+/* Заметки ассистента: всегда на виду, без раскрывающихся блоков */
 function statsAssistantCard(){
  let ch=ASSISTANT_CHARACTERS[assistantSettings().character]||ASSISTANT_CHARACTERS.dog;
  let notes=assistantStatsAnalysis();
  if(!notes.length)return '';
- return '<div class="card st-notes"><h2>'+ch.emoji+' Заметки ассистента</h2><div class="insight-list">'+notes.map((n,i)=>
-   '<details class="insight-item tone-'+n.tone+'" style="--i:'+i+'"'+(notes.length===1?' open':'')+'><summary><span class="insight-icon">'+(n.icon||'💡')+'</span><span class="st-note-title">'+n.title+'</span></summary>'+
-   '<div class="insight-body"><div class="insight-text">'+n.text+'</div>'+
-   (n.chips&&n.chips.length?'<div class="insight-chips">'+n.chips.map(c=>'<span class="chip-link" onclick="'+(c.kind==='class'?'openClass':'openStudentPage')+'(\''+c.id+'\')">'+(c.kind==='class'?'🏫 ':'🧑 ')+e(c.label)+'</span>').join('')+'</div>':'')+
-   '</div></details>').join('')+
-  '</div></div>';
+ return '<div class="card st-notes"><div class="st-card-head"><span class="st-card-ic">'+ch.emoji+'</span><h2>Заметки ассистента</h2></div>'+
+  '<div class="st-note-list'+(notes.length===1?' one':'')+'">'+notes.map((n,i)=>{
+   let chips=n.chips&&n.chips.length;
+   return '<div class="st-note tone-'+n.tone+'" style="--i:'+i+'"><span class="st-note-ic">'+(n.icon||'💡')+'</span>'+
+    '<div class="st-note-main"><div class="st-note-title">'+n.title+'</div>'+
+    '<div class="st-note-text'+(chips?' clamp':'')+'">'+n.text+'</div>'+
+    (chips?'<div class="st-chips">'+n.chips.map(c=>'<button type="button" class="st-chip" onclick="'+(c.kind==='class'?'openClass':'openStudentPage')+'(\''+c.id+'\')">'+(c.kind==='class'?'🏫 ':'🧑 ')+e(c.label)+'</button>').join('')+'</div>':'')+
+    '</div></div>';
+  }).join('')+'</div></div>';
 }
 function statsClassesCard(){
   let f=S.statsFilter,r=periodRange();
@@ -248,7 +350,7 @@ function statsClassesCard(){
   }).join('');
   return '<div class="card"><div class="st-bar-head">'+
    statsSeg(Object.keys(metrics).map(k=>[k,metrics[k].label]),v.metric,'metric')+
-   '<div class="st-sort"><select class="sort-select" aria-label="Сортировка" onchange="statsSetFilter(\'sortClasses\',this.value)"><option value="name"'+(byValue?'':' selected')+'>По алфавиту</option><option value="value"'+(byValue?' selected':'')+'>По значению</option></select>'+
+   '<div class="st-sort">'+statsPick('sortClasses','Сортировка','stSort',[['name','По алфавиту'],['value','По значению']],byValue?'value':'name')+
    '<button type="button" class="sort-dir-btn" aria-label="Направление сортировки" onclick="statsSetFilter(\'sortDirClasses\',S.statsFilter.sortDirClasses===\'asc\'?\'desc\':\'asc\')">'+icon(f2.sortDirClasses==='asc'?'arrowUp':'arrowDown')+'</button></div></div>'+
    (rows.length?'<div class="st-rows">'+list+'</div>':'<div class="empty">'+(S.tutorMode?'Учеников пока нет.':'Классов пока нет.')+'</div>')+'</div>';
 }
