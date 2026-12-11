@@ -59,7 +59,7 @@ function confirmDuplicateLesson(sourceId){
 }
 
 /* ===================== ПЕЧАТЬ / PDF / КОПИРОВАНИЕ ===================== */
-/* Окно печати и шаблоны оформления — в 13a-print-templates.js */
+/* Редактор печати — в 13b-print-editor.js, шаблоны — в 13a-print-templates.js */
 function teacherSurname(){let n=(D.settings.teacherName||'').trim();return n?n.split(/\s+/)[0]:''}
 function printDocTitle(subjects,fallback){
  let ts=teacherSurname();
