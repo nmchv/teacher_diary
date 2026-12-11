@@ -83,6 +83,7 @@ function render(){
   main.innerHTML=page();
   if(main._view!==S.view){main.scrollTop=0;main._view=S.view}
   initAutosize();
+  if(S.view==='stats')statsAfterRender();
   if(S.view==='planning'&&!S.tutorMode)planAfterRender();
   if(S.lessonModal)renderLessonModal();
   if(S.view==='home')startClockTicker();
