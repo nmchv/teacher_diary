@@ -2,10 +2,54 @@
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
 const e=x=>String(x??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
 const nl2br=x=>e(x).replace(/\n/g,'<br>');
+/* ---- форматированный текст ----
+   Всё, что выводится как HTML, проходит через sanitizeHtml: остаются только теги
+   форматирования и никаких атрибутов, кроме проверенных адреса ссылки и картинки.
+   Значение без таких тегов — обычный текст. */
+const RICH_TAGS=new Set(['b','strong','i','em','u','s','strike','br','div','p','ul','ol','li','span','a','img',
+ 'h1','h2','h3','h4','h5','h6','blockquote','pre','code','sub','sup','mark','hr','table','thead','tbody','tr','td','th']);
+const RICH_RE=new RegExp('<\\/?(?:'+[...RICH_TAGS,'font'].join('|')+')(?=[\\s\\/>])[^>]*>','i');
+const DROP_TAGS=new Set(['script','style','iframe','object','embed','template','noscript','svg','math','title','textarea','select']);
+const VOID_TAGS=new Set(['br','hr','img']);
+const SAFE_HREF=/^(https?:|mailto:|tel:)/i;
+const SAFE_SRC=/^(https?:|data:image\/(png|jpe?g|gif|webp);)/i;
+const isRich=v=>RICH_RE.test(String(v??''));
+function sanitizeHtml(html){
+ const doc=new DOMParser().parseFromString('<body>'+String(html??''),'text/html');
+ const walk=(node,depth)=>{
+  let out='';
+  node.childNodes.forEach(ch=>{
+   if(ch.nodeType===3){out+=e(ch.nodeValue);return}
+   if(ch.nodeType!==1)return;
+   let tag=ch.localName;
+   if(DROP_TAGS.has(tag))return;
+   if(depth>40){out+=e(ch.textContent);return}
+   if(tag==='section'||tag==='article')tag='div';
+   if(tag==='img'){
+    let src=ch.getAttribute('src')||'';
+    if(SAFE_SRC.test(src))out+='<img src="'+e(src)+'">';
+   }else if(VOID_TAGS.has(tag))out+='<'+tag+'>';
+   else if(tag==='a'){
+    let href=ch.getAttribute('href')||'',inner=walk(ch,depth+1);
+    out+=SAFE_HREF.test(href)?'<a href="'+e(href)+'" target="_blank" rel="noopener noreferrer">'+inner+'</a>':inner;
+   }
+   else if(RICH_TAGS.has(tag))out+='<'+tag+'>'+walk(ch,depth+1)+'</'+tag+'>';
+   else out+=walk(ch,depth+1);
+  });
+  return out;
+ };
+ return walk(doc.body,0);
+}
 function richTextView(val){
  if(!val)return'';
- if(/<[a-z][^>]*>/i.test(val))return val;
- return nl2br(val);
+ return isRich(val)?sanitizeHtml(val):nl2br(val);
+}
+/* Тот же текст без разметки — для копирования и текстовых отчётов. */
+function richPlain(val){
+ let s=String(val??'');
+ if(!isRich(s))return s;
+ let doc=new DOMParser().parseFromString('<body>'+sanitizeHtml(s).replace(/<br>|<\/(div|p|li|tr|h[1-6])>/g,'$&\n').replace(/<\/t[dh]>/g,'$& '),'text/html');
+ return doc.body.textContent.replace(/ /g,' ').replace(/\n{2,}/g,'\n').trim();
 }
 const C=i=>D.classes.find(x=>x.id===i);
 function parseClassName(name){
@@ -61,7 +105,8 @@ const M=i=>D.materials.find(x=>x.id===i);
 function fmtDate(x){if(!x)return'—';let d=new Date(x+'T12:00:00');if(isNaN(d))return'—';return String(d.getDate()).padStart(2,'0')+'.'+String(d.getMonth()+1).padStart(2,'0')+'.'+d.getFullYear()}
 function fmtDateShort(x){let d=new Date(x+'T12:00:00');return String(d.getDate()).padStart(2,'0')+'.'+String(d.getMonth()+1).padStart(2,'0')}
 function age(x){if(!x)return'—';let b=new Date(x+'T12:00:00'),n=new Date(),a=n.getFullYear()-b.getFullYear();if(n.getMonth()<b.getMonth()||(n.getMonth()==b.getMonth()&&n.getDate()<b.getDate()))a--;return a>=0&&a<130?a:'—'}
-function toISO(d){return d.toISOString().slice(0,10)}
+/* Дата по местному времени устройства (не по UTC). */
+function toISO(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
 function mondayOf(dateStr){let d=new Date(dateStr+'T12:00:00');let day=d.getDay();let diff=(day===0?-6:1-day);d.setDate(d.getDate()+diff);return toISO(d)}
 function addDays(dateStr,n){let d=new Date(dateStr+'T12:00:00');d.setDate(d.getDate()+n);return toISO(d)}
 function weekDates(monday){return (D.settings.showSaturday?[0,1,2,3,4,5]:[0,1,2,3,4]).map(i=>addDays(monday,i))}

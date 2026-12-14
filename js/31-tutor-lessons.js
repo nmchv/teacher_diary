@@ -24,7 +24,7 @@ openDuplicateLesson=function(id){if(!S.tutorMode)return _school.openDuplicateLes
 openClass=function(id){if(S.tutorMode&&P(id)){openStudentPage(id);return}return _school.openClass(id)};
 
 /* ---- форма нового урока ---- */
-function tutorStudentOptions(sel){return tutorStudentsList().map(s=>'<option value="'+s.id+'"'+(s.id===sel?' selected':'')+'>'+e(studentFioPlain(s))+'</option>').join('')}
+function tutorStudentOptions(sel){let list=tutorStudentsList(),cur=sel&&P(sel);if(cur&&!list.some(s=>s.id===sel))list=list.concat(cur);return list.map(s=>'<option value="'+s.id+'"'+(s.id===sel?' selected':'')+'>'+e(studentFioPlain(s))+'</option>').join('')}
 function tutorDurationChips(prefix){
   return '<div class="tu-chips" role="group" aria-label="Длительность">'+[45,60,90,120].map(m=>'<button type="button" class="tu-chip" data-dur="'+m+'" onclick="tutorSetDuration(\''+prefix+'\','+m+')">'+(m<60?m+' мин':m%60?Math.floor(m/60)+',5 ч':(m/60)+' ч')+'</button>').join('')+'</div>';
 }
@@ -254,6 +254,7 @@ const _saveLessonEdit=saveLessonEdit;
 saveLessonEdit=function(){
   let d=S.lessonModal&&S.lessonModal.draft;
   if(!(S.tutorMode&&d&&d.tutor))return _saveLessonEdit();
+  if(lessonEditBlocked(d))return;
   tutorReadDraft(d);
   if(!d.date||!d.startTime){alert('Укажите дату и время начала.');return}
   if(!d.endTime||timeToMin(d.endTime)<=timeToMin(d.startTime))d.endTime=addMinStr(d.startTime,tutorSettings().duration);

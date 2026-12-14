@@ -1,15 +1,75 @@
 /* ===================== ЗАПУСК ===================== */
-console.log('Дневник учителя — версия 4.1.7');
-loadData();
-planDefaults();
-S.tutorMode=!!D.settings.tutorMode;
-tutorMigrate();
-syncTutorHeader();
-if(typeof TeacherDiaryTheme!=='undefined'&&D&&D.settings&&TeacherDiaryTheme.themes.indexOf(D.settings.colorMode)!==-1){
-  TeacherDiaryTheme.set(D.settings.colorMode,false);
+console.log('Дневник учителя — версия 4.2.0');
+
+/* Место для подключения к БД. Сейчас данные лежат в этом браузере, ждать нечего.
+   Функция может быть асинхронной: экран загрузки дождётся её. Ошибка покажет экран сбоя. */
+async function connectStorage(){}
+/* Место для входа в аккаунт: здесь же можно показать форму и дождаться пользователя. */
+async function signIn(){}
+
+function loadDiary(){
+ loadData();
+ planDefaults();
+ S.tutorMode=!!D.settings.tutorMode;
+ tutorMigrate();
 }
-initWeather();
-purgeOldArchivedLessons();
-repairMissingLessonTimes();
-render();
-initAssistant();
+function showDiary(){
+ syncTutorHeader();
+ if(typeof TeacherDiaryTheme!=='undefined'&&TeacherDiaryTheme.themes.indexOf(D.settings.colorMode)!==-1){
+  TeacherDiaryTheme.set(D.settings.colorMode,false);
+ }
+ purgeOldArchivedLessons();
+ repairMissingLessonTimes();
+ render();
+ initWeather();
+ initAssistant();
+}
+
+function downloadRawData(){
+ let url=URL.createObjectURL(new Blob([localStorage.getItem(LS_KEY)||''],{type:'application/json'}));
+ let a=document.createElement('a');a.href=url;a.download='Дневник-учителя-повреждённые-данные-'+toISO(new Date())+'.json';a.click();
+ setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+function startEmpty(){
+ if(!confirm('Начать с пустым дневником? Повреждённые данные останутся в браузере отдельной копией, но лучше сначала скачать их.'))return;
+ try{
+  localStorage.setItem(LS_KEY+'_corrupted_'+Date.now(),localStorage.getItem(LS_KEY));
+  localStorage.removeItem(LS_KEY);
+ }catch(err){
+  if(!confirm('Сохранить отдельную копию не удалось. Всё равно удалить повреждённые данные?'))return;
+  localStorage.removeItem(LS_KEY);
+ }
+ location.reload();
+}
+function showBootError(err){
+ console.warn('Ошибка запуска:',err);
+ let reload={label:'Обновить страницу',run:()=>location.reload(),primary:true};
+ if(err instanceof DataCorruptError){
+  Boot.fail('Сохранённые данные повреждены','Мы ничего не меняли и не удаляли. Скачайте данные, чтобы не потерять их, а затем можно начать с пустым дневником и восстановить резервную копию.',
+   [{label:'Скачать данные',run:downloadRawData,primary:true},{label:'Начать с пустым',run:startEmpty}]);
+ }else{
+  Boot.fail('Не удалось загрузить дневник','Ваши данные не удалялись. Обновите страницу. Если не поможет, напишите администратору: t.me/a_nemichev',[reload]);
+ }
+}
+
+/* Дневник открыт в двух вкладках: подхватываем сохранённое в другой, чтобы не затереть. */
+window.addEventListener('storage',ev=>{
+ if(!D||ev.key!==LS_KEY||!ev.newValue||!document.documentElement.dataset.ready)return;
+ const prev=D,editing=S.lessonModal&&S.lessonModal.mode==='edit';
+ const editedBefore=editing&&JSON.stringify(L(S.lessonModal.draft.id));
+ try{D=JSON.parse(ev.newValue);normalizeData();planDefaults()}
+ catch(err){D=prev;console.warn(err);return}
+ if(editing&&editedBefore!==JSON.stringify(L(S.lessonModal.draft.id)))S.lessonModal.externalChange=true;
+ if(S.view==='class'&&!C(S.classId)||S.view==='student'&&!P(S.studentId))S.view='home';
+ /* открытое окно не перерисовываем, чтобы не потерять набранное */
+ const modal=S.lessonModal;S.lessonModal=null;
+ render();
+ S.lessonModal=modal;
+});
+
+Boot.run([
+ {text:'Подключаемся…',run:connectStorage},
+ {text:'Проверяем вход…',run:signIn},
+ {text:'Загружаем данные…',run:loadDiary},
+ {text:'Открываем дневник…',run:showDiary}
+]).catch(showBootError);

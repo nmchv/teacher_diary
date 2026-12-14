@@ -1196,3 +1196,5 @@ html.dark .wk-avatar,html.dark .wk-ext{color:hsl(var(--h) 85% 76%)}
  .wk-docs{grid-template-columns:minmax(0,1fr)}
 }
 @media(prefers-reduced-motion:reduce){.wk-live{animation:none}.wk-tile,.wk-item{transition:none}.wk-tile:hover,.wk-item:hover{transform:none}}
+
+.val img,.richtext-edit img{max-width:100%;height:auto}

@@ -673,7 +673,7 @@ function planAddMaterial(ktpId,classId,mid){
 }
 async function planUploadFiles(ktpId,classId,input){
   for(let f of input.files){
-    let mid=uid();await fileStorePut(mid,f);
+    let mid=uid();if(!await fileStoreTryPut(mid,f))break;
     D.materials.push({id:mid,filename:f.name,category:C(classId)?C(classId).name:'Без категории',mimeType:f.type,size:f.size,createdAt:new Date().toISOString()});
     planAddMaterial(ktpId,classId,mid);
   }

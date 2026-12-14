@@ -14,14 +14,38 @@ function defaultData(){
    fields:{student:STUDENT_FIELDS_DEFAULT(),class:CLASS_FIELDS_DEFAULT(),lesson:LESSON_FIELDS_DEFAULT(),colleague:COLLEAGUE_FIELDS_DEFAULT()}}};
 }
 let D=null;
+/* Сохранённые данные не читаются. Приложение в этом случае ничего не записывает,
+   пока пользователь сам не решит, что делать (см. 27-init.js). */
+class DataCorruptError extends Error{}
+const isObj=v=>!!v&&typeof v==='object'&&!Array.isArray(v);
+
 function loadData(){
  let raw=localStorage.getItem(LS_KEY);
- if(raw){try{D=JSON.parse(raw)}catch(e){D=defaultData()}}
- else{
-  D=defaultData();
-  migrateFromV2();
- }
- if(!D.settings)D.settings={academicYear:'2026–2027',fields:{student:STUDENT_FIELDS_DEFAULT(),class:CLASS_FIELDS_DEFAULT(),lesson:LESSON_FIELDS_DEFAULT(),colleague:COLLEAGUE_FIELDS_DEFAULT()}};
+ if(!raw){D=defaultData();migrateFromV2();normalizeData();return}
+ try{
+  let parsed=JSON.parse(raw);
+  if(!isObj(parsed))throw new Error('не объект');
+  D=parsed;normalizeData();
+ }catch(err){D=null;throw new DataCorruptError(err.message)}
+}
+
+/* Приводит D к актуальной структуре: и при запуске, и после импорта,
+   и после изменений из другой вкладки. */
+function normalizeData(){
+ const def=defaultData();
+ ['classes','students','lessons','materials','scheduleBlocks','lessonTemplates','announcements','meetings','workTasks','colleagues','documents','todos'].forEach(k=>{
+  D[k]=Array.isArray(D[k])?D[k].filter(isObj):[];
+ });
+ if(!isObj(D.settings))D.settings={};
+ Object.keys(def.settings).forEach(k=>{if(D.settings[k]===undefined&&k!=='assistant'&&k!=='planSettings')D.settings[k]=def.settings[k]});
+ if(!isObj(D.settings.fields))D.settings.fields=def.settings.fields;
+ Object.keys(def.settings.fields).forEach(k=>{if(!Array.isArray(D.settings.fields[k]))D.settings.fields[k]=def.settings.fields[k]});
+ D.students.forEach(s=>{if(!isObj(s.customFields))s.customFields={}});
+ D.classes.forEach(c=>{if(!isObj(c.customFields))c.customFields={}});
+ D.lessons.forEach(l=>{
+  ['customFields','attendance','grades'].forEach(k=>{if(!isObj(l[k]))l[k]={}});
+  if(!Array.isArray(l.materialIds))l.materialIds=[];
+ });
  if(!D.materials)D.materials=[];
  if(!D.scheduleBlocks)D.scheduleBlocks=[];
  if(!D.lessonTemplates)D.lessonTemplates=[];
@@ -79,8 +103,63 @@ if(!D.settings.assistant)D.settings.assistant={enabled:true,character:'dog',freq
   if(!D.federalKtp)D.federalKtp=[];
   if(!D.planCalendar)D.planCalendar={};
   if(!D.settings.planSettings)D.settings.planSettings={academicYear:D.settings.academicYear,visible:{materials:true,note:true},widths:{num:56,date:130,topic:300,materials:200,note:220}};
+ decodeStoredEntities();
+ scrubFixedFormats();
 }
-function save(){if(typeof ktpSync==='function')ktpSync();if(typeof tutorNormalize==='function')tutorNormalize();localStorage.setItem(LS_KEY,JSON.stringify(D))}
+
+/* Прежние версии сохраняли «&», «<» и «>» в больших полях как &amp; &lt; &gt;,
+   и так они и показывались на экране. Один раз возвращаем обычные символы. */
+function decodeStoredEntities(){
+ if(D.settings.textVersion>=1)return;
+ const names={amp:'&',lt:'<',gt:'>',nbsp:' '};
+ const dec=v=>{
+  if(typeof v!=='string'||isRich(v))return v;
+  for(let i=0;i<5&&/&(amp|lt|gt|nbsp);/.test(v);i++)v=v.replace(/&(amp|lt|gt|nbsp);/g,(m,n)=>names[n]);
+  return v;
+ };
+ const fix=(obj,entity)=>{if(isObj(obj))D.settings.fields[entity].filter(f=>f.type==='longtext').forEach(f=>{if(obj[f.key])obj[f.key]=dec(obj[f.key])})};
+ D.lessons.forEach(l=>{fix(l.customFields,'lesson');if(l.announcementText)l.announcementText=dec(l.announcementText)});
+ D.lessonTemplates.forEach(t=>fix(t.fields,'lesson'));
+ D.students.forEach(s=>fix(s.customFields,'student'));
+ D.classes.forEach(c=>fix(c.customFields,'class'));
+ D.colleagues.forEach(c=>fix(c.customFields,'colleague'));
+ D.announcements.forEach(a=>{if(a.text)a.text=dec(a.text)});
+ D.settings.textVersion=1;
+}
+
+/* Поля с заранее известным форматом: посторонние значения (например, из чужого
+   файла) убираются, чтобы они не попали в разметку. */
+function scrubFixedFormats(){
+ const unsafe=v=>typeof v==='string'&&/["'<>]/.test(v);
+ D.lessons.forEach(l=>{
+  ['date','startTime','endTime'].forEach(k=>{if(unsafe(l[k]))l[k]=''});
+  if(typeof l.date!=='string')l.date='';
+  if(l.manualStatus&&!['red','yellow','blue','green'].includes(l.manualStatus))l.manualStatus=null;
+  Object.keys(l.attendance).forEach(id=>{if(l.attendance[id]!=='+'&&l.attendance[id]!=='н')delete l.attendance[id]});
+ });
+ D.students.forEach(s=>{let i=s.tutorInfo;if(isObj(i)&&i.color&&!/^#[0-9a-f]{3,8}$/i.test(i.color))delete i.color});
+}
+
+/* Возвращает false, если записать не удалось (например, кончилось место). */
+let unsavedChanges=false;
+function save(){
+ if(!D)return false;
+ if(typeof ktpSync==='function')ktpSync();
+ if(typeof tutorNormalize==='function')tutorNormalize();
+ try{localStorage.setItem(LS_KEY,JSON.stringify(D))}
+ catch(err){console.warn('Не удалось сохранить данные:',err);unsavedChanges=true;showSaveError();return false}
+ if(unsavedChanges){unsavedChanges=false;hideSaveError()}
+ return true;
+}
+function showSaveError(){
+ if(document.getElementById('save-error'))return;
+ let box=document.createElement('div');box.id='save-error';box.className='save-error';box.setAttribute('role','alert');
+ box.innerHTML='<span><b>Изменения не сохранены:</b> в браузере не осталось места или запись запрещена. Скачайте резервную копию, пока вкладка открыта.</span>'+
+  '<button type="button" class="primary" onclick="doBackup()">Скачать копию</button>';
+ document.body.appendChild(box);
+}
+function hideSaveError(){let box=document.getElementById('save-error');if(box)box.remove()}
+window.addEventListener('beforeunload',ev=>{if(unsavedChanges){ev.preventDefault();ev.returnValue=''}});
 
 function migrateFromV2(){
  try{

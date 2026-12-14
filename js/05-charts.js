@@ -96,7 +96,9 @@ function gradeDistData(vals,scope,scopeId,from,to){
  let scale=(D.settings.gradeScale&&D.settings.gradeScale.length)?D.settings.gradeScale:GRADE_OPTIONS_DEFAULT;
  let counts={};
  vals.forEach(v=>{counts[v]=(counts[v]||0)+1});
- let mk=scope?(v=>"showGradeBreakdown('"+scope+"','"+(scopeId||'')+"','"+String(v).replace(/'/g,"\\'")+"','"+(from||'')+"','"+(to||'')+"')"):null;
+ /* оценка — произвольный текст: в обработчик попадает только в закодированном виде */
+ let arg=v=>"decodeURIComponent('"+encodeURIComponent(v).replace(/'/g,'%27')+"')";
+ let mk=scope?(v=>"showGradeBreakdown('"+scope+"','"+(scopeId||'')+"',"+arg(v)+",'"+(from||'')+"','"+(to||'')+"')"):null;
  let bars=scale.map(v=>({label:v,value:counts[v]||0,color:gradeBarColor(v),onclick:mk?mk(v):null}));
  Object.keys(counts).forEach(v=>{if(!scale.includes(v))bars.push({label:v,value:counts[v],color:'#999',onclick:mk?mk(v):null})});
  return bars;
@@ -119,7 +121,7 @@ function gradeBreakdownRows(scope,scopeId,gradeValue,from,to){
 }
 function showGradeBreakdown(scope,scopeId,gradeValue,from,to){
  let rows=gradeBreakdownRows(scope,scopeId,gradeValue,from,to);
- setModalHtml('Оценка «'+gradeValue+'» — кому и когда',
+ setModalHtml('Оценка «'+e(gradeValue)+'» — кому и когда',
   rows.length?'<table class="table"><tr><th>Дата</th><th>Класс</th><th>Ученик</th><th>Урок</th><th>Коммент.</th></tr>'+
    rows.map(r=>'<tr class="click" onclick="closeModal();openLessonModal(\''+r.lessonId+'\')"><td>'+fmtDate(r.date)+'</td><td>'+e(r.cls?r.cls.name:'—')+'</td><td>'+(r.student?studentFio(r.student):'—')+'</td><td>'+e(r.topic||'(без темы)')+'</td><td class="muted">'+e(r.comment||'')+'</td></tr>').join('')+'</table>'
   :'<div class="empty">За выбранный период таких оценок не найдено.</div>');

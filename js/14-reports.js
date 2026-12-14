@@ -320,7 +320,7 @@ function copyLessonResultsText(id){
   let grades=l.grades||{};
   let lines=[];
   lines.push('Урок: '+(l.topic||'(без темы)')+' — '+(S.tutorMode?(student?studentFio(student):'—'):(cls?cls.name:'—'))+', '+fmtDate(l.date));
- if(lessonField(l,'planText'))lines.push('Задания/план: '+lessonField(l,'planText'));
+ if(lessonField(l,'planText'))lines.push('Задания/план: '+richPlain(lessonField(l,'planText')));
  D.settings.fields.lesson.filter(f=>f.visible&&!LESSON_KNOWN_KEYS.includes(f.key)).forEach(f=>{let v=lessonField(l,f.key);if(v)lines.push(f.label+': '+v)});
  lines.push('');lines.push('Результаты:');
  let any=false;

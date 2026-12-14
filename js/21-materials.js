@@ -65,7 +65,7 @@ function saveLinkMaterial(){
 async function uploadToLibrary(input){
  for(let f of input.files){
   let mid=uid();
-  await fileStorePut(mid,f);
+  if(!await fileStoreTryPut(mid,f))break;
   D.materials.push({id:mid,filename:f.name,category:'Без категории',gradeNumber:null,mimeType:f.type,size:f.size,createdAt:new Date().toISOString()});
  }
  save();render();

@@ -353,7 +353,7 @@ function classFieldSectionHtml(f,val){
   if(!col)return'';
   return '<h3>'+e(f.label)+'</h3><div class="val"><span class="click" onclick="openColleagueCard(\''+col.id+'\')">'+colleagueFio(col)+(colleagueField(col,'position')?' · '+e(colleagueField(col,'position')):'')+' →</span></div>';
  }
- return section(f.label,customFieldView(f,val));
+ return section(e(f.label),customFieldView(f,val));
 }
 function classInfoTab(c,cf){
  return '<div class="card field-view"><h2>Карточка класса</h2><div class="grid"><div><b>Название</b><br>'+e(c.name)+'</div><div><b>Предмет</b><br>'+e(c.subject)+'</div><div><b>Учебный год</b><br>'+e(c.academicYear)+'</div></div>'+

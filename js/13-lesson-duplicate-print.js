@@ -143,7 +143,7 @@ function openPrintStudent(id){
  let body='<h1>'+studentFio(s)+'</h1><p class="muted">'+e(studentClassNames(s))+(opts.birth?' · дата рождения: '+fmtDate(s.customFields.birthDate):'')+'</p>'+
   (opts.summary?'<p>Средняя оценка: <b>'+round2(st.avgGrade)+'</b> &nbsp;·&nbsp; Посещаемость: <b>'+(st.attendancePct===null?'—':st.attendancePct+'%')+'</b> &nbsp;·&nbsp; Пропусков: <b>'+st.absences+'</b>'+(opts.behavior?' &nbsp;·&nbsp; Заметок о поведении: <b>'+st.behaviorCount+'</b>':'')+'</p>':'')+
   (opts.chart?'<h3>Динамика оценок</h3>'+svgPrintTrendChart(trendPoints,{width:560,height:170}):'')+
-  sf.map(f=>section(f.label,customFieldView(f,s.customFields[f.key]))).join('')+
+  sf.map(f=>section(e(f.label),customFieldView(f,s.customFields[f.key]))).join('')+
   '<h3>История оценок'+(opts.attendance?' и посещаемости':'')+'</h3><table><tr><th>Дата</th>'+(opts.topic?'<th>Тема</th>':'')+'<th>Оценка</th>'+(opts.comments?'<th>Комментарий</th>':'')+(opts.attendance?'<th>Присутствие</th>':'')+(opts.behavior?'<th>Заметка о поведении</th>':'')+'</tr>'+(rows||'<tr><td colspan="'+colCount+'" class="muted">Нет данных</td></tr>')+'</table>';
  openPrintWindow(printDocTitle(studentClassObjs(s).map(c=>c.subject),'Табель'),body);
  closeModal();

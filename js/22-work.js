@@ -70,7 +70,7 @@ function workDocumentRow(d){
 async function uploadDocument(input){
  for(let f of input.files){
   let did=uid();
-  await fileStorePut(did,f);
+  if(!await fileStoreTryPut(did,f))break;
   D.documents.push({id:did,filename:f.name,category:'Без категории',mimeType:f.type,size:f.size,createdAt:new Date().toISOString()});
  }
  save();render();
@@ -246,7 +246,7 @@ function colleagueSearchText(c){
  return parts.join(' ');
 }
 function colleagueField(c,key){return (c.customFields&&c.customFields[key])||''}
-function hi(text,q){if(!q)return text;let r=new RegExp('('+String(q).replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+')','gi');return String(text).replace(r,'<mark>$1</mark>')}
+function hi(text,q){if(!q)return text;let r=new RegExp('('+String(q).replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+')','gi');return String(text).split(/(<[^>]*>|&#?\w+;)/).map((part,i)=>i%2?part:part.replace(r,'<mark>$1</mark>')).join('')}
 function colleagueFormFields(c){
  let cf=D.settings.fields.colleague.filter(f=>f.visible);
  return cf.map(f=>'<label>'+e(f.label)+'</label>'+customFieldInput('clf_'+f.key,f,c.customFields?c.customFields[f.key]:''));
@@ -328,7 +328,7 @@ function openColleagueCard(id){
  let c=D.colleagues.find(x=>x.id===id);
  if(!c)return;
  let cf=D.settings.fields.colleague.filter(f=>f.visible);
- let body='<div class="field-view">'+(cf.map(f=>f.type==='colleagueLink'?'':section(f.label,customFieldView(f,c.customFields[f.key]))).join('')||'<div class="muted small">Дополнительных данных пока нет.</div>')+'</div>'+
+ let body='<div class="field-view">'+(cf.map(f=>f.type==='colleagueLink'?'':section(e(f.label),customFieldView(f,c.customFields[f.key]))).join('')||'<div class="muted small">Дополнительных данных пока нет.</div>')+'</div>'+
   '<div class="toolbar" style="margin-top:14px">'+editTextBtn('openEditColleague(\''+id+'\')','Редактировать','primary')+'<button onclick="closeModal()">Закрыть</button></div>';
  setModalHtml(colleagueFio(c),body);
 }

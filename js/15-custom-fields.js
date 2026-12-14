@@ -12,7 +12,7 @@ function richExec(domId,cmd){let el=document.getElementById(domId);if(!el)return
 function customFieldInput(domId,f,val){
  val=val===undefined||val===null?'':val;
  if(f.type==='longtext'){
-  let content=/<[a-z][^>]*>/i.test(val)?val:nl2br(val);
+  let content=richTextView(val);
   return '<div class="richtext-wrap">'+richToolbarHtml(domId)+'<div id="'+domId+'" class="richtext-edit" contenteditable="true">'+content+'</div></div>';
  }
  if(f.type==='number')return '<input id="'+domId+'" type="number" value="'+e(val)+'">';
@@ -24,7 +24,12 @@ function customFieldInput(domId,f,val){
 }
 function readFieldValue(f,el){
  if(!el)return'';
- if(f.type==='longtext'){let h=el.innerHTML;return (h==='<br>'||h==='<div><br></div>')?'':h}
+ if(f.type==='longtext'){
+  let h=sanitizeHtml(el.innerHTML);
+  if(h==='<br>'||h==='<div><br></div>')return'';
+  if(isRich(h))return h;
+  return new DOMParser().parseFromString('<body>'+h,'text/html').body.textContent.replace(/\u00a0/g,' ');
+ }
  return el.value;
 }
 function customFieldView(f,val){

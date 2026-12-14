@@ -1,0 +1,208 @@
+/* Регрессионные проверки. Запуск: node tests/regression.js */
+const {chromium}=require('playwright');
+const fs=require('fs'),path=require('path'),assert=require('assert');
+const ROOT=path.join(__dirname,'..');
+const TYPES={'.js':'application/javascript','.css':'text/css','.html':'text/html; charset=utf-8','.json':'application/json','.svg':'image/svg+xml'};
+
+let browser;
+/* Свежий профиль на каждую проверку. Внешние запросы блокируются. */
+async function open({before,ready=true}={}){
+ const ctx=await browser.newContext({timezoneId:'Europe/Moscow',acceptDownloads:true});
+ await ctx.route('**/*',route=>{
+  const u=new URL(route.request().url());
+  if(u.protocol==='data:'||u.protocol==='blob:')return route.continue();
+  if(u.host!=='app.test')return route.abort();
+  let p=decodeURIComponent(u.pathname);if(p.endsWith('/'))p+='index.html';
+  const file=path.join(ROOT,p);
+  return fs.existsSync(file)?route.fulfill({body:fs.readFileSync(file),contentType:TYPES[path.extname(file)]||'application/octet-stream'}):route.fulfill({status:404,body:''});
+ });
+ if(before)await ctx.addInitScript(before);
+ const page=await ctx.newPage();
+ const errors=[],dialogs=[];
+ page.on('pageerror',err=>errors.push(err.message));
+ page.on('dialog',d=>{dialogs.push(d.message());d.accept().catch(()=>{})});
+ await page.goto('http://app.test/');
+ if(ready)await page.waitForSelector('html[data-ready]');
+ return {ctx,page,errors,dialogs};
+}
+async function demo(page){
+ await page.evaluate(async()=>{await restoreFromPayload(await (await fetch('demo-data.json')).json());syncTutorHeader();render();if(S.tutorMode)toggleTutorMode()});
+}
+/* Проведённый урок класса, в котором у ученика есть оценка. */
+const pickGraded=page=>page.evaluate(()=>{
+ for(const l of D.lessons){
+  const c=C(l.classId);if(l.tutor||!c||c.type==='club')continue;
+  const s=attendablePeople(l.classId).find(s=>l.grades[s.id]&&l.attendance[s.id]);
+  if(s)return {lid:l.id,sid:s.id,grade:l.grades[s.id].value,att:l.attendance[s.id]};
+ }
+});
+
+const tests={
+ async 'запуск: экран загрузки виден и затем исчезает'(){
+  const {page,errors}=await open({ready:false});
+  await page.waitForSelector('#boot-screen',{state:'attached'});
+  await page.waitForSelector('html[data-ready]');
+  await page.waitForSelector('#boot-screen',{state:'detached'});
+  assert.equal(await page.evaluate(()=>document.getElementById('app').inert),false);
+  assert.deepEqual(errors,[]);
+ },
+ async 'запуск: дневник ждёт асинхронного шага (будущее подключение к БД)'(){
+  const {page}=await open();
+  const held=await page.evaluate(async()=>{
+   const screen=document.createElement('div');
+   screen.innerHTML='<div id="boot-screen"><span id="boot-status"></span><span id="boot-bar"></span></div>';
+   document.body.append(screen.firstChild);delete document.documentElement.dataset.ready;
+   let release;const p=Boot.run([{text:'Ждём…',run:()=>new Promise(r=>release=r)}]);
+   await new Promise(r=>setTimeout(r,900));
+   const before=!!document.documentElement.dataset.ready;
+   release();await p;
+   return {before,after:!!document.documentElement.dataset.ready};
+  });
+  assert.deepEqual(held,{before:false,after:true});
+ },
+ async 'урок: оценка архивного и переведённого ученика не пропадает'(){
+  for(const change of ['archive','transfer']){
+   const {page}=await open();await demo(page);
+   const t=await pickGraded(page);
+   await page.evaluate(([t,change])=>{if(change==='archive')P(t.sid).status='archived';else P(t.sid).classIds=[];save();openLessonModal(t.lid);startEditLesson();saveLessonEdit()},[t,change]);
+   const now=await page.evaluate(t=>({grade:(L(t.lid).grades[t.sid]||{}).value,att:L(t.lid).attendance[t.sid]}),t);
+   assert.deepEqual(now,{grade:t.grade,att:t.att},change);
+  }
+ },
+ async 'репетитор: урок архивного ученика не переходит к другому'(){
+  const {page}=await open();await demo(page);
+  const r=await page.evaluate(()=>{
+   toggleTutorMode();
+   const l=D.lessons.find(l=>l.tutor&&!l.archived&&P(l.classId)),sid=l.classId;
+   P(sid).status='archived';save();openLessonModal(l.id);startEditLesson();saveLessonEdit();
+   return {before:sid,after:L(l.id).classId};
+  });
+  assert.equal(r.after,r.before);
+ },
+ async 'XSS: вредная разметка не выполняется и не остаётся после правки'(){
+  const {page}=await open();await demo(page);
+  const r=await page.evaluate(async()=>{
+   const bad='<p>текст</p><img src=x onerror="window.__x=1"><b onclick="window.__x=2">жирный</b>';
+   const l=D.lessons.find(l=>!l.tutor);l.customFields.planText=bad;l.customFields.homework='<img src=x onerror="window.__x=3">';
+   openLessonModal(l.id);startEditLesson();await new Promise(r=>setTimeout(r,300));saveLessonEdit();await new Promise(r=>setTimeout(r,300));
+   return {x:window.__x||0,plan:L(l.id).customFields.planText};
+  });
+  assert.equal(r.x,0);
+  assert.equal(r.plan,'<p>текст</p><b>жирный</b>');
+ },
+ async 'XSS: оценки и названия полей из файла не становятся разметкой'(){
+  const {page}=await open();await demo(page);
+  const x=await page.evaluate(async()=>{
+   const bad='"\'><img src=x onerror="window.__x=1">';
+   D.settings.fields.student[1].label=bad;
+   const c=D.classes[0],l=D.lessons.find(l=>l.classId===c.id&&Object.keys(l.grades).length);
+   Object.values(l.grades).forEach(g=>g.value=bad);
+   openClass(c.id);S.tab='stats';render();openStudentPage(Object.keys(l.grades)[0]);goto('stats');openLessonModal(l.id);
+   await new Promise(r=>setTimeout(r,400));
+   return window.__x||0;
+  });
+  assert.equal(x,0);
+ },
+ async 'вставленные ссылки, таблицы и картинки переживают пересохранение'(){
+  const {page}=await open();
+  const values=['<p><a href="https://example.com/a">ссылка</a></p>','<table><tbody><tr><td>a</td><td>b</td></tr></tbody></table>','<div><img src="data:image/png;base64,iVBORw0KGgo="></div>'];
+  const out=await page.evaluate(values=>values.map(v=>{
+   const f={key:'k',type:'longtext'},box=document.createElement('div');
+   box.innerHTML=customFieldInput('z',f,v);document.body.append(box);
+   const first=readFieldValue(f,document.getElementById('z'));box.remove();return first;
+  }),values);
+  assert.match(out[0],/href="https:\/\/example\.com\/a"/);
+  assert.equal(out[1],values[1]);
+  assert.equal(out[2],values[2]);
+ },
+ async 'спецсимволы в больших полях не превращаются в &amp;'(){
+  const {page}=await open();
+  const r=await page.evaluate(()=>{
+   goto('announcements');openAddAnnouncement();
+   document.getElementById('an-text').focus();document.execCommand('insertText',false,'Задачи 1 & 2, x < 5');
+   saveAnnouncement();
+   D.announcements.push({id:'old',text:'А &amp;amp; Б &lt; В'});delete D.settings.textVersion;normalizeData();render();
+   return {stored:D.announcements.map(a=>a.text),shown:[...document.querySelectorAll('.main .card .val')].map(n=>n.textContent)};
+  });
+  assert.deepEqual(r.stored,['Задачи 1 & 2, x < 5','А & Б < В']);
+  assert.deepEqual(r.shown,r.stored);
+ },
+ async 'восстановление: неподходящий файл ничего не меняет'(){
+  const {page,errors}=await open();await demo(page);
+  const r=await page.evaluate(async()=>{
+   const before=localStorage.getItem(LS_KEY),out=[];
+   const good={id:'a',customFields:{}};
+   for(const payload of [{foo:1},{D:{settings:{},students:[],classes:[]}},{D:{classes:[],students:[],lessons:[{id:'"><img>'}]}},
+     {D:{classes:[good],students:[],lessons:[]},files:[{id:'f',data:'https://example.com/x'}]},{app:'other',D:{classes:[],students:[],lessons:[]}}]){
+    try{await restoreFromPayload(payload);out.push('принят')}catch(err){out.push('отклонён')}
+   }
+   goto('home');
+   return {out,same:localStorage.getItem(LS_KEY)===before,n:D.students.length};
+  });
+  assert.deepEqual(r.out,Array(5).fill('отклонён'));
+  assert.ok(r.same&&r.n>0);assert.deepEqual(errors,[]);
+ },
+ async 'резервная копия вместе с файлом восстанавливается'(){
+  const {page}=await open();await demo(page);
+  await page.evaluate(async()=>{await fileStorePut('f1',new Blob(['привет'],{type:'text/plain'}));D.materials.push({id:'f1',filename:'a.txt',mimeType:'text/plain',size:12});save()});
+  const [download]=await Promise.all([page.waitForEvent('download'),page.evaluate(()=>doBackup())]);
+  const text=fs.readFileSync(await download.path(),'utf8');
+  const r=await page.evaluate(async text=>{
+   const n=[D.students.length,D.lessons.length];await fileStoreClear();D=defaultData();
+   await restoreFromPayload(JSON.parse(text));
+   return {same:String(n)===String([D.students.length,D.lessons.length]),file:await (await fileStoreGet('f1')).text()};
+  },text);
+  assert.deepEqual(r,{same:true,file:'привет'});
+ },
+ async 'две вкладки: записи не затирают друг друга'(){
+  const {ctx,page}=await open();
+  const other=await ctx.newPage();await other.goto('http://app.test/');await other.waitForSelector('html[data-ready]');
+  const add=(p,id)=>p.evaluate(id=>{D.colleagues.push({id,customFields:{}});save()},id);
+  await add(page,'tabA');await other.waitForFunction(()=>D.colleagues.some(c=>c.id==='tabA'));
+  await add(other,'tabB');await page.waitForFunction(()=>D.colleagues.length===2);
+  assert.deepEqual(await page.evaluate(()=>D.colleagues.map(c=>c.id)),['tabA','tabB']);
+ },
+ async 'даты считаются по местному времени'(){
+  const {page}=await open();
+  await page.clock.setFixedTime(new Date('2026-12-14T01:30:00+03:00'));
+  assert.deepEqual(await page.evaluate(()=>[toISO(new Date()),mondayOf(toISO(new Date()))]),['2026-12-14','2026-12-14']);
+ },
+ async 'повреждённые данные не затираются'(){
+  const raw='{"version":3,"students":[{"lastName":"Важный"';
+  const {page}=await open({ready:false,before:`if(!sessionStorage.getItem('seeded')){localStorage.setItem('teacherDiaryV3',${JSON.stringify(raw)});sessionStorage.setItem('seeded','1')}`});
+  await page.waitForSelector('.boot-failed');
+  assert.equal(await page.evaluate(()=>{save();return localStorage.getItem(LS_KEY)}),raw);
+  await page.click('button:has-text("Начать с пустым")');
+  await page.waitForSelector('html[data-ready]');
+  const copies=await page.evaluate(()=>Object.keys(localStorage).filter(k=>k.startsWith(LS_KEY+'_corrupted_')).map(k=>localStorage.getItem(k)));
+  assert.deepEqual(copies,[raw]);
+ },
+ async 'нет места: пользователь видит предупреждение'(){
+  const {page}=await open();
+  const r=await page.evaluate(()=>{
+   const orig=Storage.prototype.setItem;Storage.prototype.setItem=()=>{throw new DOMException('full','QuotaExceededError')};
+   const ok=save(),shown=!!document.getElementById('save-error');
+   Storage.prototype.setItem=orig;
+   return {ok,shown,after:save(),hidden:!document.getElementById('save-error')};
+  });
+  assert.deepEqual(r,{ok:false,shown:true,after:true,hidden:true});
+ },
+ async 'все разделы открываются без ошибок в обоих режимах'(){
+  const {page,errors}=await open();await demo(page);
+  await page.evaluate(()=>{for(let i=0;i<2;i++){for(const [v] of navItems())goto(v);toggleTutorMode()}});
+  assert.deepEqual(errors,[]);
+ }
+};
+
+(async()=>{
+ browser=await chromium.launch();
+ let failed=0;
+ for(const [name,run] of Object.entries(tests)){
+  try{await run();console.log('OK   '+name)}
+  catch(err){failed++;console.log('FAIL '+name+'\n     '+err.message.split('\n').slice(0,6).join('\n     '))}
+  for(const c of browser.contexts())await c.close();
+ }
+ await browser.close();
+ console.log(failed?failed+' проверок не пройдено':'Все проверки пройдены');
+ process.exit(failed?1:0);
+})();

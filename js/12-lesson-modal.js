@@ -176,7 +176,7 @@ function lessonField(l,key){return (l.customFields&&l.customFields[key])||''}
 function fLabel(entity,key,fallback){let f=fieldByKey(entity,key);return f?e(f.label):fallback}
 function lessonViewBody(l){
   let st=lessonStatus(l);
-  let ps=S.tutorMode?[P(l.classId)].filter(Boolean):people(l.classId);
+  let ps=S.tutorMode?[P(l.classId)].filter(Boolean):lessonRoster(l,people(l.classId));
   let att=l.attendance||{},grades=l.grades||{};
   let hasAttendance=Object.keys(att).length>0;
   let occurred=lessonHasOccurred(l);
@@ -281,11 +281,32 @@ function buildGrade(value,comment,pointsRaw,maxRaw){
  if(pt!==null){g.points=pt;let m=parsePts(maxRaw);if(m)g.max=m}
  return g;
 }
+/* Ученики урока: нынешний состав класса плюс те, у кого по этому уроку уже есть записи
+   (переведённые, архивные), — чтобы их было видно. */
+function lessonRoster(l,current){
+ let stored=l.id&&L(l.id);
+ if(!stored||stored.classId!==l.classId)return current;
+ let have=new Set(current.map(s=>s.id));
+ let ids=new Set([stored.attendance,stored.grades,stored.behaviorNotes].flatMap(o=>Object.keys(o||{})));
+ return current.concat([...ids].filter(id=>!have.has(id)).map(P).filter(Boolean));
+}
+/* Записи учеников, для которых в форме не было полей, переносятся без изменений. */
+function keepHiddenRecords(prev,next,attr){
+ let shown=new Set([...document.querySelectorAll('[data-'+attr+']')].map(el=>el.dataset[attr]));
+ Object.keys(prev||{}).forEach(id=>{if(!shown.has(id))next[id]=prev[id]});
+ return next;
+}
+/* Урок могли изменить или удалить в другой вкладке, пока он редактировался здесь. */
+function lessonEditBlocked(d){
+ if(!L(d.id)){alert('Этот урок удалён в другой вкладке.');closeModal();render();return true}
+ return !!S.lessonModal.externalChange&&!confirm('Пока вы редактировали, этот урок изменили в другой вкладке. Сохранить вашу версию поверх?');
+}
 function readGradesFromForm(classId,keepCommentOnly){
  let out={};
  let mEl=document.getElementById('le-gmax');
  let max=mEl?mEl.value:'';
- people(classId).forEach(st=>{
+ let draft=S.lessonModal&&S.lessonModal.draft;
+ lessonRoster({id:draft&&draft.id,classId},people(classId)).forEach(st=>{
   let gi=document.querySelector('[data-g="'+st.id+'"]');
   if(!gi)return;
   let v=gi.value.trim();
@@ -325,7 +346,7 @@ function updateGradeMaxLabels(){
 }
 function lessonEditBody(l){
   let d=S.lessonModal.draft;
-  let ps=S.tutorMode?[P(d.classId)].filter(Boolean):attendablePeople(d.classId);
+  let ps=S.tutorMode?[P(d.classId)].filter(Boolean):lessonRoster(d,attendablePeople(d.classId));
   let att=d.attendance||{};
   let grades=d.grades||{};
   let lf=D.settings.fields.lesson.filter(f=>f.visible&&!KTP_FIELD_KEYS.includes(f.key));
@@ -427,7 +448,7 @@ async function uploadMaterialsToDraft(input){
  let d=S.lessonModal.draft;
  for(let f of input.files){
   let mid=uid();
-  await fileStorePut(mid,f);
+  if(!await fileStoreTryPut(mid,f))break;
   D.materials.push({id:mid,filename:f.name,category:C(d.classId)?C(d.classId).name:'Без категории',mimeType:f.type,size:f.size,createdAt:new Date().toISOString()});
   d.materialIds=d.materialIds||[];d.materialIds.push(mid);
  }
@@ -450,23 +471,27 @@ function addSelectedFromLibrary(){
  ids.forEach(mid=>{if(!d.materialIds.includes(mid))d.materialIds.push(mid)});
  renderModalOnly();
 }
+function openMaterialLink(url){
+ if(!/^https?:\/\//i.test(url||'')){alert('Ссылка повреждена: открываются только адреса http и https.');return}
+ window.open(url,'_blank','noopener');
+}
 async function downloadMaterial(mid){
  let m=M(mid);if(!m)return;
- if(m.isLink){window.open(m.url,'_blank');return}
+ if(m.isLink){openMaterialLink(m.url);return}
  let blob=m.legacyData?await base64ToBlob(m.legacyData):await fileStoreGet(mid);
  if(!blob){alert('Файл не найден в хранилище.');return}
  let url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=m.filename;a.click();URL.revokeObjectURL(url);
 }
 async function openMaterial(mid){
  let m=M(mid);if(!m)return;
- if(m.isLink){window.open(m.url,'_blank');return}
+ if(m.isLink){openMaterialLink(m.url);return}
  let blob=m.legacyData?await base64ToBlob(m.legacyData):await fileStoreGet(mid);
  if(!blob){alert('Файл не найден в хранилище.');return}
  let type=m.mimeType||blob.type||'';
  let ext=(m.filename.split('.').pop()||'').toLowerCase();
  let url=URL.createObjectURL(blob);
  if(type.startsWith('image/')){
-  setModalHtml(m.filename,'<div style="text-align:center"><img src="'+url+'" style="max-width:100%;max-height:70vh;border-radius:8px"></div><div class="toolbar" style="margin-top:14px;justify-content:center"><button onclick="downloadMaterial(\''+mid+'\')">⬇ Скачать</button><button onclick="closeModal()">Закрыть</button></div>');
+  setModalHtml(e(m.filename),'<div style="text-align:center"><img src="'+url+'" style="max-width:100%;max-height:70vh;border-radius:8px"></div><div class="toolbar" style="margin-top:14px;justify-content:center"><button onclick="downloadMaterial(\''+mid+'\')">⬇ Скачать</button><button onclick="closeModal()">Закрыть</button></div>');
   return;
  }
  if(type==='application/pdf'||ext==='pdf'){
@@ -475,7 +500,7 @@ async function openMaterial(mid){
  }
  if(type.startsWith('text/')||['txt','md','csv'].includes(ext)){
   let text=await blob.text();
-  setModalHtml(m.filename,'<pre style="white-space:pre-wrap;max-height:70vh;overflow:auto;background:var(--card);border:1px solid var(--border);border-radius:8px;padding:12px;font-size:13px">'+e(text)+'</pre><div class="toolbar" style="margin-top:14px"><button onclick="downloadMaterial(\''+mid+'\')">⬇ Скачать</button><button onclick="closeModal()">Закрыть</button></div>');
+  setModalHtml(e(m.filename),'<pre style="white-space:pre-wrap;max-height:70vh;overflow:auto;background:var(--card);border:1px solid var(--border);border-radius:8px;padding:12px;font-size:13px">'+e(text)+'</pre><div class="toolbar" style="margin-top:14px"><button onclick="downloadMaterial(\''+mid+'\')">⬇ Скачать</button><button onclick="closeModal()">Закрыть</button></div>');
   return;
  }
  alert('Этот тип файла браузер не может показать прямо в приложении (нужна программа вроде Word/PowerPoint/Excel) — сейчас он будет скачан.');
@@ -483,6 +508,7 @@ async function openMaterial(mid){
 }
 function saveLessonEdit(){
   let d=S.lessonModal.draft;
+  if(lessonEditBlocked(d))return;
   let date=document.getElementById('le-date').value;
   let classId=S.tutorMode?document.getElementById('le-student').value:document.getElementById('le-class').value;
   let cls=C(classId);
@@ -491,6 +517,9 @@ function saveLessonEdit(){
   let numEl=document.getElementById('le-num');
   let num=numEl?numEl.value:null;
   let origLesson=L(d.id);
+  let sameClass=classId===origLesson.classId;
+  if(!sameClass&&(Object.keys(origLesson.grades||{}).length||Object.keys(origLesson.behaviorNotes||{}).length||Object.values(origLesson.attendance||{}).includes('н'))
+    &&!confirm('Вы меняете класс урока. Оценки, посещаемость и заметки прежнего класса по этому уроку будут удалены. Продолжить?'))return;
   if(isTutor){
     if(!checkNotBlocked(date,null))return;
   }else if(isClub){
@@ -513,13 +542,13 @@ function saveLessonEdit(){
   });
   let attendance={};
   document.querySelectorAll('[data-att]').forEach(b=>{attendance[b.dataset.att]=b.textContent.trim()});
-  d.attendance=attendance;
+  d.attendance=sameClass?keepHiddenRecords(origLesson.attendance,attendance,'att'):attendance;
   let grades=readGradesFromForm(d.classId,false);
   if(Object.values(grades).some(g=>g.max&&g.points>g.max)&&!confirm('У некоторых учеников баллов больше максимума. Сохранить всё равно?'))return;
-  d.grades=grades;readGradeMaxToDraft(d);
+  d.grades=sameClass?keepHiddenRecords(origLesson.grades,grades,'g'):grades;readGradeMaxToDraft(d);
   let behaviorNotes={};
   document.querySelectorAll('[data-bn]').forEach(inp=>{let v=inp.value.trim();if(v)behaviorNotes[inp.dataset.bn]=v});
-  d.behaviorNotes=behaviorNotes;
+  d.behaviorNotes=sameClass?keepHiddenRecords(origLesson.behaviorNotes,behaviorNotes,'bn'):behaviorNotes;
   let idx=D.lessons.findIndex(x=>x.id===d.id);
   D.lessons[idx]=d;
   save();

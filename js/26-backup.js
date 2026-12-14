@@ -22,17 +22,53 @@ async function doBackup(){
 }
 function doRestore(input){
   let f=input.files[0];if(!f)return;
+  input.value='';
   if(!confirm('Импорт заменит все текущие данные приложения. Продолжить?'))return;
   let r=new FileReader();
   r.onload=async()=>{
    try{
-    let payload=JSON.parse(r.result);
+    let payload;
+    try{payload=JSON.parse(r.result)}catch(err){throw new BackupError('это не файл резервной копии')}
     await restoreFromPayload(payload);
     alert('Данные успешно восстановлены.');
     S.view='home';render();
-   }catch(err){alert('Не удалось прочитать файл резервной копии.');console.error(err)}
+   }catch(err){console.warn(err);alert(restoreErrorText(err))}
   };
   r.readAsText(f);
+}
+class BackupError extends Error{}
+function restoreErrorText(err){
+ return 'Не удалось восстановить данные: '+(err instanceof BackupError?err.message:'файл повреждён или в браузере не хватает места')+'. Текущие данные не изменены.';
+}
+/* Проверяет файл до того, как что-либо менять. Возвращает копию данных. */
+function checkBackup(payload){
+ const bad=m=>{throw new BackupError(m)};
+ if(!isObj(payload)||!isObj(payload.D))bad('это не файл резервной копии дневника');
+ if(payload.app!==undefined&&payload.app!=='teacher-diary')bad('файл создан другим приложением');
+ const src=payload.D;
+ ['classes','students','lessons'].forEach(k=>{if(!Array.isArray(src[k]))bad('в файле нет раздела «'+k+'»')});
+ Object.keys(src).forEach(k=>{
+  if(['classes','students','lessons','materials','colleagues','announcements','lessonTemplates'].includes(k)){
+   if(!Array.isArray(src[k])||!src[k].every(x=>isObj(x)&&x.id!==undefined))bad('раздел «'+k+'» повреждён');
+  }
+ });
+ if(src.settings!==undefined&&!isObj(src.settings))bad('настройки повреждены');
+ /* Идентификаторы и имена ключей попадают в разметку, поэтому спецсимволы в них запрещены. */
+ const unsafe=v=>typeof v==='string'&&/["'<>\\`&]/.test(v);
+ const walk=(v,depth)=>{
+  if(depth>30)bad('слишком глубокая структура');
+  if(Array.isArray(v)){v.forEach(x=>walk(x,depth+1));return}
+  if(!isObj(v))return;
+  Object.keys(v).forEach(k=>{
+   if(k==='__proto__'||unsafe(k))bad('недопустимое имя поля');
+   let val=v[k];
+   if((k==='id'||k==='key'||/Ids?$/.test(k))&&(Array.isArray(val)?val.some(unsafe):unsafe(val)))bad('недопустимый идентификатор');
+   walk(val,depth+1);
+  });
+ };
+ walk(src,0);
+ if(payload.files!==undefined&&!(Array.isArray(payload.files)&&payload.files.every(f=>isObj(f)&&typeof f.id==='string'&&!unsafe(f.id)&&/^data:/i.test(f.data))))bad('вложенные файлы повреждены');
+ return JSON.parse(JSON.stringify(src));
 }
 async function loadDemoData(){
   if(!confirm('Загрузка демонстрационных данных заменит все текущие данные приложения. Продолжить?'))return;
@@ -43,13 +79,14 @@ async function loadDemoData(){
    await restoreFromPayload(payload);
    alert('Демонстрационные данные успешно загружены.');
    S.view='home';render();
-   }catch(err){alert('Не удалось загрузить демонстрационные данные.');console.error(err)}
+   }catch(err){alert('Не удалось загрузить демонстрационные данные.');console.warn(err)}
 }
 async function clearAllData(){
   if(!confirm('Это полностью удалит все ваши данные: классы, учеников, уроки, оценки, посещаемость, материалы, настройки и всё остальное. Действие необратимо. Рекомендуется вручную сделать резервную копию перед очисткой. Продолжить?'))return;
   try{
     await fileStoreClear();
     D=defaultData();
+    normalizeData();
     planDefaults();
     save();
     alert('Все данные удалены.');
@@ -57,48 +94,24 @@ async function clearAllData(){
   }catch(err){alert('Не удалось очистить данные.');console.error(err)}
 }
 async function restoreFromPayload(payload){
-  D=payload.D;
-   if(!D.materials)D.materials=[];
-   if(!D.scheduleBlocks)D.scheduleBlocks=[];
-   if(!D.lessonTemplates)D.lessonTemplates=[];
-   if(!D.announcements)D.announcements=[];
-   if(!D.todos)D.todos=[];
-   if(!D.meetings)D.meetings=[];
-   if(!D.workTasks)D.workTasks=[];
-   if(D.todos.length){
-    D.todos.forEach(t=>D.workTasks.push({id:t.id||uid(),title:t.text,dueDate:'',priority:'med',status:t.done?'done':'todo',notes:''}));
-    D.todos=[];
-   }
-   if(!D.colleagues)D.colleagues=[];
-   if(!D.settings.fields.colleague)D.settings.fields.colleague=COLLEAGUE_FIELDS_DEFAULT();
-   if(!D.settings.fields.student.find(f=>f.key==='nickname'))D.settings.fields.student.unshift({key:'nickname',label:'Никнейм (как называть в рассадке)',type:'text',system:false,visible:true});
- if(!D.settings.fields.lesson.find(f=>f.key==='ktpNumber'))D.settings.fields.lesson.unshift({key:'ktpNumber',label:'№ по КТП',type:'number',system:false,visible:true});
- if(!D.settings.fields.lesson.find(f=>f.key==='ktpDate'))D.settings.fields.lesson.splice(1,0,{key:'ktpDate',label:'Дата по КТП',type:'date',system:false,visible:true});
-   if(!D.settings.homeWidgets)D.settings.homeWidgets=[{key:'clock',visible:true},{key:'schedule',visible:true},{key:'stats',visible:true},{key:'todo',visible:true},{key:'birthdays',visible:true},{key:'recent',visible:true}];
-   if(!D.settings.presentLayout)D.settings.presentLayout={left:['plan','extra','homework'],right:['whoToAsk','grade','attendance','points','behavior','seating']};
-   if(!D.settings.presentLayoutClub)D.settings.presentLayoutClub={left:['plan','extra','homework'],right:['whoToAsk','grade','attendance','points','behavior','seating']};
-   [D.settings.presentLayout,D.settings.presentLayoutClub].forEach(layout=>{
-    if(layout&&!layout.left.includes('behavior')&&!layout.right.includes('behavior'))layout.right.push('behavior');
-   });
-   if(!D.settings.gradeScale)D.settings.gradeScale=[...GRADE_OPTIONS_DEFAULT];
-   if(!D.settings.gradeCommentTemplates)D.settings.gradeCommentTemplates=[...GRADE_COMMENT_TEMPLATES_DEFAULT];
-   if(!D.settings.libraryGradeLevels)D.settings.libraryGradeLevels=[...LIBRARY_GRADE_LEVELS_DEFAULT];
-   if(D.settings.showSaturday===undefined)D.settings.showSaturday=true;
-   D.students.forEach(s=>{if(!s.classIds){s.classIds=s.classId?[s.classId]:[];delete s.classId}});
-   D.classes.forEach(c=>{if(!c.type)c.type='class'});
- D.classes.forEach(c=>{if(c.gradeNumber===undefined){let p=parseClassName(c.name);c.gradeNumber=p.number;c.gradeLetter=p.letter}});
-   if(!D.documents)D.documents=[];
-   if(!D.settings.quarters)D.settings.quarters=[];
-   planDefaults();
-   try{
-     save();
-     await fileStoreClear();
-     for(let fe of (payload.files||[])){
-       let blob=await base64ToBlob(fe.data);
-       await fileStorePut(fe.id,blob);
-     }
-   }catch(err){alert('Не удалось прочитать файл резервной копии.');console.error(err)}
- }
+  const next=checkBackup(payload);
+  const files=[];
+  for(let fe of (payload.files||[]))files.push({id:fe.id,blob:await base64ToBlob(fe.data)});
+  const prev=D,prevRaw=localStorage.getItem(LS_KEY),prevView=S.view;
+  try{
+    D=next;normalizeData();planDefaults();
+    D.settings.tutorMode=!!S.tutorMode; /* режим остаётся тем, в котором сейчас работают */
+    S.view='home';S.classId=null;S.studentId=null;S.lessonModal=null;
+    S.selectedStudentIds=new Set();
+    page(); /* пробная сборка главной: ловит повреждения, которые не видны по структуре */
+    if(!save())throw new Error('quota');
+    await fileStoreReplace(files);
+  }catch(err){
+    D=prev;S.view=prevView;
+    try{if(prevRaw===null)localStorage.removeItem(LS_KEY);else localStorage.setItem(LS_KEY,prevRaw);unsavedChanges=false;hideSaveError()}catch(e2){console.warn(e2)}
+    throw err;
+  }
+}
 
 function repairMissingLessonTimes(){
  let fixed=0;
