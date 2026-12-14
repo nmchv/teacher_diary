@@ -323,6 +323,19 @@ const LIB_COLORS=['var(--color-accent)','var(--color-ok)','#8b6cf0','var(--color
 function libView(){return S.libraryView||(S.libraryView={libmetric:'name',sortDir:'asc',open:{},parsOpen:{},openFields:{}})}
 function libSetView(key,val){libView()[key]=val;render()}
 function libSetFilter(key,val){if(key==='parallel')S.libraryClassFilter=val;render()}
+/* Карточка параллели в верхнем блоке: показывает только эту параллель
+   и сразу раскрывает все её уроки; разделы уроков остаются приоткрытыми (5 строк) */
+function libOpenParallelCard(key){
+ let v=libView();v.open=v.open||{};v.parsOpen=v.parsOpen||{};v.openFields=v.openFields||{};
+ if(!key||(S.libraryClassFilter||'')===key){S.libraryClassFilter='';render();return}
+ S.libraryClassFilter=key;
+ v.parsOpen[key]=true;
+ (D.lessonTemplates||[]).filter(t=>libParallelKey(t)===key).forEach(t=>{
+  v.open[t.id]=true;
+  Object.keys(v.openFields).forEach(k=>{if(k.startsWith(t.id+':'))delete v.openFields[k]});
+ });
+ render();
+}
 function libSearch(v){S.librarySearch=v;libView().focusSearch=true;render()}
 function libResetFilters(){S.libraryClassFilter='';S.librarySearch='';render()}
 function libToggleSortDir(){let v=libView();v.sortDir=v.sortDir==='desc'?'asc':'desc';render()}
@@ -469,7 +482,7 @@ function libParallelsBar(all,levels,order){
  let filter=S.libraryClassFilter||'';
  return '<div class="st-ready lib-pars"><div class="st-ready-title">По параллелям</div>'+
   '<div class="st-ready-bar">'+order.map(k=>'<span style="flex:'+counts[k]+';background:'+LIB_COLORS[libColorIdx(k,order)%LIB_COLORS.length]+'" title="'+e(libParallelTitle(k,levels))+': '+counts[k]+'"></span>').join('')+'</div>'+
-  '<div class="st-legend lib-legend">'+order.map(k=>'<button type="button" class="st-leg lib-leg'+(filter===k?' on':'')+'" style="--c:'+LIB_COLORS[libColorIdx(k,order)%LIB_COLORS.length]+'" onclick="libSetFilter(\'parallel\',\''+(filter===k?'':k)+'\')" title="'+e(libParallelTitle(k,levels))+(filter===k?' — показать все параллели':' — показать только эту параллель')+'"><span class="st-leg-n"><i></i>'+counts[k]+'</span><span class="st-leg-l">'+e(libParallelTitle(k,levels))+'</span></button>').join('')+'</div></div>';
+  '<div class="st-legend lib-legend">'+order.map(k=>'<button type="button" class="st-leg lib-leg'+(filter===k?' on':'')+'" style="--c:'+LIB_COLORS[libColorIdx(k,order)%LIB_COLORS.length]+'" onclick="libOpenParallelCard(\''+(filter===k?'':k)+'\')" title="'+e(libParallelTitle(k,levels))+(filter===k?' — показать все параллели':' — показать параллель и раскрыть все уроки')+'"><span class="st-leg-n"><i></i>'+counts[k]+'</span><span class="st-leg-l">'+e(libParallelTitle(k,levels))+'</span></button>').join('')+'</div></div>';
 }
 function libHeroHtml(filt,all,lf,levels,order,anim){
  let n=filt.length;
