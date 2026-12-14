@@ -16,15 +16,18 @@ function start(){
   S.tutorMode=false; /* в мобильной версии только режим учителя; настройку полной версии не меняем */
   tutorMigrate();
   repairMissingLessonTimes();
+  wantMobile();
   loaded=true;
  }catch(err){
   console.warn(err);D=null;
-  $('view').innerHTML='<div class="card"><h2>Не удалось открыть данные</h2><p class="muted">Мы ничего не меняли и не удаляли. Откройте <a href="../">полную версию</a> — там можно скачать данные и восстановить их.</p></div>';
+  $('view').innerHTML='<div class="card"><h2>Не удалось открыть данные</h2><p class="muted">Мы ничего не меняли и не удаляли. Откройте <a href="../?full=1">полную версию</a> — там можно скачать данные и восстановить их.</p></div>';
   return;
  }
  window.addEventListener('hashchange',()=>{closeModal();render()});
  render();
 }
+/* Открыли мобильную версию — значит, снова переходим на неё с главного адреса. */
+function wantMobile(){try{localStorage.removeItem('teacher-diary-full')}catch(err){}}
 /* Данные могли изменить в полной версии: в соседней вкладке или пока страница лежала в кэше «Назад». */
 function reload(){
  if(!loaded)return;
@@ -36,7 +39,7 @@ function reload(){
  render();
 }
 window.addEventListener('storage',ev=>{if(ev.key===LS_KEY&&ev.newValue)reload()});
-window.addEventListener('pageshow',ev=>{if(ev.persisted)reload()});
+window.addEventListener('pageshow',ev=>{if(ev.persisted){wantMobile();reload()}});
 
 /* ---------- навигация ---------- */
 function go(hash,replace){
@@ -472,7 +475,7 @@ function moreScreen(){
    '<input id="restore-input" type="file" accept=".json,application/json" hidden onchange="doRestore(this)">'+
    '<p class="muted hint">'+(last?'Последняя копия: '+fmtDate(last):'Копия ещё не создавалась.')+'</p></div>'+
   '<div class="card"><h2>На главный экран</h2><p class="muted">iPhone: «Поделиться» → «На экран „Домой“». Android: меню браузера → «Добавить на главный экран». На iPhone у такого значка своё хранилище, отдельное от Safari: выберите что-то одно.</p></div>'+
-  '<div class="card"><button class="wide" onclick="toggleTheme()">Сменить тему: светлая / тёмная</button><a class="wide btn" href="../">Открыть полную версию</a></div>'};
+  '<div class="card"><button class="wide" onclick="toggleTheme()">Сменить тему: светлая / тёмная</button><a class="wide btn" href="../?full=1">Открыть полную версию</a></div>'};
 }
 function toggleTheme(){
  const dark=document.documentElement.classList.toggle('dark');
