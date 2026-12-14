@@ -85,6 +85,7 @@ function render(){
   initAutosize();
   if(S.view==='stats')statsAfterRender();
   if(S.view==='library')libAfterRender();
+  if(S.view==='materials')materialsAfterRender();
   if(S.view==='planning'&&!S.tutorMode)planAfterRender();
   if(S.lessonModal)renderLessonModal();
   if(S.view==='home')startClockTicker();

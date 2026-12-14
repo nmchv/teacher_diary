@@ -148,3 +148,92 @@ button.primary.lib-place{display:inline-flex;align-items:center;justify-content:
  .library-page .lib-card-body{transition:none}
  .library-page *,.library-page *::after{animation:none!important}
 }
+
+/* ===================== РАЗДЕЛ «МАТЕРИАЛЫ» (стиль статистики/библиотеки) ===================== */
+.materials-page .mat-sub{max-width:560px;margin-top:4px;font-size:13.5px;line-height:1.45}
+
+.mat-head-actions{display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:flex-end}
+
+.mat-add-link{display:inline-flex;align-items:center;gap:7px;min-height:40px;padding:0 16px;border-radius:999px;border:1px solid var(--color-border);background:var(--color-surface);color:var(--color-text-primary);font-size:13.5px;font-weight:600;box-shadow:var(--st-shadow);transition:border-color .25s var(--st-ease),box-shadow .25s var(--st-ease),transform .3s var(--st-spring)}
+.mat-add-link:hover{border-color:color-mix(in srgb,var(--color-accent) 55%,var(--color-border));transform:translateY(-1px)}
+.materials-page .mat-add{box-shadow:var(--st-shadow)}
+.materials-page .mat-add:hover{filter:brightness(1.06)}
+
+/* ---- Герой: плитки ---- */
+.materials-page .mat-hero .st-tiles{grid-template-columns:repeat(4,minmax(0,1fr))}
+
+/* ---- Вкладки ---- */
+.mat-tabs{margin-bottom:var(--st-gap)}
+
+/* ---- Секция параллели ---- */
+.materials-page .mat-par{--c:var(--color-accent);margin-bottom:var(--st-gap);padding:8px 10px;overflow:hidden}
+.materials-page .mat-par:last-child{margin-bottom:0}
+.mat-par-head{display:flex;align-items:center;gap:12px;width:100%;padding:10px 8px;border:0;border-radius:16px;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.mat-par-head:active{transform:none}
+.materials-page .mat-par-head:hover{background:var(--color-surface-elevated)}
+.mat-par-ic{display:grid;place-items:center;flex:0 0 auto;width:42px;height:42px;border-radius:14px;background:color-mix(in srgb,var(--c) 16%,transparent);color:var(--c);transition:transform .45s var(--st-spring)}
+.mat-par-head:hover .mat-par-ic{transform:rotate(-8deg) scale(1.08)}
+.mat-par-ic .ic{width:21px;height:21px;stroke-width:1.9}
+.mat-par-main{display:flex;flex:1;flex-direction:column;gap:2px;min-width:0}
+.mat-par-title{overflow:hidden;font-size:16px;font-weight:800;letter-spacing:-.01em;line-height:1.3;text-overflow:ellipsis;white-space:nowrap}
+.mat-par-sub{font-size:12.5px;line-height:1.35;color:var(--color-text-secondary)}
+
+/* ---- Тип файла (минималистичная группа) ---- */
+.mat-type-group{margin-bottom:10px}
+.mat-type-head{display:flex;align-items:center;gap:8px;padding:6px 10px;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--color-text-secondary)}
+.mat-type-head .ic{width:15px;height:15px;stroke-width:1.9;color:var(--c)}
+.mat-type-head span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mat-type-list{display:flex;flex-direction:column;gap:2px}
+
+/* ---- Строка материала (одна строка: файл слева, кнопки справа) ---- */
+.mat-lrow-wrap{border-bottom:1px solid color-mix(in srgb,var(--color-border) 55%,transparent)}
+.mat-lrow-wrap:last-child{border-bottom:0}
+.mat-lrow{display:flex;align-items:center;gap:10px;width:100%;padding:10px 12px;border:0;border-radius:10px;background:transparent;color:inherit;font:inherit;font-size:13px;text-align:left;transition:background-color .2s var(--st-ease);cursor:pointer}
+.mat-lrow:hover{background:var(--color-surface-elevated)}
+.mat-lrow:active{transform:none}
+.mat-card-ic{display:grid;place-items:center;flex:0 0 auto;width:40px;height:40px;border-radius:12px;background:color-mix(in srgb,var(--c) 14%,transparent);color:var(--c);transition:transform .35s var(--st-spring)}
+.mat-card-ic .ic{width:20px;height:20px;stroke-width:2}
+.mat-lrow-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+.mat-card-name{overflow:hidden;font-size:13.5px;font-weight:700;line-height:1.25;text-overflow:ellipsis;white-space:nowrap}
+.mat-card-info{overflow:hidden;font-size:11.5px;line-height:1.3;color:var(--color-text-secondary);text-overflow:ellipsis;white-space:nowrap}
+.mat-actions{display:flex;gap:6px;flex:0 0 auto}
+button.mat-open{display:grid;place-items:center;width:38px;height:38px;border:1px solid color-mix(in srgb,var(--color-border) 60%,transparent);border-radius:10px;background:var(--color-surface);color:var(--color-text-primary);transition:border-color .2s var(--st-ease),color .2s var(--st-ease),background-color .2s var(--st-ease)}
+button.mat-open .ic{width:22px;height:22px;stroke-width:2.2}
+button.mat-open:hover{border-color:var(--color-accent);color:var(--color-accent);background:color-mix(in srgb,var(--color-accent) 10%,var(--color-surface))}
+button.mat-edit{display:grid;place-items:center;width:38px;height:38px;border:1px solid color-mix(in srgb,var(--color-border) 60%,transparent);border-radius:10px;background:var(--color-surface);color:var(--color-text-primary);transition:border-color .2s var(--st-ease),color .2s var(--st-ease),background-color .2s var(--st-ease)}
+button.mat-edit .ic{width:22px;height:22px;stroke-width:2.2}
+button.mat-edit:hover{border-color:var(--color-accent);color:var(--color-accent);background:color-mix(in srgb,var(--color-accent) 10%,var(--color-surface))}
+button.mat-del{display:grid;place-items:center;width:38px;height:38px;border:1px solid color-mix(in srgb,var(--color-bad) 40%,var(--color-border));border-radius:10px;background:transparent;color:var(--color-bad);transition:border-color .2s var(--st-ease),color .2s var(--st-ease),background-color .2s var(--st-ease)}
+button.mat-del .ic{width:22px;height:22px;stroke-width:2.2}
+button.mat-del:hover{background:color-mix(in srgb,var(--color-bad) 12%,transparent);border-color:var(--color-bad);color:var(--color-bad)}
+button.mat-del:active,button.mat-edit:active,button.mat-open:active{transform:none}
+
+/* ---- Пустое состояние ---- */
+.mat-empty{display:flex;flex-direction:column;align-items:center;gap:10px;padding:38px 22px;text-align:center}
+.mat-empty-ic{display:grid;place-items:center;width:58px;height:58px;border-radius:20px;background:color-mix(in srgb,var(--color-accent) 12%,transparent);color:var(--color-accent)}
+.mat-empty-ic .ic{width:27px;height:27px;stroke-width:1.7}
+.mat-empty-t{font-size:17px;font-weight:800;letter-spacing:-.01em}
+.mat-empty-toolbar{display:flex;gap:8px;align-items:center;justify-content:center}
+
+/* ---- Раскрытие секции параллели без перерисовки ---- */
+.mat-card-body{display:grid;grid-template-rows:0fr;opacity:0;transition:grid-template-rows .45s var(--st-spring),opacity .3s var(--st-ease)}
+.mat-par.open>.mat-card-body{grid-template-rows:1fr;opacity:1}
+.mat-card-body-in{min-height:0;overflow:hidden}
+
+/* ---- Анимации: только внутри .st-go (вход в раздел / смена фильтра и вкладки) ---- */
+@keyframes mat-up{from{opacity:0;transform:translateY(14px)}}
+.materials-page .st-body.st-go .mat-par{animation:mat-up .55s var(--st-ease) backwards;animation-delay:calc(var(--i,0)*70ms)}
+.materials-page .st-go .mat-type-group{animation:mat-up .5s var(--st-ease) backwards;animation-delay:calc(var(--i,0)*70ms + .1s)}
+.materials-page .st-go .mat-lrow-wrap{animation:mat-up .45s var(--st-ease) backwards;animation-delay:calc(var(--i,0)*35ms)}
+.materials-page .st-go .st-tile{animation:st-pop .6s var(--st-spring) backwards;animation-delay:calc(var(--i)*70ms + .1s)}
+
+@media(max-width:700px){
+ .mat-head-actions{width:100%;justify-content:stretch}
+ .mat-head-actions>.mat-add,.mat-head-actions>.mat-add-link{width:100%;justify-content:center}
+ .mat-actions{padding:8px 12px}
+ .mat-par-head{padding-left:4px;padding-right:4px}
+}
+@media(prefers-reduced-motion:reduce){
+ .materials-page *,.materials-page *::after{animation:none!important;transition:none!important}
+}
+
