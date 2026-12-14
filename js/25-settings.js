@@ -1,23 +1,73 @@
 /* ===================== НАСТРОЙКИ ===================== */
-const SETTINGS_TABS=[['main','Основные'],['appearance','Внешний вид'],['schedule','Расписание'],['grading','Оценивание'],['other','Другое']];
-function settingsTabs(){return S.tutorMode?[['tutor','Репетитор']].concat(SETTINGS_TABS):SETTINGS_TABS.concat([['tutor','Репетитор']])}
+const SETTINGS_TABS=[['main','Основные','user'],['appearance','Внешний вид','palette'],['assistant','Ассистент','paw'],['schedule','Расписание','planning'],['grading','Оценивание','target'],['other','Другое','more']];
+const SETTINGS_VERSIONS_TAB=['versions','Журнал версий','history'];
+function settingsTabs(){
+ let tabs=SETTINGS_TABS.slice();
+ if(S.tutorMode)tabs.unshift(['tutor','Репетитор','students']);
+ tabs.push(SETTINGS_VERSIONS_TAB);
+ return tabs;
+}
 function settingsPage(){
  let tab=S.settingsTab||(S.tutorMode?'tutor':'main');
+ if(!settingsTabs().some(x=>x[0]===tab))tab=S.tutorMode?'tutor':'main';
  /* анимация появления — только при смене вкладки, а не при каждой перерисовке */
  let entering=S._settingsTabShown!==tab;S._settingsTabShown=tab;
- let body=tab==='tutor'?tutorSettingsTab():tab==='main'?settingsMainTab():tab==='appearance'?settingsAppearanceTab():tab==='schedule'?settingsScheduleTab():tab==='grading'?settingsGradingTab():settingsOtherTab();
+ let body=tab==='tutor'?tutorSettingsTab():tab==='main'?settingsMainTab():tab==='appearance'?settingsAppearanceTab():tab==='assistant'?settingsAssistantTab():tab==='schedule'?settingsScheduleTab():tab==='grading'?settingsGradingTab():tab==='versions'?settingsVersionsTab():settingsOtherTab();
  S._setFlash=null;
- return '<div class="top"><div><h1>Настройки</h1><div class="muted small">Версия 5.0</div></div></div>'+
-  '<div class="tabs settings-tabs" role="tablist">'+settingsTabs().map(x=>'<button type="button" role="tab" aria-selected="'+(tab===x[0])+'" class="'+(tab===x[0]?'active':'')+'" onclick="setSettingsTab(\''+x[0]+'\')">'+x[1]+'</button>').join('')+'</div>'+
-  '<div class="settings-pane'+(entering?' is-entering':'')+'">'+body+'</div>';
+ return '<div class="settings-page">'+
+  '<div class="card set-hero">'+
+   '<span class="set-hero-ic"><img src="favicon.svg" alt="" width="34" height="34"></span>'+
+   '<div class="set-hero-main"><h1>Настройки</h1><p class="set-hero-sub">Профиль, внешний вид, расписание и оценивание — все параметры приложения в одном месте.</p></div>'+
+   '<div class="set-hero-side">'+
+    '<span class="set-ver-pill">'+icon('tag')+'<span>Версия '+APP_VERSION+'</span></span>'+
+    '<button type="button" class="set-ver-btn" onclick="setSettingsTab(\'versions\')">'+icon('history')+'<span>Журнал версий</span></button>'+
+   '</div>'+
+  '</div>'+
+  '<div class="tabs settings-tabs" role="tablist">'+settingsTabs().map(x=>'<button type="button" role="tab" aria-selected="'+(tab===x[0])+'" class="'+(tab===x[0]?'active':'')+'" onclick="setSettingsTab(\''+x[0]+'\')">'+icon(x[2])+'<span>'+x[1]+'</span></button>').join('')+'</div>'+
+  '<div class="settings-pane'+(entering?' is-entering':'')+'">'+body+'</div>'+
+ '</div>';
 }
 function setSettingsTab(t){if((S.settingsTab||(S.tutorMode?'tutor':'main'))===t)return;S.settingsTab=t;render()}
 function settingsKey(title){return String(title).replace(/[^0-9a-zа-яё]/gi,'')}
-/* Раскрытые секции запоминаются, поэтому не схлопываются после каждого изменения */
-function settingsBlock(title,body){
- let k=settingsKey(title),open=!!(S.settingsOpen&&S.settingsOpen[k]);
- return '<section class="settings-section'+(open?' settings-section--open':'')+'">'+
-  '<h2 class="settings-head" role="button" tabindex="0" aria-expanded="'+open+'" onclick="toggleSettingsSection(this,\''+k+'\')" onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();toggleSettingsSection(this,\''+k+'\')}"><span class="settings-title">'+title+'</span>'+icon('down','sec-che')+'</h2>'+
+/* Значки и подписи блоков по их названиям (ключ — settingsKey(title)) */
+const SETTINGS_BLOCK_META={
+ 'Профиль':['user','ФИО и название школы — подставляются в печатные документы'],
+ 'Параллеливбиблиотекеуроковиматериалах':['layers','Папки для группировки в библиотеке уроков и материалах'],
+ 'Поля':['grid','Дополнительные поля учеников, классов, уроков и коллег'],
+ 'Темаоформления':['palette','Цвета и оформление приложения'],
+ 'Городдляпогоды':['pin','Город, по которому показывается погода на главной'],
+ 'Ассистент':['paw','Подсказки, советы и поддержка на экране'],
+ 'Днинеделиврасписании':['calendar','Какие дни недели считать учебными'],
+ 'Формальноерасписаниенагрузка':['planning','Нагрузка: уроки классов по дням недели'],
+ 'Четвертиучебногогода':['clock','Границы четвертей для статистики и графиков'],
+ 'Блокировкирасписанияканикулывыходные':['lock','Каникулы и выходные, когда уроков нет'],
+ 'Расписаниезвонков':['bell','Время начала и конца каждого урока'],
+ 'Шкалаоценок':['star','Значения оценок и категории диаграмм'],
+ 'Шаблоныкомментариевкоценкам':['chat','Подсказки при вводе комментария к оценке'],
+ 'Накопительнаясистемабаллов':['target','Баллы за ответы и обмен на оценку'],
+ 'Обратнаясвязь':['mail','Сообщить об ошибке или предложить идею'],
+ 'Документыисоглашения':['doc','Соглашения и обработка персональных данных'],
+ 'Приложение':['tag','Версия приложения и журнал изменений'],
+ 'Рабочеевремя':['clock','Часы работы для календаря недели репетитора'],
+ 'Урокипоумолчанию':['planning','Длительность и стоимость для новых учеников'],
+ 'Режимы':['settings','Школьный и репетиторский режимы']
+};
+/* Раскрытые секции запоминаются, поэтому не схлопываются после каждого изменения.
+   iconName — значок в заголовке, hint — короткая подпись под названием,
+   opts.open — раскрыта по умолчанию, opts.cls — дополнительный класс секции */
+function settingsBlock(title,body,iconName,hint,opts){
+ opts=opts||{};
+ let k=settingsKey(title);
+ let meta=SETTINGS_BLOCK_META[k]||[];
+ if(!iconName)iconName=meta[0];
+ if(!hint)hint=meta[1];
+ let saved=S.settingsOpen?S.settingsOpen[k]:undefined;
+ let open=saved!==undefined?!!saved:!!opts.open;
+ return '<section class="settings-section'+(open?' settings-section--open':'')+(opts.cls?' '+opts.cls:'')+'">'+
+  '<h2 class="settings-head" role="button" tabindex="0" aria-expanded="'+open+'" onclick="toggleSettingsSection(this,\''+k+'\')" onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();toggleSettingsSection(this,\''+k+'\')}">'+
+   (iconName?'<span class="settings-ic">'+icon(iconName)+'</span>':'')+
+   '<span class="settings-title-main"><span class="settings-title">'+title+'</span>'+(hint?'<span class="settings-hint">'+hint+'</span>':'')+'</span>'+
+   icon('down','sec-che')+'</h2>'+
   '<div class="settings-body"><div class="settings-inner"><div class="settings-pad">'+body+'</div></div></div></section>';
 }
 function toggleSettingsSection(h,k){
@@ -110,7 +160,6 @@ function saveNewField(entity){
 }
 const ASSISTANT_NOTE_OPTIONS=[['classCompare','Сравнение классов по средней оценке'],['attendance','Посещаемость ниже 75% по классам'],['behaviorClass','Заметки о поведении по классам'],['strongStudents','Сильные ученики по оценкам'],['weakStudents','Ученикам нужна поддержка (оценки ниже среднего)'],['absences','Ученики с множеством пропусков'],['behaviorStudent','Ученики с заметками о поведении']];
 function settingsAppearanceTab(){
- let as=assistantSettings();
  return settingsBlock('Тема оформления',
    '<div class="toolbar" role="group" aria-label="Тема оформления">'+
    TeacherDiaryTheme.list.map(t=>'<button type="button" class="'+(D.settings.colorMode===t.id?'primary':'')+'" aria-pressed="'+(D.settings.colorMode===t.id)+'" onclick="TeacherDiaryTheme.choose(\''+t.id+'\')">'+t.name+'</button>').join('')+
@@ -119,8 +168,11 @@ function settingsAppearanceTab(){
    '<label for="weather-city">Город, по которому показывать погоду на главной</label>'+
    '<select id="weather-city" onchange="setWeatherCity(this.value)">'+
    Object.keys(WEATHER_CITY_COORDS).map(c=>'<option value="'+e(c)+'"'+(D.settings.weatherCity===c?' selected':'')+'>'+e(c)+'</option>').join('')+
-   '</select><p class="muted small">Погода обновляется каждые 10 минут через сервис Open-Meteo.</p>')+
-   settingsBlock('🐾 Ассистент',
+   '</select><p class="muted small">Погода обновляется каждые 10 минут через сервис Open-Meteo.</p>');
+}
+function settingsAssistantTab(){
+ let as=assistantSettings();
+ return settingsBlock('Ассистент',
    '<p class="muted small">Помощник, как в старых версиях Windows — время от времени подскажет полезную мелочь или скажет пару тёплых слов. Можно перетаскивать по экрану, кликнуть — новый совет.</p>'+
    '<div class="set-list">'+
     settingsToggle('Показывать ассистента',as.enabled,'setAssistantEnabled(this.checked)')+
@@ -257,12 +309,34 @@ function settingsGradingTab(){
     '<p class="muted small">Используется в режиме «Начать урок» — баллы можно ставить за короткие ответы, а по достижении порога обменять на полноценную оценку.</p>');
 }
 function settingsOtherTab(){
-  return settingsBlock('Обратная связь',
+  return settingsBlock('Приложение',
+    '<div class="set-app-row"><span class="set-ver-pill">'+icon('tag')+'<span>Версия '+APP_VERSION+'</span></span>'+
+    '<span class="muted small">Текущий выпуск приложения. Полный список изменений по каждой версии — в журнале версий.</span></div>'+
+    '<div class="toolbar">'+textIconBtn('history','setSettingsTab(\'versions\')','Открыть журнал версий','primary')+'</div>')+
+    settingsBlock('Обратная связь',
     '<p class="muted small">Нашли ошибку или есть предложение? Напишите нам через форму обратной связи.</p>'+
     '<div class="toolbar"><button type="button" class="primary" onclick="openFeedbackForm()">Открыть форму обратной связи</button></div>')+
     settingsBlock('Документы и соглашения',
     '<p class="muted small">Здесь будут размещены документы: соглашение на использование, обработка персональных данных и прочие договора. Раздел заполняется.</p>'+
     '<div class="empty">Документы скоро появятся.</div>');
+}
+/* ---- Журнал версий: что появилось в каждом выпуске приложения ---- */
+const CHANGELOG_KIND={new:['Новое','spark','k-new'],improved:['Улучшено','wrench','k-improved'],fixed:['Исправлено','shield','k-fixed']};
+function settingsVersionsTab(){
+ let items=APP_CHANGELOG.map(r=>{
+  let rows=r.items.map(it=>{
+   let k=CHANGELOG_KIND[it[0]]||CHANGELOG_KIND.new;
+   return '<div class="ver-item"><span class="ver-kind '+k[2]+'">'+icon(k[1])+'<span>'+k[0]+'</span></span><span class="ver-text">'+e(it[1])+'</span></div>';
+  }).join('');
+  return settingsBlock('Версия '+r.v+' — '+r.title,'<div class="ver-items">'+rows+'</div>','tag',r.date+(r.current?' · текущая версия':''),{open:!!r.current,cls:'ver-section'+(r.current?' ver-current':'')});
+ }).join('');
+ return '<div class="ver-intro">'+
+  '<span class="ver-intro-ic">'+icon('history')+'</span>'+
+  '<div class="ver-intro-main"><div class="ver-intro-t">Журнал версий</div>'+
+  '<p class="muted small">Что появлялось в каждом выпуске «Дневника учителя». Нажмите на версию, чтобы раскрыть список изменений.</p></div>'+
+  '<span class="set-ver-pill">'+icon('tag')+'<span>Сейчас: '+APP_VERSION+'</span></span>'+
+  '</div>'+
+ '<div class="ver-list">'+items+'</div>';
 }
 function addGradeScale(){
  let el=document.getElementById('new-grade-scale');
