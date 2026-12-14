@@ -314,52 +314,250 @@ function gradeOptionsHtml(selected){
  let levels=(D.settings.libraryGradeLevels&&D.settings.libraryGradeLevels.length)?D.settings.libraryGradeLevels:LIBRARY_GRADE_LEVELS_DEFAULT;
  return levels.map(n=>'<option value="'+e(n)+'"'+(String(selected)===String(n)?' selected':'')+'>'+e(n)+'</option>').join('');
 }
-function templateCardHtml(t){
- let lf=D.settings.fields.lesson.filter(f=>f.visible&&!KTP_FIELD_KEYS.includes(f.key));
- let details=lf.map(f=>section(e(f.label),t.fields[f.key])).join('');
- return '<div class="card"><details class="dblock" style="margin:0"><summary><span><b>'+e(t.name)+'</b>'+(t.topic?' <span class="muted small">· '+e(t.topic)+'</span>':'')+'</span></summary>'+
-  '<div class="dbody">'+(details||'<div class="muted small">Поля пока не заполнены.</div>')+'</div></details>'+
-  '<div class="toolbar" style="margin-top:12px;flex-wrap:wrap"><button class="primary" style="flex:1;min-width:200px" onclick="openPlaceTemplateInSchedule(\''+t.id+'\')">📅 Разместить в расписании</button>'+editTextBtn('openEditTemplate(\''+t.id+'\')','Изменить','','flex:1;min-width:120px')+'<button class="danger" style="flex:1;min-width:120px" onclick="deleteTemplate(\''+t.id+'\')">Удалить</button></div>'+
-  '</div>';
+/* ---- Библиотека уроков: оформление в стиле раздела «Статистика» ---- */
+Object.assign(ICON_PATHS,{
+ libHw:'<path d="M3.5 10.5 12 4l8.5 6.5"/><path d="M5.5 9.8V20h13V9.8"/><path d="M9.5 20v-4.5h5V20"/>',
+ libTrash:'<path d="M4.5 7h15M9.5 7V5a1.5 1.5 0 0 1 1.5-1.5h3A1.5 1.5 0 0 1 15.5 5v2M6.5 7l.8 11.5a2 2 0 0 0 2 1.9h5.4a2 2 0 0 0 2-1.9L17.5 7M10 11v5.5M14 11v5.5"/>'
+});
+const LIB_COLORS=['var(--color-accent)','var(--color-ok)','#8b6cf0','var(--color-warn)','#1fb5c9','#e56aa0'];
+function libView(){return S.libraryView||(S.libraryView={libmetric:'name',sortDir:'asc',open:{},parsOpen:{},openFields:{}})}
+function libSetView(key,val){libView()[key]=val;render()}
+function libSetFilter(key,val){if(key==='parallel')S.libraryClassFilter=val;render()}
+function libSearch(v){S.librarySearch=v;libView().focusSearch=true;render()}
+function libResetFilters(){S.libraryClassFilter='';S.librarySearch='';render()}
+function libToggleSortDir(){let v=libView();v.sortDir=v.sortDir==='desc'?'asc':'desc';render()}
+function setLibraryGradeFilter(v){libSetFilter('parallel',v)}
+function libReduced(){return !!(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches)}
+/* Анимация — только при входе в раздел и смене фильтра/сортировки,
+   а не при каждом символе поиска и не при раскрытии строки или параллели */
+function libAnimFlags(){
+ let v=libView(),main=document.querySelector('.main');
+ let entering=!main||main._view!=='library';
+ /* При каждом входе в раздел всё закрыто: и параллели, и уроки внутри них */
+ if(entering){v.open={};v.parsOpen={};v.openFields={}}
+ let head=[S.libraryClassFilter||'',S.tutorMode,(D.lessonTemplates||[]).length,libFieldsList().length].join('|');
+ let body=[head,v.libmetric,v.sortDir].join('|');
+ let flags={head:entering||v.headKey!==head,body:entering||v.bodyKey!==body};
+ v.headKey=head;v.bodyKey=body;
+ return flags;
 }
-function setLibraryGradeFilter(v){S.libraryClassFilter=v;render()}
-function lessonLibraryPage(){
+function libSeg(items,current,key,cls){
+ return '<div class="st-seg'+(cls?' '+cls:'')+'" data-seg="'+key+'"><span class="st-seg-thumb" aria-hidden="true"></span>'+
+  items.map(o=>'<button type="button" class="'+(current===o[0]?'on':'')+'" aria-pressed="'+(current===o[0])+'" onclick="libSetView(\''+key+'\',\''+o[0]+'\')">'+o[1]+'</button>').join('')+'</div>';
+}
+function libPick(label,ic,items,current){
+ let opts=items.filter(x=>Array.isArray(x));
+ let cur=opts.find(o=>String(o[0])===String(current))||opts[0];
+ if(!cur)return '';
+ return '<div class="st-pick"><button type="button" class="st-pick-btn" aria-haspopup="listbox" aria-expanded="false" aria-label="'+e(label)+'" onclick="statsPickToggle(this)">'+
+  icon(ic)+'<span class="st-pick-val">'+cur[1]+'</span><span class="st-pick-chev" aria-hidden="true"></span></button>'+
+  '<div class="st-pick-menu" role="listbox" aria-label="'+e(label)+'">'+items.map(o=>Array.isArray(o)
+   ?'<button type="button" role="option" class="'+(o===cur?'on':'')+'" aria-selected="'+(o===cur)+'" data-v="'+e(o[0])+'" onclick="libSetFilter(\'parallel\',this.dataset.v)">'+o[1]+'</button>'
+   :'<div class="st-pick-group">'+o.g+'</div>').join('')+'</div></div>';
+}
+function libFieldText(v){
+ if(Array.isArray(v))return v.map(libFieldText).join(' ');
+ if(v===null||v===undefined)return '';
+ return String(v).replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').trim();
+}
+function libFieldsList(){return D.settings.fields.lesson.filter(f=>f.visible&&!KTP_FIELD_KEYS.includes(f.key))}
+function libFilledCount(t,lf){lf=lf||libFieldsList();return lf.filter(f=>libFieldText(t.fields&&t.fields[f.key])).length}
+function libParallelKey(t){return (t.gradeNumber===null||t.gradeNumber===undefined||t.gradeNumber==='')?'__none__':String(t.gradeNumber)}
+function libParallelTitle(key,levels){
+ if(key==='__none__')return 'Без параллели';
+ if((levels||[]).map(String).includes(key))return key+'-е классы';
+ return key+' (параллель убрана из настроек)';
+}
+function libParallelOrder(all,levels){
+ let order=levels.map(String).filter(k=>all.some(t=>libParallelKey(t)===k));
+ let extra=[...new Set(all.map(libParallelKey))].filter(k=>k!=='__none__'&&!order.includes(k))
+  .sort((a,b)=>(parseFloat(a)-parseFloat(b))||a.localeCompare(b,'ru'));
+ order=order.concat(extra);
+ if(all.some(t=>libParallelKey(t)==='__none__'))order.push('__none__');
+ return order;
+}
+function libMatches(t,q,lf){
+ if(!q||!q.trim())return true;
+ let parts=[t.name||'',t.topic||''];
+ (lf||libFieldsList()).forEach(f=>parts.push(libFieldText(t.fields&&t.fields[f.key])));
+ return parts.join(' ').toLowerCase().includes(q.trim().toLowerCase());
+}
+function libColorIdx(key,order){let i=order.indexOf(key);return i<0?0:i}
+function libActionsHtml(t){
+ return '<button type="button" class="primary lib-place" onclick="openPlaceTemplateInSchedule(\''+t.id+'\')">'+icon('planning')+'<span>Разместить в расписании</span></button>'+
+  editTextBtn('openEditTemplate(\''+t.id+'\')','Изменить','lib-edit')+
+  '<button type="button" class="danger lib-del" onclick="deleteTemplate(\''+t.id+'\')" title="Удалить урок из библиотеки" aria-label="Удалить урок из библиотеки">'+icon('libTrash')+'<span>Удалить</span></button>';
+}
+function libCardFieldsHtml(t,lf){
+ let v=libView();v.openFields=v.openFields||{};
+ let items=lf.map(f=>{
+  let val=t.fields?t.fields[f.key]:'';
+  if(!section(e(f.label),val))return '';
+  let open=!!v.openFields[t.id+':'+f.key];
+  return '<div class="lib-field'+(open?' open':'')+'" data-lib-field="'+e(t.id+':'+f.key)+'">'+
+   '<button type="button" class="lib-field-head" data-lib-toggle onclick="libToggleField(this)" aria-expanded="'+open+'" title="'+e(f.label)+'"><span class="lib-field-title">'+e(f.label)+'</span><span class="lib-card-chev" aria-hidden="true"></span></button>'+
+   '<div class="lib-card-body"><div class="lib-card-body-in"><div class="lib-field-val">'+richTextView(val)+'</div></div></div>'+
+   '<button type="button" class="lib-more-btn" data-lib-toggle onclick="libToggleField(this)" aria-expanded="'+open+'"><span class="lib-more-t">'+(open?'Свернуть':'Открыть подробнее')+'</span><span class="lib-card-chev" aria-hidden="true"></span></button></div>';
+ }).join('');
+ return items||'<div class="muted small lib-fields-empty">Поля пока не заполнены.</div>';
+}
+/* Раздел урока — тоже выпадающий список, без перерисовки страницы */
+function libToggleField(btn){
+ let wrap=btn.closest('[data-lib-field]');if(!wrap)return;
+ let open=!wrap.classList.contains('open');
+ wrap.classList.toggle('open',open);
+ wrap.querySelectorAll('[data-lib-toggle]').forEach(b=>b.setAttribute('aria-expanded',String(open)));
+ let t=wrap.querySelector('.lib-more-t');if(t)t.textContent=open?'Свернуть':'Открыть подробнее';
+ let v=libView();v.openFields=v.openFields||{};v.openFields[wrap.dataset.libField]=open;
+ if(open)wrap.classList.remove('lib-field-full');else libMeasureField(wrap);
+}
+/* Кнопка «Открыть подробнее» нужна только если текст не помещается в 5 строк:
+   высота измеряется по факту (зависит от ширины экрана и шрифта) */
+function libMeasureField(wrap){
+ let val=wrap.querySelector('.lib-field-val');if(!val)return;
+ wrap.classList.toggle('lib-field-full',!wrap.classList.contains('open')&&val.offsetHeight<=122);
+}
+function libMeasureFields(){document.querySelectorAll('.lib-field').forEach(libMeasureField)}
+function libListRowHtml(t,i,color,lf,levels){
+ let filled=libFilledCount(t,lf),total=lf.length,pct=total?Math.round(filled/total*100):0;
+ let open=!!libView().open[t.id];
+ return '<div class="lib-lrow-wrap'+(open?' open':'')+'" data-lib-card="'+t.id+'" style="--i:'+Math.min(i,14)+';--c:'+color+'">'+
+  '<button type="button" class="lib-lrow" onclick="libToggleCard(this)" aria-expanded="'+open+'" title="'+e(t.name)+'">'+
+   '<span class="lib-card-ic sm">'+icon('library')+'</span>'+
+   '<span class="lib-lrow-main"><span class="lib-card-name">'+e(t.name)+'</span>'+
+   '<span class="lib-card-topic'+(t.topic?'':' muted')+'">'+(t.topic?e(t.topic):'Без темы')+'</span></span>'+
+   '<span class="lib-chip hide-sm">'+e(libParallelTitle(libParallelKey(t),levels))+'</span>'+
+   '<span class="lib-fill"><span class="lib-fill-track"><span class="lib-fill-bar" style="width:'+pct+'%"></span></span><span class="lib-fill-l">'+filled+'/'+total+'</span></span>'+
+   '<span class="lib-row-val">'+pct+'%</span><span class="lib-card-chev" aria-hidden="true"></span></button>'+
+  '<div class="lib-card-body"><div class="lib-card-body-in"><div class="lib-fields">'+libCardFieldsHtml(t,lf)+'</div><div class="lib-actions">'+libActionsHtml(t)+'</div></div></div></div>';
+}
+/* Раскрытие карточки/строки без перерисовки страницы: высота едет плавно, анимации списка не повторяются */
+function libToggleCard(btn){
+ let wrap=btn.closest('[data-lib-card]');if(!wrap)return;
+ let open=!wrap.classList.contains('open');
+ wrap.classList.toggle('open',open);
+ btn.setAttribute('aria-expanded',String(open));
+ libView().open[wrap.dataset.libCard]=open;
+}
+/* Выпадающая секция параллели: сворачивание/разворачивание тоже без перерисовки,
+   состояние запоминается; при активном поиске секция с совпадениями всегда раскрыта */
+function libTogglePar(btn){
+ let wrap=btn.closest('[data-lib-par]');if(!wrap)return;
+ let open=!wrap.classList.contains('open');
+ wrap.classList.toggle('open',open);
+ btn.setAttribute('aria-expanded',String(open));
+ let v=libView();v.parsOpen=v.parsOpen||{};v.parsOpen[wrap.dataset.libPar]=open;
+}
+function libParSectionHtml(sec,i,color,lf,levels,q){
+ let v=libView();
+ let open=q?true:(v.parsOpen||{})[sec.key]===true;
+ let filled=sec.items.reduce((s,t)=>s+libFilledCount(t,lf),0);
+ let total=sec.items.length*lf.length;
+ let pct=total?Math.round(filled/total*100):0;
+ let rows=sec.items.map((t,j)=>libListRowHtml(t,j,color,lf,levels)).join('');
+ return '<section class="card lib-par'+(open?' open':'')+'" data-lib-par="'+e(sec.key)+'" style="--i:'+i+';--c:'+color+'" aria-label="'+e(sec.title)+'">'+
+  '<button type="button" class="lib-par-head" onclick="libTogglePar(this)" aria-expanded="'+open+'" title="'+e(sec.title)+'">'+
+   '<span class="lib-par-ic">'+icon('classes')+'</span>'+
+   '<span class="lib-par-main"><span class="lib-par-title">'+e(sec.title)+'</span><span class="lib-par-sub">в среднем заполнено '+pct+'% полей</span></span>'+
+   '<span class="st-pill"><b>'+sec.items.length+'</b></span>'+
+   '<span class="lib-card-chev" aria-hidden="true"></span></button>'+
+  '<div class="lib-card-body"><div class="lib-card-body-in"><div class="lib-rows">'+rows+'</div></div></div></section>';
+}
+function libParallelsBar(all,levels,order){
+ if(!all.length)return '';
+ let counts={};all.forEach(t=>{let k=libParallelKey(t);counts[k]=(counts[k]||0)+1});
  let filter=S.libraryClassFilter||'';
- let levels=(D.settings.libraryGradeLevels&&D.settings.libraryGradeLevels.length)?D.settings.libraryGradeLevels:LIBRARY_GRADE_LEVELS_DEFAULT;
- let gradeOpts=levels.map(n=>'<option value="'+e(n)+'"'+(filter===String(n)?' selected':'')+'>'+e(n)+'-е классы</option>').join('');
- let filterHtml='<select onchange="setLibraryGradeFilter(this.value)" style="width:auto;display:inline-block"><option value=""'+(filter===''?' selected':'')+'>Все параллели</option><option value="__none__"'+(filter==='__none__'?' selected':'')+'>Без параллели</option>'+gradeOpts+'</select>';
- if(!D.lessonTemplates.length){
-  return '<div class="top"><div><h1>Библиотека уроков</h1><div class="muted">Составьте урок заранее (тема, план, домашнее задание и т.д.), а потом сразу расставьте его по расписанию — в том числе одновременно на несколько параллельных классов</div></div>'+
-   '<button class="primary" onclick="openAddTemplate()">＋ Новый урок в библиотеку</button></div>'+
-   '<div class="card empty">В библиотеке пока нет уроков.</div>';
- }
- let groups={};
- D.lessonTemplates.forEach(t=>{let key=(t.gradeNumber===null||t.gradeNumber===undefined||t.gradeNumber==='')?'__none__':String(t.gradeNumber);(groups[key]=groups[key]||[]).push(t)});
- let sections=[];
- levels.forEach(n=>{
-  let key=String(n);
-  if(!groups[key])return;
-  if(filter&&filter!==key)return;
-  sections.push({title:n+'-е классы',items:groups[key]});
-  delete groups[key];
+ return '<div class="st-ready lib-pars"><div class="st-ready-title">По параллелям</div>'+
+  '<div class="st-ready-bar">'+order.map(k=>'<span style="flex:'+counts[k]+';background:'+LIB_COLORS[libColorIdx(k,order)%LIB_COLORS.length]+'" title="'+e(libParallelTitle(k,levels))+': '+counts[k]+'"></span>').join('')+'</div>'+
+  '<div class="st-legend lib-legend">'+order.map(k=>'<button type="button" class="st-leg lib-leg'+(filter===k?' on':'')+'" style="--c:'+LIB_COLORS[libColorIdx(k,order)%LIB_COLORS.length]+'" onclick="libSetFilter(\'parallel\',\''+(filter===k?'':k)+'\')" title="'+e(libParallelTitle(k,levels))+(filter===k?' — показать все параллели':' — показать только эту параллель')+'"><span class="st-leg-n"><i></i>'+counts[k]+'</span><span class="st-leg-l">'+e(libParallelTitle(k,levels))+'</span></button>').join('')+'</div></div>';
+}
+function libHeroHtml(filt,all,lf,levels,order,anim){
+ let n=filt.length;
+ let withTopic=filt.filter(t=>(t.topic||'').trim()).length;
+ let withPlan=filt.filter(t=>libFieldText(t.fields&&t.fields.planText)).length;
+ let withHw=filt.filter(t=>libFieldText(t.fields&&t.fields.homework)).length;
+ let parallels=new Set(filt.map(libParallelKey)).size;
+ let filledTotal=filt.reduce((s,t)=>s+libFilledCount(t,lf),0);
+ let fieldsTotal=n*lf.length;
+ let topicPct=n?withTopic/n*100:null;
+ let fillPct=fieldsTotal?filledTotal/fieldsTotal*100:null;
+ return '<div class="card st-hero lib-hero'+(anim.head?' st-go':'')+'">'+
+  '<div class="st-rings">'+
+   statsRing(topicPct,statNum(topicPct===null?null:Math.round(topicPct),0,'%'),'С темой','var(--color-accent)')+
+   statsRing(fillPct,statNum(fillPct===null?null:Math.round(fillPct),0,'%'),'Заполнено полей','var(--color-ok)')+
+  '</div>'+
+  '<div class="st-hero-side"><div class="st-tiles">'+
+   statsTile('library',statNum(n),'Уроков',LIB_COLORS[0],0)+
+   statsTile('stBook',statNum(withTopic),'С темой',LIB_COLORS[1],1)+
+   statsTile('planning',statNum(withPlan),'С планом',LIB_COLORS[2],2)+
+   statsTile('libHw',statNum(withHw),'С домашним заданием',LIB_COLORS[3],3)+
+   statsTile('classes',statNum(parallels),'Параллелей',LIB_COLORS[4],4)+
+   statsTile('check',statNum(filledTotal),'Полей заполнено',LIB_COLORS[5],5)+
+  '</div>'+libParallelsBar(all,levels,order)+'</div></div>';
+}
+function libAfterRender(){
+ statsPlaceThumbs(false);
+ libMeasureFields();
+ if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>{statsPlaceThumbs(true);libMeasureFields()});
+ let v=libView();
+ if(v.focusSearch){v.focusSearch=false;let inp=document.getElementById('lib-search');if(inp){inp.focus();let len=inp.value.length;try{inp.setSelectionRange(len,len)}catch(err){}}}
+ if(libReduced())return;
+ document.querySelectorAll('.library-page .st-go [data-count]').forEach(el=>{
+  let to=+el.dataset.count,dec=+el.dataset.dec||0,suf=el.dataset.suffix||'',t0=null;
+  let show=x=>{el.textContent=(Math.round(x*Math.pow(10,dec))/Math.pow(10,dec))+suf};
+  show(0);
+  let step=t=>{
+   if(!el.isConnected)return;
+   if(t0===null)t0=t;
+   let k=Math.min(1,Math.max(0,(t-t0)/900));
+   show(to*(1-Math.pow(1-k,3)));
+   if(k<1)requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
  });
- if(!filter){
-  Object.keys(groups).forEach(key=>{
-   if(key==='__none__')return;
-   sections.push({title:key+' (параллель убрана из настроек)',items:groups[key]});
-  });
+}
+if(!window._libBound){
+ window._libBound=true;
+ window.addEventListener('resize',()=>{if(document.querySelector('.library-page')){statsPlaceThumbs(true);libMeasureFields()}});
+}
+function lessonLibraryPage(){
+ let lf=libFieldsList();
+ let levels=(D.settings.libraryGradeLevels&&D.settings.libraryGradeLevels.length)?D.settings.libraryGradeLevels:LIBRARY_GRADE_LEVELS_DEFAULT;
+ let all=D.lessonTemplates||[];
+ let filter=S.libraryClassFilter||'';
+ let q=S.librarySearch||'';
+ let v=libView();
+ let anim=libAnimFlags();
+ let order=libParallelOrder(all,levels);
+ let byParallel=all.filter(t=>!filter||libParallelKey(t)===filter);
+ let hero=libHeroHtml(byParallel,all,lf,levels,order,anim);
+ let pickItems=[['','Все параллели'],['__none__','Без параллели']].concat(levels.filter(n=>all.some(t=>libParallelKey(t)===String(n))).map(n=>[String(n),e(n)+'-е классы']));
+ order.filter(k=>k!=='__none__'&&!levels.map(String).includes(k)).forEach(k=>pickItems.push([k,e(libParallelTitle(k,levels))]));
+ if(!all.some(t=>libParallelKey(t)==='__none__'))pickItems=pickItems.filter(o=>o[0]!=='__none__'||filter==='__none__');
+ let head='<div class="top st-head"><div><h1>Библиотека уроков</h1><div class="muted lib-sub">Готовые планы уроков: составьте заранее, а потом расставьте по расписанию — хоть сразу на несколько параллельных классов</div></div>'+
+  '<div class="lib-head-actions">'+
+   '<label class="lib-search">'+icon('search')+'<input id="lib-search" type="search" placeholder="Поиск по урокам…" value="'+e(q)+'" oninput="libSearch(this.value)" aria-label="Поиск по урокам"></label>'+
+   libPick('Параллель','classes',pickItems,filter)+
+   addBtn('openAddTemplate()','Новый урок','primary lib-add')+
+  '</div></div>';
+ let shown=all.filter(t=>(!filter||libParallelKey(t)===filter)&&libMatches(t,q,lf));
+ let sections=order.map(k=>({key:k,title:libParallelTitle(k,levels),items:shown.filter(t=>libParallelKey(t)===k)})).filter(s=>s.items.length);
+ let body;
+ if(!all.length){
+  body='<div class="card lib-empty"><span class="lib-empty-ic">'+icon('library')+'</span><div class="lib-empty-t">В библиотеке пока нет уроков</div><div class="muted small">Составьте первый урок: тему, план, домашнее задание — а потом в один клик ставьте его в расписание сразу нескольким классам</div><button type="button" class="primary lib-add" onclick="openAddTemplate()">'+icon('plus')+'<span>Новый урок в библиотеку</span></button></div>';
+ }else if(!shown.length){
+  body='<div class="card lib-empty"><span class="lib-empty-ic">'+icon('search')+'</span><div class="lib-empty-t">Ничего не нашлось</div><div class="muted small">По выбранной параллели и запросу «'+e(q)+'» уроков нет. Попробуйте смягчить условия.</div><button type="button" class="lib-reset" onclick="libResetFilters()">Сбросить фильтр и поиск</button></div>';
+ }else{
+  let cnt={};shown.forEach(t=>cnt[t.id]=libFilledCount(t,lf));
+  let dir=v.sortDir==='desc'?-1:1;
+  let byName=(a,b)=>(a.name||'').localeCompare(b.name||'','ru');
+  sections.forEach(sec=>sec.items.sort((a,b)=>v.libmetric==='filled'?((cnt[a.id]-cnt[b.id])||byName(a,b))*dir:byName(a,b)*dir));
+  let sortCard='<div class="card lib-sort-card"><div class="st-bar-head lib-sort-head">'+
+   libSeg([['name','По названию'],['filled','По заполненности']],v.libmetric,'libmetric')+
+   '<button type="button" class="sort-dir-btn" aria-label="Направление сортировки" onclick="libToggleSortDir()">'+icon(v.sortDir==='asc'?'arrowUp':'arrowDown')+'</button></div></div>';
+  body=sortCard+sections.map((sec,i)=>libParSectionHtml(sec,i,LIB_COLORS[libColorIdx(sec.key,order)%LIB_COLORS.length],lf,levels,q&&q.trim())).join('');
  }
- if(groups.__none__&&(!filter||filter==='__none__')){
-  sections.push({title:'Без параллели',items:groups.__none__});
- }
- let body=sections.length?sections.map(sec=>
-  '<h3 style="margin:18px 0 8px">'+e(sec.title)+' <span class="muted small">('+sec.items.length+')</span></h3>'+
-  sec.items.map(templateCardHtml).join('')
- ).join(''):'<div class="card empty">В этой папке пока нет уроков.</div>';
- return '<div class="top"><div><h1>Библиотека уроков</h1><div class="muted">Составьте урок заранее (тема, план, домашнее задание и т.д.), а потом сразу расставьте его по расписанию — в том числе одновременно на несколько параллельных классов</div></div>'+
-  '<button class="primary" onclick="openAddTemplate()">＋ Новый урок в библиотеку</button></div>'+
-  '<div class="toolbar" style="margin-bottom:6px">Параллель: '+filterHtml+'</div>'+
-  body;
+ return '<div class="stats-page library-page">'+head+hero+'<div class="st-body'+(anim.body?' st-go':'')+'">'+body+'</div></div>';
 }
 function templateFormFields(t){
  let lf=D.settings.fields.lesson.filter(f=>f.visible&&!KTP_FIELD_KEYS.includes(f.key));
