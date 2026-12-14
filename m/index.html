@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="ru" data-theme="dark" class="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Дневник учителя</title>
+<meta name="theme-color" content="#08090b">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Дневник">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="../favicon.svg">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&amp;display=swap" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="m.css?v=1">
+<script>
+/* Тема общая с полной версией. В мобильной две: светлая и тёмная. */
+(function(){var t='dark';try{t=localStorage.getItem('teacher-diary-theme')||'dark'}catch(e){}
+var dark=!/^(light|korean|holo)$/.test(t);document.documentElement.classList.toggle('dark',dark)})();
+</script>
+</head>
+<body>
+<header class="bar" id="bar"></header>
+<main id="view"><p class="empty">Загружаем…</p></main>
+<nav class="tabs" id="tabs"></nav>
+<div id="modal"></div>
+<div id="toast" role="status" aria-live="polite"></div>
+<noscript><p class="empty">Для работы дневника нужен JavaScript.</p></noscript>
+<script async src="https://admin.nmchv.ru/maintenance.js" data-service="teacher_diary"></script>
+<!-- Слой данных и правила — общие с полной версией. Версии (?v=) те же, что в /index.html. -->
+<script defer src="../js/01-constants.js?v=5"></script>
+<script defer src="../js/02-storage.js?v=8"></script>
+<script defer src="../js/03-indexeddb.js?v=5"></script>
+<script defer src="../js/04-utils.js?v=6"></script>
+<script defer src="../js/05-charts.js?v=5"></script>
+<script defer src="../js/06-lesson-status.js?v=5"></script>
+<script defer src="../js/07-state.js?v=6"></script>
+<script defer src="../js/11-home-schedule.js?v=6"></script>
+<script defer src="../js/12-lesson-modal.js?v=7"></script>
+<script defer src="../js/13-lesson-duplicate-print.js?v=7"></script>
+<script defer src="../js/15-custom-fields.js?v=5"></script>
+<script defer src="../js/20-students.js?v=7"></script>
+<script defer src="../js/22-work.js?v=7"></script>
+<script defer src="../js/26-backup.js?v=6"></script>
+<script defer src="../js/28-planning.js?v=10"></script>
+<script defer src="../js/29-tutor-core.js?v=2"></script>
+<!-- m.js идёт последним: он заменяет функции отрисовки (render, page, closeModal). -->
+<script defer src="m.js?v=1"></script>
+</body>
+</html>

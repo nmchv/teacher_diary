@@ -1198,3 +1198,8 @@ html.dark .wk-avatar,html.dark .wk-ext{color:hsl(var(--h) 85% 76%)}
 @media(prefers-reduced-motion:reduce){.wk-live{animation:none}.wk-tile,.wk-item{transition:none}.wk-tile:hover,.wk-item:hover{transform:none}}
 
 .val img,.richtext-edit img{max-width:100%;height:auto}
+
+/* ---- ссылка на мобильную версию (/m) ---- */
+.header-mobile{display:none}
+@media(max-width:700px){.header-nav .header-home{display:none}.header-nav .header-mobile{display:inline-flex;align-items:center}}
+@media(max-width:480px){.site-header .brand-name{display:none}}
