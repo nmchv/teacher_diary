@@ -398,6 +398,7 @@ function libMatches(t,q,lf){
 function libColorIdx(key,order){let i=order.indexOf(key);return i<0?0:i}
 function libActionsHtml(t){
  return '<button type="button" class="primary lib-place" onclick="openPlaceTemplateInSchedule(\''+t.id+'\')">'+icon('planning')+'<span>Разместить в расписании</span></button>'+
+  '<button type="button" class="lib-print" onclick="openPrintTemplateOptions(\''+t.id+'\')" title="Распечатать урок" aria-label="Распечатать урок">'+icon('reports')+'<span>Печать</span></button>'+
   editTextBtn('openEditTemplate(\''+t.id+'\')','Изменить','lib-edit')+
   '<button type="button" class="danger lib-del" onclick="deleteTemplate(\''+t.id+'\')" title="Удалить урок из библиотеки" aria-label="Удалить урок из библиотеки">'+icon('libTrash')+'<span>Удалить</span></button>';
 }
@@ -616,6 +617,30 @@ function saveEditTemplate(id){
  save();closeModal();render();
 }
 function deleteTemplate(id){if(!confirm('Удалить урок из библиотеки?'))return;D.lessonTemplates=D.lessonTemplates.filter(t=>t.id!==id);save();closeModal();render()}
+/* ---- Печать урока из библиотеки: тот же редактор PDF, что и в ведомостях ---- */
+function openPrintTemplateOptions(id){
+ setModalHtml('Что напечатать',
+  '<label class="attrow"><span>План урока</span><input type="checkbox" id="pt-plan" checked style="width:auto"></label>'+
+  '<label class="attrow"><span>Домашнее задание</span><input type="checkbox" id="pt-hw" checked style="width:auto"></label>'+
+  '<label class="attrow"><span>Остальные заполненные поля урока</span><input type="checkbox" id="pt-extra" checked style="width:auto"></label>'+
+  '<div class="toolbar" style="margin-top:14px"><button class="primary" onclick="openPrintTemplate(\''+id+'\')">🖨 Печать</button><button onclick="closeModal()">Отмена</button></div>');
+}
+function openPrintTemplate(id){
+ let opts={plan:true,hw:true,extra:true};
+ if(document.getElementById('pt-plan'))opts={plan:document.getElementById('pt-plan').checked,hw:document.getElementById('pt-hw').checked,extra:document.getElementById('pt-extra').checked};
+ let t=D.lessonTemplates.find(x=>x.id===id);if(!t)return;
+ let levels=(D.settings.libraryGradeLevels&&D.settings.libraryGradeLevels.length)?D.settings.libraryGradeLevels:LIBRARY_GRADE_LEVELS_DEFAULT;
+ let val=key=>(t.fields&&t.fields[key])||'';
+ let lf=libFieldsList();
+ let sections=(opts.plan&&val('planText')?'<h3>'+fLabel('lesson','planText','План урока')+'</h3><p>'+richTextView(val('planText'))+'</p>':'')+
+  (opts.hw&&val('homework')?'<h3>'+fLabel('lesson','homework','Домашнее задание')+'</h3><p>'+richTextView(val('homework'))+'</p>':'')+
+  (opts.extra?lf.filter(f=>!['planText','homework'].includes(f.key)).map(f=>section(e(f.label),customFieldView(f,val(f.key)))).join(''):'');
+ let body='<h1>'+e(t.topic||t.name||'Урок без темы')+'</h1><p class="muted">'+e(libParallelTitle(libParallelKey(t),levels))+(t.topic&&t.name?' · '+e(t.name):'')+'</p>'+
+  (val('ktpNumber')?'<p class="muted">№ по КТП: '+e(val('ktpNumber'))+(val('ktpDate')?' · дата по КТП: '+fmtDate(val('ktpDate')):'')+'</p>':'')+
+  (sections||'<p class="muted">Заполненных полей не выбрано.</p>');
+ openPrintWindow(printDocTitle([],t.topic||t.name||'Урок'),body);
+ closeModal();
+}
 function applyTemplateToDraft(tid){
  let t=D.lessonTemplates.find(x=>x.id===tid);if(!t)return;
  let d=S.lessonModal.draft;
