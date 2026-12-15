@@ -7,11 +7,17 @@ async function connectStorage(){}
 /* Место для входа в аккаунт: здесь же можно показать форму и дождаться пользователя. */
 async function signIn(){}
 
+/* Внутри мобильной версии (?embed=раздел[&id=…]) — только режим учителя, без планирования уроков. */
+const EMBED=(function(){const q=new URLSearchParams(location.search);return q.has('embed')?{view:q.get('embed'),id:q.get('id')||''}:null})();
 function loadDiary(){
  loadData();
  planDefaults();
- S.tutorMode=!!D.settings.tutorMode;
+ S.tutorMode=EMBED?false:!!D.settings.tutorMode;
  tutorMigrate();
+ if(EMBED&&EMBED.view!=='planning'&&EMBED.view!=='lesson'&&EMBED.view!=='home')S.view=EMBED.view;
+ if(EMBED&&EMBED.view==='class'&&C(EMBED.id)){S.classId=EMBED.id;S.tab='lessons'}
+ if(EMBED&&EMBED.view==='student'&&P(EMBED.id))S.studentId=EMBED.id;
+ if(EMBED&&EMBED.view==='lesson'&&L(EMBED.id)&&C(L(EMBED.id).classId)){S.view='class';S.classId=L(EMBED.id).classId;S.tab='lessons'}
 }
 function showDiary(){
  syncTutorHeader();
@@ -21,6 +27,8 @@ function showDiary(){
  purgeOldArchivedLessons();
  repairMissingLessonTimes();
  render();
+ if(EMBED&&EMBED.view==='lesson'&&L(EMBED.id))openLessonModal(EMBED.id);
+ if(EMBED)return;
  initWeather();
  initAssistant();
 }

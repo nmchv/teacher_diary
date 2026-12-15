@@ -1203,3 +1203,8 @@ html.dark .wk-avatar,html.dark .wk-ext{color:hsl(var(--h) 85% 76%)}
 .header-mobile{display:none}
 @media(max-width:700px){.header-nav .header-home{display:none}.header-nav .header-mobile{display:inline-flex;align-items:center}}
 @media(max-width:480px){.site-header .brand-name{display:none}}
+
+/* ---- встроено в мобильную версию (/m): ничего лишнего вокруг раздела ---- */
+html.embed .site-header,html.embed .side,html.embed nmchv-footer,html.embed #assistant-wrap,html.embed #assistant-toggle{display:none!important}
+html.embed .app{display:block;min-height:0}
+html.embed .main{padding:12px 14px 24px;overflow:visible}

@@ -95,6 +95,8 @@ select+select,input+select{margin-top:8px}
 .ktp-pick-info,.ktp-pick-empty{font-size:.8rem;color:var(--muted-c);margin-top:6px}
 .ktp-chip{margin-right:10px}
 
+body.framed main{max-width:none;padding:0}
+.frame{display:block;width:100%;height:var(--frame-h,70vh);border:0;background:var(--bg)}
 #toast{position:fixed;left:50%;bottom:calc(80px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:30;padding:8px 16px;border-radius:99px;background:var(--text);color:var(--bg);font-size:.85rem;opacity:0;pointer-events:none;transition:opacity .2s}
 #toast.show{opacity:1}
 .save-error{position:fixed;left:12px;right:12px;bottom:80px;z-index:40;background:var(--card);border:2px solid var(--bad);border-radius:12px;padding:12px}

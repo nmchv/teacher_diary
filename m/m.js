@@ -32,6 +32,8 @@ function wantMobile(){try{localStorage.removeItem('teacher-diary-full')}catch(er
 function reload(){
  if(!loaded)return;
  try{loadData();planDefaults()}catch(err){console.warn(err);location.reload();return}
+ /* раздел полной версии открыт в рамке: данные обновили, а саму рамку не перезагружаем */
+ if(route[0]==='section'||route[0]==='full')return;
  /* открытую форму и поле ввода не трогаем, чтобы не потерять набранное */
  if($('modal').firstElementChild)return;
  const a=document.activeElement;
@@ -60,7 +62,9 @@ function render(){
  $('bar').innerHTML=(s.back?'<button class="back" onclick="goBack(\''+s.back+'\')" aria-label="Назад">‹</button>':'')+
   '<div class="bar-title"><h1>'+s.title+'</h1>'+(s.sub?'<div class="muted">'+s.sub+'</div>':'')+'</div>'+(s.action||'');
  $('view').innerHTML=s.body;
- const tab={day:'day',lesson:'day',classes:'classes',class:'classes',students:'students',student:'students',more:'more'}[route[0]]||'day';
+ document.body.classList.toggle('framed',!!s.frame);
+ if(s.frame){const h=()=>document.documentElement.style.setProperty('--frame-h',Math.max(200,innerHeight-$('bar').offsetHeight-$('tabs').offsetHeight)+'px');h();window.onresize=h}
+ const tab=route[0]==='full'?({class:'classes',student:'students'}[route[1]]||'day'):{day:'day',lesson:'day',classes:'classes',class:'classes',students:'students',student:'students',more:'more'}[route[0]]||'more';
  $('tabs').innerHTML=[['day','Расписание','M7 3v3M17 3v3M4 9h16M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1Z'],
   ['classes','Классы','M3 9l9-5 9 5-9 5ZM7 12v5c3 2.5 7 2.5 10 0v-5'],
   ['students','Ученики','M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7ZM2.5 20c.5-4 3-6 6.500-6s6 2 6.500 6M16 4.5a3.5 3.5 0 0 1 0 6.5M18 14c2 1 3.200 3 3.500 6'],
@@ -71,8 +75,22 @@ function render(){
 let visited=0;
 window.addEventListener('hashchange',()=>visited++);
 function goBack(fallback){if(visited>0)history.back();else go(fallback,true)}
+/* Разделы полной версии. Они открываются в рамке и работают на тех же данных. Планирования уроков здесь нет. */
+const SECTIONS=[['search','Поиск','Найти урок, ученика или материал'],['stats','Статистика','Оценки и посещаемость по классам'],['reports','Ведомости','Печать ведомостей и планов'],
+ ['materials','Материалы','Файлы и ссылки для уроков'],['library','Библиотека уроков','Готовые планы уроков'],['announcements','Объявления','Напоминания на уроки и недели'],
+ ['work','Работа','Совещания, задачи, коллеги, документы'],['settings','Настройки','Профиль, вид, оценивание, поля']];
+function frameScreen(title,sub,back,url){
+ return {back,title,sub,frame:true,body:'<iframe class="frame" title="'+e(title)+'" src="'+e(url)+'"></iframe>'};
+}
+const FULL_KINDS={lesson:'Урок',class:'Класс',student:'Ученик'};
 function screen(){
  const [name,id,tab]=route;
+ const sec=SECTIONS.find(x=>x[0]===(name==='section'?id:''));
+ if(sec)return frameScreen(sec[1],'','more','../index.html?embed='+sec[0]);
+ if(name==='full'&&FULL_KINDS[id]&&tab&&({lesson:L,class:C,student:P}[id])(tab)){
+  const back=id==='lesson'?'lesson/'+tab:id+'/'+tab;
+  return frameScreen(FULL_KINDS[id]+' — полная версия','',back,'../index.html?embed='+id+'&id='+encodeURIComponent(tab));
+ }
  if(name==='lesson'&&L(id)&&!L(id).tutor&&!L(id).archived)return lessonScreen(L(id),tab||'info');
  if(name==='classes')return classesScreen();
  if(name==='class'&&C(id))return classScreen(C(id));
@@ -328,6 +346,7 @@ function lessonMenu(id){
   (club?'':'<label for="ed-num">№ урока</label><select id="ed-num" onchange="const t=timeFor(this.value);document.getElementById(\'ed-start\').value=t.start;document.getElementById(\'ed-end\').value=t.end">'+LESSON_TIMES.map(t=>'<option value="'+t.n+'"'+(+l.lessonNumber===t.n?' selected':'')+'>'+t.n+' ('+t.start+'–'+t.end+')</option>').join('')+'</select>')+
   '<div class="row"><div><label for="ed-start">Начало</label><input id="ed-start" type="time" value="'+e(l.startTime||'')+'"></div><div><label for="ed-end">Конец</label><input id="ed-end" type="time" value="'+e(l.endTime||'')+'"></div></div>'+
   '<button class="wide primary" onclick="moveLesson(\''+e(id)+'\')">Сохранить время</button>'+
+  '<button class="wide" onclick="closeModal();go(\'full/lesson/'+e(id)+'\')">Полный режим: показ, печать, материалы</button>'+
   '<button class="wide" onclick="copyLesson(\''+e(id)+'\')">Копировать результаты</button>'+
   '<button class="wide" onclick="cancelToggle(\''+e(id)+'\')">'+(l.cancelled?'Урок всё же состоялся':'Урок отменён')+'</button>'+
   '<button class="wide danger" onclick="archiveLesson(\''+e(id)+'\')">В архив</button>');
@@ -381,6 +400,7 @@ function classScreen(c){
   action:'<button class="small-btn" onclick="classForm(\''+e(c.id)+'\')">Изменить</button>',
   body:'<div class="stats">'+stat(ps.length,'учеников')+stat(round2(avg(grades)),'средняя')+stat(att===null?'—':Math.round(att)+'%','посещаемость')+'</div>'+
    '<button class="wide primary" onclick="newLesson(\''+toISO(new Date())+'\',0,\''+e(c.id)+'\')">＋ Новый урок</button>'+
+   '<button class="wide" onclick="go(\'full/class/'+e(c.id)+'\')">Полная страница класса: рассадка, таблицы, статистика</button>'+
    '<h3>Ученики</h3>'+(ps.length?'<div class="list">'+ps.map(studentRow).join('')+'</div>':'<p class="empty">Учеников пока нет.</p>')+
    '<button class="wide" onclick="studentForm(\'\',\''+e(c.id)+'\')">＋ Добавить ученика</button>'+
    '<h3>Уроки</h3>'+(ls.length?ls.slice(0,30).map(l=>lessonCard(l,'<b>'+fmtDateShort(l.date)+'</b><span>'+e(l.startTime||'')+'</span>')).join('')+(ls.length>30?'<p class="muted hint">Показаны последние 30 из '+ls.length+'.</p>':''):'<p class="empty">Уроков пока нет.</p>')};
@@ -432,6 +452,7 @@ function studentScreen(s){
    '<h3>Оценки, пропуски, замечания</h3>'+(ls.length?'<div class="list">'+ls.slice(0,50).map(l=>{const g=l.grades[s.id],c=C(l.classId);
      const note=[g&&g.comment,(l.behaviorNotes||{})[s.id],l.attendance[s.id]==='н'&&'Не был'].filter(Boolean).join(' · ');
      return '<a class="person" href="#lesson/'+e(l.id)+'/grades"><span>'+fmtDate(l.date)+' · '+e(c?c.name:'—')+'<small>'+e(l.topic||'(без темы)')+(note?' — '+e(note):'')+'</small></span><span class="mark '+(g?'grade':'')+'">'+(g?e(gradeText(g)):'')+'</span></a>'}).join('')+'</div>':'<p class="empty">Пока ничего нет.</p>')+
+   '<button class="wide" onclick="go(\'full/student/'+e(s.id)+'\')">Полная карточка ученика</button>'+
    '<button class="wide" onclick="archiveToggle(\''+e(s.id)+'\')">'+(s.status==='archived'?'Вернуть из архива':'В архив')+'</button>'};
 }
 function studentForm(id,classId){
@@ -468,6 +489,8 @@ function archiveToggle(id){
 function moreScreen(){
  const last=D.settings.lastBackupAt;
  return {title:'Ещё',body:
+  '<h3>Разделы</h3><div class="list">'+SECTIONS.map(x=>'<a class="person" href="#section/'+x[0]+'"><span>'+x[1]+'<small>'+x[2]+'</small></span><span class="muted">›</span></a>').join('')+'</div>'+
+  '<p class="muted hint">Не хватает только планирования уроков: оно есть в полной версии на компьютере.</p>'+
   '<div class="card"><h2>Перенос данных</h2><p class="muted">Пока данные хранятся только на этом устройстве. Чтобы перенести их с компьютера: там скачайте резервную копию, перешлите файл на телефон и загрузите здесь. Обратно — так же.</p>'+
    '<div class="notice">Загрузка копии заменяет всё, что есть на этом устройстве. Изменения с двух устройств не объединяются.</div>'+
    '<button class="wide primary" onclick="doBackup()">Скачать копию с телефона</button>'+

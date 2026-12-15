@@ -109,6 +109,7 @@ function classesSidebar(){
 function navBtn(view,label){return '<button type="button" class="nav" data-view="'+view+'" onclick="goto(\''+view+'\')" aria-label="'+label+'" title="'+label+'">'+icon(view)+'<span class="label">'+label+'</span></button>'}
 function goto(v){S.view=v;render()}
 function page(){
+  if(typeof EMBED!=='undefined'&&EMBED&&S.view==='planning')return '<div class="card"><h2>Планирование уроков</h2><p class="muted">Этот раздел есть только в полной версии для компьютера.</p></div>';
   if(S.tutorMode&&S.view==='class'){S.view='student';S.studentId=S.classId;S.classId=null;}
   if(S.tutorMode){let t=tutorPage();if(t!==null)return t}
   if(S.view==='classes')return '<div class="card" style="max-width:640px;margin:0 auto">'+classesSidebar()+'</div>';
