@@ -2,7 +2,7 @@
 const {chromium}=require('playwright');
 const fs=require('fs'),path=require('path'),assert=require('assert');
 const ROOT=path.join(__dirname,'..');
-const TYPES={'.js':'application/javascript','.css':'text/css','.html':'text/html; charset=utf-8','.json':'application/json','.svg':'image/svg+xml'};
+const TYPES={'.js':'application/javascript','.css':'text/css','.html':'text/html; charset=utf-8','.json':'application/json','.svg':'image/svg+xml','.wasm':'application/wasm'};
 
 let browser;
 /* Свежий профиль на каждую проверку. Внешние запросы блокируются. */
@@ -37,6 +37,20 @@ const pickGraded=page=>page.evaluate(()=>{
  }
 });
 
+/* Минимальный PDF из n страниц 300×400 с чёрным квадратом посередине (шрифты не нужны). */
+function makePdf(n){
+ const objs=['<< /Type /Catalog /Pages 2 0 R >>','<< /Type /Pages /Kids ['+Array.from({length:n},(_,i)=>(3+i*2)+' 0 R').join(' ')+'] /Count '+n+' >>'];
+ for(let i=0;i<n;i++){
+  const c='0 0 0 rg 100 150 100 100 re f';
+  objs.push('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 400] /Contents '+(4+i*2)+' 0 R /Resources << >> >>');
+  objs.push('<< /Length '+c.length+' >>\nstream\n'+c+'\nendstream');
+ }
+ let out='%PDF-1.4\n';const off=[];
+ objs.forEach((o,i)=>{off.push(out.length);out+=(i+1)+' 0 obj\n'+o+'\nendobj\n'});
+ const x=out.length;
+ out+='xref\n0 '+(objs.length+1)+'\n0000000000 65535 f \n'+off.map(o=>String(o).padStart(10,'0')+' 00000 n \n').join('')+'trailer\n<< /Size '+(objs.length+1)+' /Root 1 0 R >>\nstartxref\n'+x+'\n%%EOF';
+ return Buffer.from(out,'latin1');
+}
 const tests={
  async 'запуск: экран загрузки виден и затем исчезает'(){
   const {page,errors}=await open({ready:false});
@@ -186,6 +200,58 @@ const tests={
    return {ok,shown,after:save(),hidden:!document.getElementById('save-error')};
   });
   assert.deepEqual(r,{ok:false,shown:true,after:true,hidden:true});
+ },
+ async 'просмотр файлов: PDF листается на сайте, а не в новой вкладке'(){
+  const {ctx,page,errors}=await open();await demo(page);
+  await page.evaluate(async b64=>{
+   const bin=Uint8Array.from(atob(b64),c=>c.charCodeAt(0)),now=new Date().toISOString();
+   await fileStorePut('pdf1',new Blob([bin],{type:'application/pdf'}));
+   D.documents.push({id:'pdf1',filename:'План.pdf',category:'Планы',mimeType:'application/pdf',size:bin.length,createdAt:now});
+   await fileStorePut('pdf2',new Blob([bin],{type:'application/pdf'}));
+   D.materials.push({id:'pdf2',filename:'Памятка.pdf',category:'Без категории',mimeType:'application/pdf',size:bin.length,createdAt:now});
+   save();S.workTab='documents';goto('work');
+  },makePdf(3).toString('base64'));
+  await page.click('.wk-docs .wk-item:has-text("План.pdf") .ibtn[data-ic="eye"]');
+  await page.waitForSelector('.fv .fv-page canvas');
+  assert.equal(ctx.pages().length,1);
+  assert.equal(await page.locator('.fv-page').count(),3);
+  const px=await page.evaluate(()=>{const c=document.querySelector('.fv-page canvas'),g=c.getContext('2d'),at=(x,y)=>[...g.getImageData(x,y,1,1).data];return {mid:at(c.width>>1,c.height>>1),corner:at(3,3)}});
+  assert.deepEqual(px,{mid:[0,0,0,255],corner:[255,255,255,255]});
+  /* листание: на последней странице номер меняется; масштаб кнопкой; Esc закрывает */
+  await page.evaluate(()=>{const b=document.querySelector('.fv-body');b.scrollTop=b.scrollHeight});
+  await page.waitForFunction(()=>document.querySelector('.fv-pgin').value==='3');
+  await page.waitForSelector('.fv-page:nth-child(3) canvas');
+  await page.click('.fv-tools button[aria-label="Увеличить"]');
+  assert.equal(await page.textContent('.fv-zoom'),'125%');
+  await page.keyboard.press('Escape');
+  await page.waitForSelector('.fv',{state:'detached'});
+  assert.equal(await page.evaluate(()=>document.documentElement.classList.contains('fv-lock')),false);
+  /* тот же просмотрщик открывает материалы из библиотеки */
+  await page.evaluate(()=>openMaterial('pdf2'));
+  await page.waitForSelector('.fv .fv-page canvas');
+  assert.equal(ctx.pages().length,1);
+  assert.deepEqual(errors,[]);
+ },
+ async 'просмотр файлов: Word, текст в старой кодировке, неизвестный формат'(){
+  const {page,errors}=await open();
+  const docx=fs.readFileSync(path.join(__dirname,'fixtures','sample.docx')).toString('base64');
+  const r=await page.evaluate(async b64=>{
+   const wait=async sel=>{for(let i=0;i<150&&!document.querySelector(sel);i++)await new Promise(r=>setTimeout(r,50));return document.querySelector(sel)};
+   const out={};
+   openFileViewer({name:'Приказ.docx',blob:new Blob([Uint8Array.from(atob(b64),c=>c.charCodeAt(0))])});
+   const doc=await wait('.fv-doc');
+   out.docx=doc?{text:doc.textContent,bold:!!doc.querySelector('strong'),cells:doc.querySelectorAll('td').length}:null;
+   openFileViewer({name:'заметки.txt',type:'text/plain',blob:new Blob([new Uint8Array([0xCF,0xF0,0xE8,0xE2,0xE5,0xF2])])});
+   out.txt=(await wait('.fv-text')).textContent;
+   openFileViewer({name:'ведомость.xlsx',blob:new Blob(['x'])});
+   out.other=(await wait('.fv-msg button')).closest('.fv-msg').textContent;
+   fvClose();out.closed=!document.querySelector('.fv');
+   return out;
+  },docx);
+  assert.ok(r.docx&&r.docx.text.includes('Приказ № 5')&&r.docx.bold&&r.docx.cells===4,JSON.stringify(r.docx));
+  assert.equal(r.txt,'Привет');
+  assert.ok(r.other.includes('Скачайте'));assert.ok(r.closed);
+  assert.deepEqual(errors,[]);
  },
  async 'все разделы открываются без ошибок в обоих режимах'(){
   const {page,errors}=await open();await demo(page);

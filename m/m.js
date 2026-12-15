@@ -260,7 +260,7 @@ function setStatus(id,v){
 }
 function openMat(id){
  const m=M(id);if(!m)return;
- if(m.isLink)openMaterialLink(m.url);else downloadMaterial(id);
+ openMaterial(id);
 }
 
 /* ---------- посещаемость ---------- */

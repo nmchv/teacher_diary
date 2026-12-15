@@ -482,29 +482,14 @@ async function downloadMaterial(mid){
  if(!blob){alert('Файл не найден в хранилище.');return}
  let url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=m.filename;a.click();URL.revokeObjectURL(url);
 }
+/* Файл открывается в просмотрщике прямо в приложении (js/12b-file-viewer.js): PDF и Word листаются,
+   изображения и текст показываются, для остальных форматов предлагается скачать. */
 async function openMaterial(mid){
  let m=M(mid);if(!m)return;
  if(m.isLink){openMaterialLink(m.url);return}
  let blob=m.legacyData?await base64ToBlob(m.legacyData):await fileStoreGet(mid);
  if(!blob){alert('Файл не найден в хранилище.');return}
- let type=m.mimeType||blob.type||'';
- let ext=(m.filename.split('.').pop()||'').toLowerCase();
- let url=URL.createObjectURL(blob);
- if(type.startsWith('image/')){
-  setModalHtml(e(m.filename),'<div style="text-align:center"><img src="'+url+'" style="max-width:100%;max-height:70vh;border-radius:8px"></div><div class="toolbar" style="margin-top:14px;justify-content:center"><button onclick="downloadMaterial(\''+mid+'\')">⬇ Скачать</button><button onclick="closeModal()">Закрыть</button></div>');
-  return;
- }
- if(type==='application/pdf'||ext==='pdf'){
-  window.open(url,'_blank');
-  return;
- }
- if(type.startsWith('text/')||['txt','md','csv'].includes(ext)){
-  let text=await blob.text();
-  setModalHtml(e(m.filename),'<pre style="white-space:pre-wrap;max-height:70vh;overflow:auto;background:var(--card);border:1px solid var(--border);border-radius:8px;padding:12px;font-size:13px">'+e(text)+'</pre><div class="toolbar" style="margin-top:14px"><button onclick="downloadMaterial(\''+mid+'\')">⬇ Скачать</button><button onclick="closeModal()">Закрыть</button></div>');
-  return;
- }
- alert('Этот тип файла браузер не может показать прямо в приложении (нужна программа вроде Word/PowerPoint/Excel) — сейчас он будет скачан.');
- downloadMaterial(mid);
+ openFileViewer({name:m.filename,type:m.mimeType||blob.type,blob});
 }
 function saveLessonEdit(){
   let d=S.lessonModal.draft;

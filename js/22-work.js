@@ -62,8 +62,10 @@ function workDocumentRow(d){
  let ext=d.filename.includes('.')?d.filename.split('.').pop().slice(0,4).toLowerCase():'файл';
  let hue={pdf:355,doc:218,docx:218,xls:145,xlsx:145,ppt:25,pptx:25,png:280,jpg:280,jpeg:280}[ext];
  return '<div class="wk-item"><span class="wk-ext" style="--h:'+(hue===undefined?200:hue)+'">'+e(ext)+'</span>'+
-  '<div class="wk-item-body"><button type="button" class="wk-title" onclick="downloadDocument(\''+d.id+'\')" title="Открыть">'+e(d.filename)+'</button>'+
+  '<div class="wk-item-body"><button type="button" class="wk-title" onclick="openDocument(\''+d.id+'\')" title="Открыть">'+e(d.filename)+'</button>'+
   '<div class="wk-meta"><span class="badge">'+e(d.category||'Без категории')+'</span><span>'+fmtDate(d.createdAt.slice(0,10))+'</span></div></div>'+
+  iconBtn('eye','openDocument(\''+d.id+'\')','Открыть')+
+  iconBtn('arrowDown','downloadDocument(\''+d.id+'\')','Скачать')+
   iconBtn('edit','renameDocumentCategory(\''+d.id+'\')','Изменить категорию')+
   iconBtn('close','deleteDocumentConfirm(\''+d.id+'\')','Удалить','danger')+'</div>';
 }
@@ -74,6 +76,13 @@ async function uploadDocument(input){
   D.documents.push({id:did,filename:f.name,category:'Без категории',mimeType:f.type,size:f.size,createdAt:new Date().toISOString()});
  }
  save();render();
+}
+/* Документ открывается в просмотрщике прямо на сайте (js/12b-file-viewer.js). */
+async function openDocument(id){
+ let d=D.documents.find(x=>x.id===id);if(!d)return;
+ let blob=await fileStoreGet(id);
+ if(!blob){alert('Файл не найден в хранилище.');return}
+ openFileViewer({name:d.filename,type:d.mimeType||blob.type,blob});
 }
 async function downloadDocument(id){
  let d=D.documents.find(x=>x.id===id);if(!d)return;
