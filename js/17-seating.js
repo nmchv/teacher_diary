@@ -36,7 +36,7 @@ function seatingGridHtml(c,editable,att){
  return grid;
 }
 function classSeatingTab(c){
- if(!c.seating)return '<div class="card"><div class="empty">Рассадка для этого класса ещё не создана.<br><span class="small">Кабинеты и предметы у вас разные — поэтому схема настраивается отдельно для каждого класса.</span></div><div class="toolbar" style="justify-content:center;margin-top:10px"><button class="primary" onclick="openSeatingConfig(\''+c.id+'\')">＋ Добавить рассадку</button></div></div>';
+ if(!c.seating)return '<div class="card"><div class="empty">Рассадка для этого класса ещё не создана.<br><span class="small">Кабинеты и предметы у вас разные — поэтому схема настраивается отдельно для каждого класса.</span></div><div class="toolbar" style="justify-content:center;margin-top:10px"><button class="primary" onclick="openSeatingConfig(\''+c.id+'\')">'+icon('plus')+'Добавить рассадку</button></div></div>';
  let ps=people(c.id);
  let seatedIds=new Set(Object.values(c.seating.seats));
  let unseated=ps.filter(s=>!seatedIds.has(s.id));

@@ -1,3 +1,5 @@
+/* Значки заметок ассистента — из общего набора */
+const NOTE_ICONS={'💤':'clock','📊':'stats','📉':'stats','⚠️':'warning','⭐':'star','🤝':'students','🚪':'door','❗':'alert','✅':'check'};
 /* ===================== СТАТИСТИКА ===================== */
 function periodRange(){
  let f=S.statsFilter;
@@ -299,10 +301,10 @@ function statsAssistantCard(){
  return '<div class="card st-notes"><div class="st-card-head"><span class="st-card-ic">'+ch.emoji+'</span><h2>Заметки ассистента</h2></div>'+
   '<div class="st-note-list'+(notes.length===1?' one':'')+'">'+notes.map((n,i)=>{
    let chips=n.chips&&n.chips.length;
-   return '<div class="st-note tone-'+n.tone+'" style="--i:'+i+'"><span class="st-note-ic">'+(n.icon||'💡')+'</span>'+
+   return '<div class="st-note tone-'+n.tone+'" style="--i:'+i+'"><span class="st-note-ic">'+icon(NOTE_ICONS[n.icon]||'bulb')+'</span>'+
     '<div class="st-note-main"><div class="st-note-title">'+n.title+'</div>'+
     '<div class="st-note-text'+(chips?' clamp':'')+'">'+n.text+'</div>'+
-    (chips?'<div class="st-chips">'+n.chips.map(c=>'<button type="button" class="st-chip" onclick="'+(c.kind==='class'?'openClass':'openStudentPage')+'(\''+c.id+'\')">'+(c.kind==='class'?'🏫 ':'🧑 ')+e(c.label)+'</button>').join('')+'</div>':'')+
+    (chips?'<div class="st-chips">'+n.chips.map(c=>'<button type="button" class="st-chip" onclick="'+(c.kind==='class'?'openClass':'openStudentPage')+'(\''+c.id+'\')">'+icon(c.kind==='class'?'school':'user')+e(c.label)+'</button>').join('')+'</div>':'')+
     '</div></div>';
   }).join('')+'</div></div>';
 }

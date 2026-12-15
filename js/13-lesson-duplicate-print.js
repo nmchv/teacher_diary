@@ -80,7 +80,7 @@ function openPrintLessonOptions(id){
   '<label class="attrow"><span>Таблица результатов (оценки/посещаемость)</span><input type="checkbox" id="po-results" checked style="width:auto"></label>'+
   '<label class="attrow"><span>— в т.ч. комментарии к оценкам</span><input type="checkbox" id="po-comments" checked style="width:auto"></label>'+
   '<label class="attrow"><span>— в т.ч. заметки о поведении</span><input type="checkbox" id="po-behavior" checked style="width:auto"></label>'+
-  '<div class="toolbar" style="margin-top:14px"><button class="primary" onclick="openPrintLesson(\''+id+'\')">🖨 Печать</button><button onclick="closeModal()">Отмена</button></div>');
+  '<div class="toolbar" style="margin-top:14px"><button class="primary" onclick="openPrintLesson(\''+id+'\')">'+icon('print')+'Печать</button><button onclick="closeModal()">Отмена</button></div>');
 }
 function openPrintLesson(id){
   let opts={plan:true,hw:true,extra:true,results:true,comments:true,behavior:true};
@@ -118,7 +118,7 @@ function openPrintStudentOptions(id){
   '<label class="attrow"><span>История: посещаемость</span><input type="checkbox" id="po-attendance" checked style="width:auto"></label>'+
   '<label class="attrow"><span>История: заметки о поведении</span><input type="checkbox" id="po-behavior" checked style="width:auto"></label>'+
   '<label class="attrow"><span>Только уроки с оценками (скрыть остальные)</span><input type="checkbox" id="po-onlygraded" style="width:auto"></label>'+
-  '<div class="toolbar" style="margin-top:14px"><button class="primary" onclick="openPrintStudent(\''+id+'\')">🖨 Печать</button><button onclick="closeModal()">Отмена</button></div>');
+  '<div class="toolbar" style="margin-top:14px"><button class="primary" onclick="openPrintStudent(\''+id+'\')">'+icon('print')+'Печать</button><button onclick="closeModal()">Отмена</button></div>');
 }
 function openPrintStudent(id){
  let opts={birth:true,summary:true,chart:true,cfKeys:[],topic:true,comments:true,attendance:true,behavior:true,onlyGraded:false};

@@ -38,8 +38,8 @@ function studentBadgeInfo(metrics,baseline){
 function studentBadgeHtml(metrics,baseline){
  let info=studentBadgeInfo(metrics,baseline);
  let out='';
- if(info.top)out+='<span class="stbadge" title="Высокий результат: '+e(info.reasons.join(', '))+'">🏆</span>';
- if(info.attention)out+='<span class="stbadge" title="Стоит обратить внимание: '+e(info.reasons.join(', '))+'">❗</span>';
+ if(info.top)out+='<span class="stbadge" title="Высокий результат: '+e(info.reasons.join(', '))+'">'+icon('trophy')+'</span>';
+ if(info.attention)out+='<span class="stbadge" title="Стоит обратить внимание: '+e(info.reasons.join(', '))+'">'+icon('alert')+'</span>';
  return out;
 }
 
@@ -53,7 +53,7 @@ function studentTable(a,tableId){
    return '<tr class="'+rowClass+'" onclick="openStudentPage(\''+s.id+'\')"><td onclick="event.stopPropagation()"><input type="checkbox" class="student-select" data-sid="'+s.id+'" style="width:auto" '+(S.selectedStudentIds.has(s.id)?'checked':'')+' onchange="toggleStudentSelect(\''+s.id+'\')"></td><td><b>'+studentFio(s)+'</b>'+studentBadgeHtml(st,baseline)+'</td><td>'+e(studentClassNames(s))+'</td><td>'+age(s.customFields.birthDate)+'</td><td>'+round2(st.avgGrade)+'</td><td>'+(st.attendancePct===null?'—':st.attendancePct+'%')+'</td><td><span class="badge '+(s.status==='archived'?'red':'green')+'">'+(s.status==='archived'?'Архив':'Активен')+'</span></td><td>'+editBtn('event.stopPropagation();openEditStudent(\''+s.id+'\')','Изменить ученика')+'</td></tr>';
   }).join('')+
   '</table>'+
-  '<div class="badge-legend"><span>🏆 — средняя заметно выше остальных в этом списке</span><span>❗ — стоит обратить внимание: низкая средняя, много пропусков или замечаний о поведении</span></div>';
+  '<div class="badge-legend"><span>'+icon('trophy')+'— средняя заметно выше остальных в этом списке</span><span>'+icon('alert')+'— стоит обратить внимание: низкая средняя, много пропусков или замечаний о поведении</span></div>';
 }
 function toggleStudentSelect(sid){
  if(S.selectedStudentIds.has(sid))S.selectedStudentIds.delete(sid);else S.selectedStudentIds.add(sid);
@@ -92,7 +92,7 @@ function studentsPage(){
  let all=modeStudents().filter(s=>showArchived?true:s.status!=='archived');
  let filtered=sortStudentsList(all.filter(s=>(s.lastName+' '+s.firstName+' '+s.middleName).toLowerCase().includes(q)),S.studentSort);
  return '<div class="top"><div><h1>Ученики</h1><div class="muted">Единый список и персональные карточки</div></div>'+
-  '<div class="toolbar"><button onclick="openMassAdd()">＋ Массовое добавление</button><button class="primary" onclick="openNewStudent()">＋ Новый ученик</button></div></div>'+
+  '<div class="toolbar"><button onclick="openMassAdd()">'+icon('plus')+'Массовое добавление</button><button class="primary" onclick="openNewStudent()">'+icon('plus')+'Новый ученик</button></div></div>'+
   '<div class="card"><div class="row"><input placeholder="Поиск по ФИО" value="'+e(S.q)+'" oninput="S.q=this.value;renderStudentsList()">'+
    studentSortSelect('setStudentSort')+
    '<label style="display:flex;align-items:center;gap:6px;margin:0;flex:0"><input type="checkbox" style="width:auto" '+(showArchived?'checked':'')+' onchange="S.showArchived=this.checked;render()"> показать архив</label></div></div>'+
@@ -125,16 +125,16 @@ function studentPage(){
  let baseline=avg(modeStudents().filter(x=>x.status!=='archived').map(x=>studentStats(x.id).avgGrade).filter(x=>x!==null));
  let badgeInfo=studentBadgeInfo(st,baseline);
  let sf=D.settings.fields.student.filter(f=>f.visible);
- return '<div class="top"><div>'+textIconBtn('arrowLeft','goto(\'students\')','Все ученики','btn-back')+'<h1>'+studentFio(s)+studentBadgeHtml(st,baseline)+'</h1><div class="muted">'+e(clsNames)+' · '+age(s.customFields.birthDate)+' лет'+(s.status==='archived'?' · <span class="badge red">Архив</span>':'')+(s.homeschool?' · <span class="badge blue">🏠 Домашнее/семейное обучение</span>':'')+'</div>'+
-  (badgeInfo.reasons.length?'<div class="small muted" style="margin-top:4px">'+(badgeInfo.top?'🏆 ':'')+(badgeInfo.attention?'❗ ':'')+e(badgeInfo.reasons.join(' · '))+'</div>':'')+'</div>'+
-  '<div class="toolbar">'+editTextBtn('openEditStudent(\''+s.id+'\')','Редактировать','primary')+'<button onclick="openPrintStudentOptions(\''+s.id+'\')">🖨 Печать табеля</button><button onclick="toggleHomeschool(\''+s.id+'\')">🏠 '+(s.homeschool?'Снять «домашнее обучение»':'Отметить «домашнее обучение»')+'</button>'+
+ return '<div class="top"><div>'+textIconBtn('arrowLeft','goto(\'students\')','Все ученики','btn-back')+'<h1>'+studentFio(s)+studentBadgeHtml(st,baseline)+'</h1><div class="muted">'+e(clsNames)+' · '+age(s.customFields.birthDate)+' лет'+(s.status==='archived'?' · <span class="badge red">Архив</span>':'')+(s.homeschool?' · <span class="badge blue">'+icon('home')+'Домашнее/семейное обучение</span>':'')+'</div>'+
+  (badgeInfo.reasons.length?'<div class="small muted" style="margin-top:4px">'+(badgeInfo.top?icon('trophy')+' ':'')+(badgeInfo.attention?icon('alert')+' ':'')+e(badgeInfo.reasons.join(' · '))+'</div>':'')+'</div>'+
+  '<div class="toolbar">'+editTextBtn('openEditStudent(\''+s.id+'\')','Редактировать','primary')+'<button onclick="openPrintStudentOptions(\''+s.id+'\')">'+icon('print')+'Печать табеля</button><button onclick="toggleHomeschool(\''+s.id+'\')">'+icon('home')+''+(s.homeschool?'Снять «домашнее обучение»':'Отметить «домашнее обучение»')+'</button>'+
   (s.status==='archived'?'<button onclick="restoreStudent(\''+s.id+'\')">Восстановить из архива</button>':'<button onclick="archiveStudent(\''+s.id+'\')">В архив</button>')+'</div></div>'+
   '<div class="grid">'+stat(st.gradesCount,'Оценок')+stat(round2(st.avgGrade),'Средняя оценка')+stat(st.attendancePct===null?'—':st.attendancePct+'%','Посещаемость')+stat(st.absences,'Пропусков')+stat(st.behaviorCount,'Заметок о поведении')+'</div>'+
   '<div class="card field-view"><h2>Карточка ученика</h2><div class="grid"><div><b>ФИО</b><br>'+studentFio(s)+'</div><div><b>Дата рождения</b><br>'+fmtDate(s.customFields.birthDate)+' · '+age(s.customFields.birthDate)+' лет</div><div><b>Классы</b><br>'+e(clsNames)+'</div></div>'+
   sf.filter(f=>f.key!=='birthDate').map(f=>section(e(f.label),customFieldView(f,s.customFields[f.key]))).join('')+'</div>'+
   studentChartsCard(s.id,ls)+
   '<div class="card"><h2>История уроков</h2>'+(ls.length?'<table class="table"><tr><th>Дата</th><th>Класс</th><th>Тема</th><th>Оценка</th><th>Присутствие</th><th>Заметка о поведении</th></tr>'+
-   ls.map(l=>{let g=(l.grades||{})[s.id];let a=(l.attendance||{})[s.id];let bn=(l.behaviorNotes||{})[s.id];return '<tr class="click" onclick="openLessonModal(\''+l.id+'\')"'+(l.cancelled?' style="opacity:.5"':'')+'><td>'+fmtDate(l.date)+'</td><td>'+(S.tutorMode?studentFio(s):e(C(l.classId)?.name||'—'))+'</td><td>'+(l.cancelled?'🚫 Отменён':e(l.topic||'(без темы)'))+'</td><td>'+(g?e(gradeText(g)||'—'):'—')+'</td><td>'+(a?(a==='н'?'Отсутствовал':'Присутствовал'):'—')+'</td><td class="muted">'+(bn?e(bn):'—')+'</td></tr>'}).join('')+'</table>':'<div class="empty">Уроков пока нет.</div>')+'</div>';
+   ls.map(l=>{let g=(l.grades||{})[s.id];let a=(l.attendance||{})[s.id];let bn=(l.behaviorNotes||{})[s.id];return '<tr class="click" onclick="openLessonModal(\''+l.id+'\')"'+(l.cancelled?' style="opacity:.5"':'')+'><td>'+fmtDate(l.date)+'</td><td>'+(S.tutorMode?studentFio(s):e(C(l.classId)?.name||'—'))+'</td><td>'+(l.cancelled?icon('ban')+' Отменён':e(l.topic||'(без темы)'))+'</td><td>'+(g?e(gradeText(g)||'—'):'—')+'</td><td>'+(a?(a==='н'?'Отсутствовал':'Присутствовал'):'—')+'</td><td class="muted">'+(bn?e(bn):'—')+'</td></tr>'}).join('')+'</table>':'<div class="empty">Уроков пока нет.</div>')+'</div>';
 }
 function studentChartsCard(sid,lsDesc){
  let range=chartPeriodRange('student');
@@ -166,7 +166,7 @@ function openNewStudent(classId){
    '<label>Имя</label><input id="s-first">'+
    '<label>Отчество</label><input id="s-mid">'+
    (S.tutorMode?'':('<label>Классы (можно выбрать несколько — например, если ученик учится у вас по разным предметам)</label>'+classCheckboxes(classId?[classId]:[])))+
-   '<label class="attrow" style="cursor:pointer;margin-top:12px"><span>🏠 Домашнее / семейное обучение</span><input type="checkbox" id="s-homeschool" style="width:auto"></label>'+
+   '<label class="attrow" style="cursor:pointer;margin-top:12px"><span>'+icon('home')+'Домашнее / семейное обучение</span><input type="checkbox" id="s-homeschool" style="width:auto"></label>'+
    '<p class="muted small" style="margin-top:-6px">Ученик числится в классе, но на уроки не ходит — приходит только на аттестацию. Не будет появляться в посещаемости, оценках и заметках о поведении в режиме урока.</p>'+
    studentFormFields({customFields:{}}).join('')+
    '<div class="toolbar" style="margin-top:14px"><button class="primary" onclick="saveNewStudent()">Сохранить</button><button onclick="closeModal()">Отмена</button></div>');
@@ -189,7 +189,7 @@ function openEditStudent(id){
    '<label>Имя</label><input id="s-first" value="'+e(s.firstName)+'">'+
    '<label>Отчество</label><input id="s-mid" value="'+e(s.middleName)+'">'+
    (S.tutorMode?'':('<label>Классы (можно выбрать несколько)</label>'+classCheckboxes(s.classIds)))+
-   '<label class="attrow" style="cursor:pointer;margin-top:12px"><span>🏠 Домашнее / семейное обучение</span><input type="checkbox" id="s-homeschool" '+(s.homeschool?'checked':'')+' style="width:auto"></label>'+
+   '<label class="attrow" style="cursor:pointer;margin-top:12px"><span>'+icon('home')+'Домашнее / семейное обучение</span><input type="checkbox" id="s-homeschool" '+(s.homeschool?'checked':'')+' style="width:auto"></label>'+
    '<p class="muted small" style="margin-top:-6px">Ученик числится в классе, но на уроки не ходит — приходит только на аттестацию. Не будет появляться в посещаемости, оценках и заметках о поведении в режиме урока.</p>'+
    studentFormFields(s).join('')+
    '<div class="toolbar" style="margin-top:14px"><button class="primary" onclick="saveEditStudent(\''+id+'\')">Сохранить</button><button class="danger" onclick="removeStudentConfirm(\''+id+'\')">Удалить ученика</button><button onclick="closeModal()">Отмена</button></div>');

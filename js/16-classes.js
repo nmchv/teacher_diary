@@ -114,9 +114,9 @@ function classPage(){
  let groupNote=hasChildGroups(c.id)?'<div class="small muted" style="margin-top:4px">Общие данные: уроки, ученики и статистика всех групп кружка ('+groupIds(c.id).slice(1).map(id=>e(C(id).name)).join(', ')+')</div>':'';
  let cf=D.settings.fields.class.filter(f=>f.visible);
  return '<div class="top"><div><h1>'+e(c.name)+' '+(c.type==='club'?'<span class="badge blue">Кружок</span>':'')+'</h1><div class="muted">'+e(c.subject)+' · '+e(c.academicYear)+homeroomTeacherLine(c)+'</div>'+groupNote+'</div>'+
-  '<div class="toolbar">'+editTextBtn('openEditClass(\''+c.id+'\')','Редактировать')+'<button class="primary" onclick="openNewLesson(\''+c.id+'\')">＋ Новый урок</button></div></div>'+
+  '<div class="toolbar">'+editTextBtn('openEditClass(\''+c.id+'\')','Редактировать')+'<button class="primary" onclick="openNewLesson(\''+c.id+'\')">'+icon('plus')+'Новый урок</button></div></div>'+
   '<div class="grid">'+stat(st.studentsCount,'Учеников')+stat(st.lessonsCount,'Уроков')+stat(round2(st.avgGrade),'Средняя оценка')+stat(st.attendancePct===null?'—':st.attendancePct+'%','Посещаемость')+
-   stat('🔴 '+st.planned+' 🟡 '+st.partial+' 🔵 '+st.prepared+' 🟢 '+st.done,'Статусы уроков')+'</div>'+
+   stat([['red',st.planned],['yellow',st.partial],['blue',st.prepared],['green',st.done]].map(x=>'<span class="stat-dot"><i class="dot '+x[0]+'"></i>'+x[1]+'</span>').join(''),'Статусы уроков')+'</div>'+
   classChartsCard(c.id,ls)+
   '<div class="tabs">'+[['lessons','Уроки'],['students','Ученики'],['grades','Оценки'],['seating','Рассадка'],['timetable','Расписание класса'],['info','Карточка класса']].map(x=>'<button class="'+(S.tab===x[0]?'active':'')+'" onclick="S.tab=\''+x[0]+'\';render()">'+x[1]+'</button>').join('')+'</div>'+
   (S.tab==='lessons'?classLessonsTab(ls):S.tab==='students'?classStudentsTab(c,ps):S.tab==='grades'?classGradesTab(c,ps,ls):S.tab==='seating'?classSeatingTab(c):S.tab==='timetable'?classTimetableTab(c):classInfoTab(c,cf));
@@ -145,7 +145,7 @@ function classRecurringScheduleSection(c){
   '<p class="muted small">Укажите, по каким дням '+(isClub?'обычно проходит это занятие':'у вас обычно проходит этот класс')+' — а затем одним нажатием проставьте пустые '+(isClub?'занятия':'уроки')+' (без темы) на всю выбранную четверть.</p>'+
   (sorted.length?'<table class="table"><tr><th>День</th><th>'+(isClub?'Время':'№ урока')+'</th><th></th></tr>'+
    sorted.map(slot=>{let idx=c.recurringSlots.indexOf(slot);let timeLabel=isClub?(e(slot.startTime||'')+'–'+e(slot.endTime||'')):(slot.period+' ('+timeFor(slot.period).start+'–'+timeFor(slot.period).end+')');return '<tr><td>'+dayNames[slot.day]+'</td><td>'+timeLabel+'</td><td><button class="danger" onclick="removeRecurringSlot(\''+c.id+'\','+idx+')">Удалить</button></td></tr>'}).join('')+'</table>':'<div class="empty">Периодичность пока не задана.</div>')+
-  '<div class="toolbar" style="margin-top:10px"><button onclick="openAddRecurringSlot(\''+c.id+'\')">＋ Добавить день'+(isClub?'/время':'/урок')+'</button>'+(sorted.length?'<button class="primary" onclick="openApplyRecurringToQuarter(\''+c.id+'\')">📅 Проставить '+(isClub?'занятия':'уроки')+' на четверть</button>':'')+'</div>'+
+  '<div class="toolbar" style="margin-top:10px"><button onclick="openAddRecurringSlot(\''+c.id+'\')">'+icon('plus')+'Добавить день'+(isClub?'/время':'/урок')+'</button>'+(sorted.length?'<button class="primary" onclick="openApplyRecurringToQuarter(\''+c.id+'\')">'+icon('calendar')+'Проставить '+(isClub?'занятия':'уроки')+' на четверть</button>':'')+'</div>'+
   '</div>';
 }
 function openAddRecurringSlot(classId){
@@ -238,7 +238,7 @@ function classLessonsTab(ls){
  let chronological=[...ls].sort((a,b)=>a.date.localeCompare(b.date)||(a.lessonNumber||0)-(b.lessonNumber||0));
  let seqById={};
  chronological.forEach((l,i)=>{seqById[l.id]=i+1});
- return '<div class="card"><div class="top"><h2>Уроки</h2><div class="toolbar"><button onclick="openPrintQuarterPlanOptions(\''+S.classId+'\')">🖨 Печать плана на четверть</button></div></div>'+(ls.length?'<table class="table"><tr><th>№ по классу</th><th>Дата</th>'+(multi?'<th>Группа</th>':'')+'<th>Тема</th><th>№ по КТП</th><th>Дата по КТП</th><th>Статус</th></tr>'+
+ return '<div class="card"><div class="top"><h2>Уроки</h2><div class="toolbar"><button onclick="openPrintQuarterPlanOptions(\''+S.classId+'\')">'+icon('print')+'Печать плана на четверть</button></div></div>'+(ls.length?'<table class="table"><tr><th>№ по классу</th><th>Дата</th>'+(multi?'<th>Группа</th>':'')+'<th>Тема</th><th>№ по КТП</th><th>Дата по КТП</th><th>Статус</th></tr>'+
   ls.map(l=>{
    let ktpNum=l.customFields&&l.customFields.ktpNumber;
    let ktpDate=l.customFields&&l.customFields.ktpDate;
@@ -265,7 +265,7 @@ function openPrintQuarterPlanOptions(classId){
   '<label class="attrow" style="cursor:pointer"><span>План урока</span><input type="checkbox" id="pq-plan" style="width:auto"></label>'+
   '<label class="attrow" style="cursor:pointer"><span>Остальные заполненные поля урока</span><input type="checkbox" id="pq-extra" style="width:auto"></label>'+
   '<label class="attrow" style="cursor:pointer"><span>Включать отменённые уроки</span><input type="checkbox" id="pq-cancelled" style="width:auto"></label>'+
-  '<div class="toolbar" style="margin-top:14px"><button class="primary" onclick="printQuarterPlan(\''+classId+'\')">🖨 Печать</button><button onclick="closeModal()">Отмена</button></div>');
+  '<div class="toolbar" style="margin-top:14px"><button class="primary" onclick="printQuarterPlan(\''+classId+'\')">'+icon('print')+'Печать</button><button onclick="closeModal()">Отмена</button></div>');
 }
 function printQuarterPlan(classId){
  let c=C(classId);if(!c)return;
@@ -288,7 +288,7 @@ function printQuarterPlan(classId){
 }
 function classStudentsTab(c,ps){
  let sorted=sortStudentsList(ps,S.studentSort);
- return '<div class="card"><div class="top"><h2>Ученики класса</h2><div class="toolbar"><button onclick="openMassAdd(\''+c.id+'\')">＋ Массово</button><button class="primary" onclick="openNewStudent(\''+c.id+'\')">＋ Добавить ученика</button></div></div>'+
+ return '<div class="card"><div class="top"><h2>Ученики класса</h2><div class="toolbar"><button onclick="openMassAdd(\''+c.id+'\')">'+icon('plus')+'Массово</button><button class="primary" onclick="openNewStudent(\''+c.id+'\')">'+icon('plus')+'Добавить ученика</button></div></div>'+
   '<div class="toolbar" style="margin-bottom:10px">'+studentSortSelect('setStudentSort')+'<button class="danger" onclick="deleteSelectedStudents()" '+(S.selectedStudentIds.size?'':'disabled')+'>Удалить выбранных ('+S.selectedStudentIds.size+')</button><button class="danger" onclick="deleteAllStudentsInTable(\'class-student-table\')">Удалить всех в списке</button></div>'+studentTable(sorted,'class-student-table')+'</div>';
 }
 const QUARTER_MIN_GRADES=3;
@@ -320,8 +320,8 @@ function classGradesTab(c,ps,ls){
  let noQuarterNote=!qs.length?'<div class="notice">Четверти не настроены (Настройки → Расписание / блокировки → «Четверти учебного года»), поэтому показана общая средняя за весь период. После настройки четвертей здесь появится выбор четверти и четвертная оценка (минимум '+QUARTER_MIN_GRADES+' оценки за четверть).</div>':'';
  let hint=q?'<div class="muted small" style="margin-bottom:8px">Четвертная оценка — среднее всех оценок за период «'+e(q.name)+'» ('+fmtDate(q.startDate)+' – '+fmtDate(q.endDate)+'). Считается, если за четверть есть минимум '+QUARTER_MIN_GRADES+' оценки; иначе показывается «—».</div>':'';
  let toolbar='<div class="top"><h2>Оценки</h2><div class="toolbar">'+quarterSelect+studentSortSelect('setStudentSort')+
-  (hasHS?'<label class="attrow" style="cursor:pointer;margin:0 6px"><span class="small">🏠 с дом. обучением</span><input type="checkbox" '+(S.classPrintIncludeHomeschool?'checked':'')+' onchange="S.classPrintIncludeHomeschool=this.checked;render()" style="width:auto"></label>':'')+
-  '<button onclick="openPrintClassGrades(\''+c.id+'\')">🖨 Печать ведомости</button></div></div>';
+  (hasHS?'<label class="attrow" style="cursor:pointer;margin:0 6px"><span class="small">'+icon('home')+'с дом. обучением</span><input type="checkbox" '+(S.classPrintIncludeHomeschool?'checked':'')+' onchange="S.classPrintIncludeHomeschool=this.checked;render()" style="width:auto"></label>':'')+
+  '<button onclick="openPrintClassGrades(\''+c.id+'\')">'+icon('print')+'Печать ведомости</button></div></div>';
  if(!ls.filter(l=>!l.cancelled).length)return '<div class="card empty">Уроков пока нет.</div>';
  if(!lsAsc.length)return '<div class="card">'+toolbar+noQuarterNote+'<div class="empty">В выбранном периоде уроков нет.</div></div>';
  return '<div class="card" style="overflow:auto">'+toolbar+noQuarterNote+hint+'<table class="table"><tr><th>Ученик</th>'+lsAsc.map(l=>'<th>'+fmtDateShort(l.date)+(multiG&&C(l.classId)?'<br><span class="muted small">'+e(C(l.classId).name)+'</span>':'')+'</th>').join('')+'<th style="border-left:2px solid var(--border)">'+avgLabel+'</th></tr>'+

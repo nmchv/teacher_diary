@@ -1,12 +1,12 @@
 /* ===================== ОБЪЯВЛЕНИЯ ===================== */
 function announcementsPage(){
  return '<div class="top"><div><h1>Объявления</h1><div class="muted">Сохраните текст один раз и расставьте его сразу на нужные уроки или на всю неделю — он появится вверху режима урока и будет оставаться там, пока вы сами не уберёте его на этой странице.</div></div>'+
-  '<button class="primary" onclick="openAddAnnouncement()">＋ Новое объявление</button></div>'+
+  '<button class="primary" onclick="openAddAnnouncement()">'+icon('plus')+'Новое объявление</button></div>'+
   (D.announcements.length?D.announcements.map(a=>{
    let activeCount=a.text?activeLessons().filter(l=>l.announcementText===a.text).length:0;
    return '<div class="card"><div class="val" style="margin-bottom:10px">'+richTextView(a.text)+'</div>'+
     (activeCount?'<div class="muted small" style="margin-bottom:8px">Сейчас стоит на уроках: '+activeCount+'</div>':'')+
-    '<div class="toolbar" style="flex-wrap:wrap"><button class="primary" style="flex:1;min-width:200px" onclick="openPlaceAnnouncement(\''+a.id+'\')">📅 Расставить / убрать по урокам</button><button style="flex:1;min-width:200px" onclick="openPlaceAnnouncementNearest(\''+a.id+'\')">📌 Разместить на ближайшие уроки</button>'+editTextBtn('openEditAnnouncement(\''+a.id+'\')','Изменить')+'<button class="danger" onclick="deleteAnnouncement(\''+a.id+'\')">Удалить</button></div></div>';
+    '<div class="toolbar" style="flex-wrap:wrap"><button class="primary" style="flex:1;min-width:200px" onclick="openPlaceAnnouncement(\''+a.id+'\')">'+icon('calendar')+'Расставить / убрать по урокам</button><button style="flex:1;min-width:200px" onclick="openPlaceAnnouncementNearest(\''+a.id+'\')">'+icon('pin')+'Разместить на ближайшие уроки</button>'+editTextBtn('openEditAnnouncement(\''+a.id+'\')','Изменить')+'<button class="danger" onclick="deleteAnnouncement(\''+a.id+'\')">Удалить</button></div></div>';
   }).join(''):'<div class="card empty">Объявлений пока нет. Например: «Принести учебники к контрольной работе» — сохраните такой текст один раз, а затем сразу расставьте его на несколько уроков или на всю неделю.</div>');
 }
 function openAddAnnouncement(){
@@ -125,9 +125,9 @@ function renderPresentMode(){
   let displayName=S.tutorMode?(student?studentFio(student):'—'):(cls?cls.name:'—');
   box.innerHTML='<div class="present-overlay"><div class="present-top">'+
      '<div style="flex:1;min-width:0"><h1 style="margin-bottom:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+e(l.topic||'Урок без темы')+'</h1><div class="muted" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+e(displayName)+' · '+fmtDate(l.date)+(l.lessonNumber?' · '+l.lessonNumber+'-й урок':'')+'</div></div>'+
-     '<div style="display:flex;align-items:center;gap:16px;margin-left:auto"><div><div id="present-clock" class="present-clock">'+fmtPresentClock(new Date())+'</div><div class="muted small present-time-info">'+fmtClockDate(new Date())+'</div><div class="muted small present-time-info">'+presentTimeInfoText(l)+'</div></div><button onclick="openPresentVisualEditor()" title="Настроить расположение блоков">⚙</button><button class="danger" onclick="closeLessonPresent()">Завершить</button></div>'+
+     '<div style="display:flex;align-items:center;gap:16px;margin-left:auto"><div><div id="present-clock" class="present-clock">'+fmtPresentClock(new Date())+'</div><div class="muted small present-time-info">'+fmtClockDate(new Date())+'</div><div class="muted small present-time-info">'+presentTimeInfoText(l)+'</div></div><button onclick="openPresentVisualEditor()" title="Настроить расположение блоков">'+icon('settings')+'</button><button class="danger" onclick="closeLessonPresent()">Завершить</button></div>'+
     '</div>'+
-   (l.announcementText?'<div class="present-reminder-wrap"><div class="notice" style="background:#eef2ff;border-color:#5b6fe6;color:#2a3499;font-weight:600">📣 '+richTextView(l.announcementText)+'</div></div>':'')+
+   (l.announcementText?'<div class="present-reminder-wrap"><div class="notice" style="background:#eef2ff;border-color:#5b6fe6;color:#2a3499;font-weight:600">'+icon('megaphone')+''+richTextView(l.announcementText)+'</div></div>':'')+
    '<div class="present-reminder-wrap"><div id="present-reminder" class="notice" style="background:transparent;border:none;color:#d6404a;font-weight:700;text-align:center;padding:4px 0;'+(reminderText?'':'display:none')+'">'+reminderText+'</div></div>'+
    '<div class="present-grid"><div>'+
     layout.left.map(k=>presentBlockHtml(k,l,student||cls,extra)).join('')+

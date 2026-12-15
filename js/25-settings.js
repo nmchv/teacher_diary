@@ -191,8 +191,8 @@ function settingsAssistantTab(){
    '<p class="muted small">Классы для анализа (пусто — все классы):</p>'+
    (D.classes.length?'<div class="set-list set-scroll">'+D.classes.map(c=>settingsToggle(e(c.name),as.notes.classes&&as.notes.classes.includes(c.id),'toggleAssistantNoteClass(\''+c.id+'\')')).join('')+'</div>':'<div class="empty">Классов пока нет.</div>')+
    '</div>'+
-   '<p class="muted small">Кнопка «🫥 Спрятать частично» у ассистента оставляет его выглядывающим с края экрана — нажмите на него снова, чтобы вернуть полностью. Чтобы выключить совсем — выключите переключатель «Показывать ассистента» выше.</p>'+
-   '<div class="toolbar"><button type="button" class="primary" onclick="assistantSpeak()">Спросить совет прямо сейчас</button><button type="button" onclick="assistantMotivate()">💛 Попросить поддержку</button><button type="button" onclick="assistantPeek()">🫥 Спрятать частично</button></div>');
+   '<p class="muted small">Кнопка «Спрятать частично» у ассистента оставляет его выглядывающим с края экрана — нажмите на него снова, чтобы вернуть полностью. Чтобы выключить совсем — выключите переключатель «Показывать ассистента» выше.</p>'+
+   '<div class="toolbar"><button type="button" class="primary" onclick="assistantSpeak()">Спросить совет прямо сейчас</button><button type="button" onclick="assistantMotivate()">'+icon('heart')+'Попросить поддержку</button><button type="button" onclick="assistantPeek()">'+icon('eyeoff')+'Спрятать частично</button></div>');
 }
 function setAssistantEnabled(v){assistantSettings().enabled=v;if(v)assistantSettings().peeked=false;save();initAssistant()}
 function setAssistantMotivation(v){assistantSettings().motivation=v;save()}
@@ -697,7 +697,7 @@ function openPrintTemplateOptions(id){
   '<label class="attrow"><span>План урока</span><input type="checkbox" id="pt-plan" checked style="width:auto"></label>'+
   '<label class="attrow"><span>Домашнее задание</span><input type="checkbox" id="pt-hw" checked style="width:auto"></label>'+
   '<label class="attrow"><span>Остальные заполненные поля урока</span><input type="checkbox" id="pt-extra" checked style="width:auto"></label>'+
-  '<div class="toolbar" style="margin-top:14px"><button class="primary" onclick="openPrintTemplate(\''+id+'\')">🖨 Печать</button><button onclick="closeModal()">Отмена</button></div>');
+  '<div class="toolbar" style="margin-top:14px"><button class="primary" onclick="openPrintTemplate(\''+id+'\')">'+icon('print')+'Печать</button><button onclick="closeModal()">Отмена</button></div>');
 }
 function openPrintTemplate(id){
  let opts={plan:true,hw:true,extra:true};

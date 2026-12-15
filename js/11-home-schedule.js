@@ -210,11 +210,11 @@ function widgetSchedule(){
    let l=activeLessons().find(x=>x.date===d&&+x.lessonNumber===t.n);
    if(l){
     let st=lessonStatus(l);let cls=C(l.classId);
-    let flags=(l.flagPractice?'🧪':'')+(l.flagTest?'📝':'');
+    let flags=(l.flagPractice?icon('flask')+'':'')+(l.flagTest?icon('test')+'':'');
     let cake=(isToday&&d===todayStr&&classHasBirthdayToday(l.classId))?' 🎂':'';
     body+='<div class="ws-cell ws-st-'+st+(isToday?' ws-today-cell':'')+' click" onclick="openLessonModal(\''+l.id+'\')">'+
      '<div class="ws-cls">'+e(cls?cls.name:'—')+(flags?' '+flags:'')+cake+'</div>'+
-     '<div class="ws-topic">'+(l.cancelled?'🚫 Отменён':e(l.topic||'(без темы)'))+'</div>'+
+     '<div class="ws-topic">'+(l.cancelled?icon('ban')+' Отменён':e(l.topic||'(без темы)'))+'</div>'+
     '</div>';
     return
    }
@@ -248,7 +248,7 @@ let clubsHtml='<div class="ws-extra-time-col"></div>';
    if(ms.length){
     hasMeetings=true;
     meetingsHtml+='<div class="ws-extra-col'+(isToday?' ws-today-col':'')+'"><div style="display:flex;flex-direction:column;gap:3px">'+
-     ms.map(m=>'<div class="ws-meeting-item click" onclick="openEditMeeting(\''+m.id+'\')">🗓 '+(m.time?e(m.time)+' ':'')+e(m.title)+'</div>').join('')+
+     ms.map(m=>'<div class="ws-meeting-item click" onclick="openEditMeeting(\''+m.id+'\')">'+icon('calendar')+''+(m.time?e(m.time)+' ':'')+e(m.title)+'</div>').join('')+
     '</div></div>';
    }else{
     meetingsHtml+='<div class="ws-extra-col'+(isToday?' ws-today-col':'')+'"><div class="ws-extra-empty click" onclick="quickCreateMeeting(\''+d+'\')">+</div></div>';
@@ -282,7 +282,7 @@ function fullSchedulePage(){
  let dates=weekDates(S.weekStart);
  let title=fmtDateShort(dates[0])+' – '+fmtDateShort(dates[dates.length-1])+' '+new Date(dates[dates.length-1]+'T12:00:00').getFullYear();
  return '<div class="top"><div><h1>Расписание</h1><div class="muted">Полное расписание недели: уроки, кружки/секции и совещания</div></div>'+
-  '<div class="toolbar"><button onclick="openBulkCreateWeek()">＋ Быстро заполнить неделю</button><button class="primary" onclick="openNewLesson()">＋ Новый урок</button></div></div>'+
+  '<div class="toolbar"><button onclick="openBulkCreateWeek()">'+icon('plus')+'Быстро заполнить неделю</button><button class="primary" onclick="openNewLesson()">'+icon('plus')+'Новый урок</button></div></div>'+
   '<div class="card">'+
    '<div class="weeknav">'+textIconBtn('left','shiftWeek(-1)','Предыдущая неделя')+'<span class="wk-title">'+title+'</span><button type="button" class="btn-ic btn-ic-end" data-ic="right" onclick="shiftWeek(1)"><span>Следующая неделя</span>'+icon('right')+'</button><button onclick="curWeek()">Текущая неделя</button></div>'+
    scheduleTable(dates)+
@@ -326,7 +326,7 @@ function widgetTasks(){
   });
   return '<div class="card"><div class="top" style="justify-content:space-between;align-items:center">'+
    '<h2 style="margin-top:0">Задачи</h2>'+
-   '<button class="primary" onclick="openNewWorkTask()" style="flex:0;height:34px;width:34px;min-width:34px;min-height:34px;display:grid;place-items:center;font-size:18px;padding:0;border-radius:8px;box-shadow:0 2px 8px rgba(0,0,0,.15)">＋</button>'+
+   '<button class="primary" onclick="openNewWorkTask()" style="flex:0;height:34px;width:34px;min-width:34px;min-height:34px;display:grid;place-items:center;font-size:18px;padding:0;border-radius:8px;box-shadow:0 2px 8px rgba(0,0,0,.15)">'+icon('plus')+'</button>'+
    '</div>'+
    (items.length?'<div class="checks">'+items.map(t=>{
     let overdue=t.dueDate&&t.dueDate<toISO(new Date())&&t.status!=='done';
@@ -363,7 +363,7 @@ function widgetBirthdays(){
     if(days===-1)return'вчера';
     return days+' дн. назад';
   }
-  return '<div class="card"><h2 style="margin-top:0">🎂 Дни рождения</h2>'+
+  return '<div class="card"><h2 style="margin-top:0">'+icon('cake')+'Дни рождения</h2>'+
    (items.length?items.map(x=>'<div class="attrow">'+x.html+'<span class="badge'+(x.days<0?' muted':'')+'">'+badgeFor(x.days)+'</span></div>').join(''):'<div class="muted small">Ближайшие 2 недели, сегодня и вчера — дней рождений нет.</div>')+
   '</div>';
 }
@@ -385,7 +385,7 @@ function toggleHomeWidget(key){let w=D.settings.homeWidgets.find(x=>x.key===key)
 
 function homePage(){
  return '<div class="top"><div><h1>Главная</h1><div class="muted">Личный рабочий кабинет учителя</div></div>'+
-  '<div class="toolbar"><button onclick="openHomeConfig()">⚙ Настроить главную</button><button class="primary" onclick="openNewLesson()">＋ Новый урок</button></div></div>'+
+  '<div class="toolbar"><button onclick="openHomeConfig()">'+icon('settings')+'Настроить главную</button><button class="primary" onclick="openNewLesson()">'+icon('plus')+'Новый урок</button></div></div>'+
   backupReminderBanner()+
   (D.settings.homeWidgets||[]).filter(w=>w.visible&&HOME_WIDGETS[w.key]).map(w=>HOME_WIDGETS[w.key].render()).join('');
 }
@@ -438,9 +438,9 @@ function scheduleTable(dates){
    if(blk)return '<td'+tdClass+'><div class="cell blocked'+(isPast?' cell-past':'')+'">'+e(blk.reason).toUpperCase()+'</div></td>';
    let l=activeLessons().find(x=>x.date===d&&+x.lessonNumber===t.n);
    if(l){let st=lessonStatus(l);let cls=C(l.classId);
-    let flags=(l.flagPractice?'🧪':'')+(l.flagTest?'📝':'');
+    let flags=(l.flagPractice?icon('flask')+'':'')+(l.flagTest?icon('test')+'':'');
     let cake=(isToday&&d===todayStr&&classHasBirthdayToday(l.classId))?' 🎂':'';
-    return '<td'+tdClass+'><div class="cell st-'+st+(isPast?' cell-past':'')+'" onclick="openLessonModal(\''+l.id+'\')"><span class="cls">'+e(cls?cls.name:'—')+(flags?' '+flags:'')+cake+'</span><span>'+(l.cancelled?'🚫 Отменён':e(l.topic||'(без темы)'))+'</span></div></td>';
+    return '<td'+tdClass+'><div class="cell st-'+st+(isPast?' cell-past':'')+'" onclick="openLessonModal(\''+l.id+'\')"><span class="cls">'+e(cls?cls.name:'—')+(flags?' '+flags:'')+cake+'</span><span>'+(l.cancelled?icon('ban')+' Отменён':e(l.topic||'(без темы)'))+'</span></div></td>';
    }
    return '<td'+tdClass+'><div class="cell empty-cell'+(isPast?' cell-past':'')+'" onclick="quickCreateLesson(\''+d+'\','+t.n+')">+</div></td>';
   }).join('');
@@ -466,7 +466,7 @@ function scheduleTable(dates){
   let ms=D.meetings.filter(m=>m.date===d);
   if(!ms.length)return '<td'+(isToday?' class="today-col"':'')+'></td>';
   return '<td'+(isToday?' class="today-col"':'')+' style="vertical-align:top;padding:4px"><div style="display:flex;flex-direction:column;gap:3px">'+
-   ms.map(m=>'<div class="meeting-chip" onclick="openEditMeeting(\''+m.id+'\')">🗓 '+(m.time?e(m.time)+' ':'')+e(m.title)+'</div>').join('')+
+   ms.map(m=>'<div class="meeting-chip" onclick="openEditMeeting(\''+m.id+'\')">'+icon('calendar')+''+(m.time?e(m.time)+' ':'')+e(m.title)+'</div>').join('')+
    '</div></td>';
  }).join('')+'</tr>';
  let header='<tr><th class="numcol">№</th>'+dates.map((d,i)=>'<th'+(i===todayIndex?' class="today-col"':'')+'>'+DAY_NAMES[i]+' '+fmtDateShort(d)+(i===todayIndex?'<br><span class="badge blue" style="font-size:9px">СЕГОДНЯ</span>':'')+'</th>').join('')+'</tr>';

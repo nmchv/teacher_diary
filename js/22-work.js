@@ -48,7 +48,7 @@ function workDocumentsTab(){
   category:(a,b)=>(a.category||'').localeCompare(b.category||'','ru')
  };
  docs=[...docs].sort(sorters[f.sort]||sorters.date_desc);
- return '<div class="card"><div class="top"><h2>Документы</h2><div class="toolbar"><button onclick="document.getElementById(\'doc-upload\').click()">＋ Загрузить файл</button><input id="doc-upload" type="file" multiple hidden onchange="uploadDocument(this)"></div></div>'+
+ return '<div class="card"><div class="top"><h2>Документы</h2><div class="toolbar"><button onclick="document.getElementById(\'doc-upload\').click()">'+icon('plus')+'Загрузить файл</button><input id="doc-upload" type="file" multiple hidden onchange="uploadDocument(this)"></div></div>'+
   '<p class="muted small">Планы, отчёты и другая документация — отдельно от материалов, которые вы используете прямо на уроках.</p>'+
   '<div class="toolbar wk-filters" style="margin-bottom:10px">'+
    '<select onchange="S.docFilter.category=this.value;render()"><option value="">Все категории</option>'+cats.map(c=>'<option value="'+e(c)+'"'+(f.category===c?' selected':'')+'>'+e(c)+'</option>').join('')+'</select>'+
@@ -108,7 +108,7 @@ function workMeetingsTab(){
  let today=toISO(new Date());
  let upcoming=ms.filter(m=>m.date>=today),past=ms.filter(m=>m.date<today).reverse();
  let next=upcoming[0],rest=upcoming.slice(1);
- let add='<button class="primary" onclick="openNewMeeting()">＋ Новое совещание</button>';
+ let add='<button class="primary" onclick="openNewMeeting()">'+icon('plus')+'Новое совещание</button>';
  return (next?workNextMeetingHtml(next):'')+
   '<div class="card"><div class="top"><h2>'+(next?'Дальше по плану':'Предстоящие совещания')+'</h2>'+add+'</div>'+
   (rest.length?'<div class="wk-list">'+rest.map(m=>workMeetingRow(m)).join('')+'</div>':'<div class="empty">'+(next?'Других совещаний пока не запланировано.':'Предстоящих совещаний нет.')+'</div>')+'</div>'+
@@ -190,7 +190,7 @@ function workTasksTab(){
  let head=(title,tone,n)=>'<span>'+title+'</span><i>'+n+'</i>';
  let body=groups.filter(g=>g[2].length).map(g=>'<div class="wk-group"><div class="wk-group-head '+g[1]+'">'+head(g[0],g[1],g[2].length)+'</div><div class="wk-list">'+g[2].map(workTaskRow).join('')+'</div></div>').join('');
  if(done.length)body+='<details class="wk-group"'+(S.workDoneOpen?' open':'')+' ontoggle="S.workDoneOpen=this.open"><summary class="wk-group-head">'+head('Готово','',done.length)+'</summary><div class="wk-list">'+done.map(workTaskRow).join('')+'</div></details>';
- return '<div class="card"><div class="top"><h2>Рабочие задачи</h2><button class="primary" onclick="openNewWorkTask()">＋ Новая задача</button></div>'+
+ return '<div class="card"><div class="top"><h2>Рабочие задачи</h2><button class="primary" onclick="openNewWorkTask()">'+icon('plus')+'Новая задача</button></div>'+
   (body||'<div class="empty">Задач пока нет.</div>')+'</div>';
 }
 function workTaskRow(t){
@@ -278,7 +278,7 @@ function workColleaguesTab(){
  let q=(S.colleagueSearch||'').toLowerCase();
  let cs=[...D.colleagues];
  if(q)cs=cs.filter(c=>colleagueSearchText(c).toLowerCase().includes(q));
- return '<div class="card"><div class="top"><h2>Коллеги</h2><button class="primary" onclick="openNewColleague()">＋ Добавить коллегу</button></div>'+
+ return '<div class="card"><div class="top"><h2>Коллеги</h2><button class="primary" onclick="openNewColleague()">'+icon('plus')+'Добавить коллегу</button></div>'+
   '<div style="margin-bottom:10px"><label style="display:block;font-size:12.5px;font-weight:600;color:var(--color-text-secondary);margin-bottom:5px">Поиск</label><input id="colleague-search" value="'+e(S.colleagueSearch||'')+'" placeholder="ФИО, кабинет и др." oninput="colleagueSearch(this.value)"></div>'+
   '<div style="overflow-x:auto">'+
   (cs.length?'<table class="table restable" id="colleagues-table"><tr><th>ФИО</th>'+cf.map(f=>'<th>'+e(f.label)+'</th>').join('')+'<th style="width:100px;text-align:right"></th></tr>'+

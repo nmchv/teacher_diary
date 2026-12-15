@@ -136,7 +136,7 @@ function createLessonFull(){
  D.lessons.push(l);save();closeModal();openLessonModal(l.id);if(S.view!=='planning')render();
 }
 function setModalHtml(title,body,wide){
- document.getElementById('modal').innerHTML='<div class="modalbg" onclick="if(event.target===this){save();closeModal()}"><div class="modal'+(wide?' wide':'')+'"><div class="top"><h2>'+title+'</h2><button class="closebtn" onclick="closeModal()">×</button></div>'+body+'</div></div>';
+ document.getElementById('modal').innerHTML='<div class="modalbg" onclick="if(event.target===this){save();closeModal()}"><div class="modal'+(wide?' wide':'')+'"><div class="top"><h2>'+title+'</h2><button class="closebtn" onclick="closeModal()">'+icon('close')+'</button></div>'+body+'</div></div>';
 }
 /* Оформленное окно без стандартной шапки: прокручиваемое содержимое и закреплённый подвал.
    refresh=true — тихое обновление открытого окна (без анимации и с сохранением прокрутки). */
@@ -168,7 +168,7 @@ function renderLessonModal(){
   let sub=S.tutorMode?(e(student?studentFio(student):'—')+' · '+fmtDate(l.date)):(e(cls?cls.name:'—')+' · '+fmtDate(l.date)+(l.lessonNumber?' · '+l.lessonNumber+'-й урок':'')+(l.startTime?' · '+l.startTime+'–'+l.endTime:''));
   let body=S.lessonModal.mode==='edit'?lessonEditBody(l):lessonViewBody(l);
   document.getElementById('modal').innerHTML='<div class="modalbg" onclick="if(event.target===this)closeModal()"><div class="modal wide">'+
-   '<div class="top"><div><h2>'+title+'</h2><div class="muted small">'+sub+'</div></div><button class="closebtn" onclick="closeModal()">×</button></div>'+
+   '<div class="top"><div><h2>'+title+'</h2><div class="muted small">'+sub+'</div></div><button class="closebtn" onclick="closeModal()">'+icon('close')+'</button></div>'+
    body+'</div></div>';
   initAutosize();
 }
@@ -194,8 +194,8 @@ function lessonViewBody(l){
    section(fLabel('lesson','difficult','Что было сложным'),lessonField(l,'difficult'))+
    section(fLabel('lesson','notes','Заметки'),lessonField(l,'notes'))+
    extraLessonFieldsView(l);
-  return '<div style="margin-bottom:10px;display:flex;align-items:center;gap:10px;flex-wrap:wrap">'+statusBadge(l)+lessonStatusPicker(l)+(l.flagPractice?' <span class="badge blue">🧪 Практическая работа</span>':'')+(l.flagTest?' <span class="badge red">📝 Контрольная/проверочная</span>':'')+'</div>'+
-   (l.announcementText?'<div class="notice" style="background:#eef2ff;border-color:#5b6fe6;color:#2a3499;font-weight:600;margin-bottom:10px">📣 '+richTextView(l.announcementText)+'</div>':'')+
+  return '<div style="margin-bottom:10px;display:flex;align-items:center;gap:10px;flex-wrap:wrap">'+statusBadge(l)+lessonStatusPicker(l)+(l.flagPractice?' <span class="badge blue">'+icon('flask')+'Практическая работа</span>':'')+(l.flagTest?' <span class="badge red">'+icon('test')+'Контрольная/проверочная</span>':'')+'</div>'+
+   (l.announcementText?'<div class="notice" style="background:#eef2ff;border-color:#5b6fe6;color:#2a3499;font-weight:600;margin-bottom:10px">'+icon('megaphone')+''+richTextView(l.announcementText)+'</div>':'')+
    ktpLessonSummary(l)+
    '<div class="field-view">'+
    (prep?detailsBlock('Подготовка к уроку',prep,false):'')+
@@ -206,7 +206,7 @@ function lessonViewBody(l){
    (results?detailsBlock('Итоги урока',results,false):'')+
    detailsBlock('Материалы',lessonMaterialsView(l),false)+
    '</div>'+
-   '<div class="toolbar" style="margin-top:16px"><button onclick="startLessonPresent(\''+l.id+'\')">▶ Начать урок</button>'+editTextBtn('startEditLesson()','Редактировать')+'<button onclick="openPrintLessonOptions(\''+l.id+'\')">🖨 Печать</button><button onclick="copyLessonResultsText(\''+l.id+'\')">📋 Копировать результаты</button><button onclick="openDuplicateLesson(\''+l.id+'\')">⧉ Дублировать</button>'+(l.cancelled?'<button onclick="restoreCancelledLesson(\''+l.id+'\')">↩ Урок всё же состоялся</button>':'<button onclick="cancelLesson(\''+l.id+'\')">🚫 Урок отменён</button>')+'<button class="danger" onclick="archiveLessonConfirm(\''+l.id+'\')">🗄 Архивировать урок</button></div>';
+   '<div class="toolbar" style="margin-top:16px"><button onclick="startLessonPresent(\''+l.id+'\')">'+icon('play')+'Начать урок</button>'+editTextBtn('startEditLesson()','Редактировать')+'<button onclick="openPrintLessonOptions(\''+l.id+'\')">'+icon('print')+'Печать</button><button onclick="copyLessonResultsText(\''+l.id+'\')">'+icon('copy')+'Копировать результаты</button><button onclick="openDuplicateLesson(\''+l.id+'\')">'+icon('copy')+'Дублировать</button>'+(l.cancelled?'<button onclick="restoreCancelledLesson(\''+l.id+'\')">'+icon('undo')+'Урок всё же состоялся</button>':'<button onclick="cancelLesson(\''+l.id+'\')">'+icon('ban')+'Урок отменён</button>')+'<button class="danger" onclick="archiveLessonConfirm(\''+l.id+'\')">'+icon('archive')+'Архивировать урок</button></div>';
 }
 function sCard(title,bodyHtml,open,sub){
  return '<details class="card collapsible"'+(open?' open':'')+'><summary><h2>'+title+(sub?'<span class="sc-sub">'+sub+'</span>':'')+'</h2></summary><div class="cbody">'+bodyHtml+'</div></details>';
@@ -226,8 +226,8 @@ function lessonMaterialsView(l){
  if(!ids.length)return '<div class="muted small">Материалы не прикреплены.</div>';
  return '<div class="materials-list">'+ids.map(mid=>{let m=M(mid);if(!m)return'';return '<div class="m"><span>'+matIconOf(m)+' '+e(m.filename)+'</span><button onclick="openMaterial(\''+m.id+'\')">Открыть</button></div>'}).join('')+'</div>';
 }
-function matIcon(name){let ext=(name.split('.').pop()||'').toLowerCase();if(['png','jpg','jpeg','gif','webp'].includes(ext))return'🖼';if(['doc','docx'].includes(ext))return'📄';if(['ppt','pptx'].includes(ext))return'📊';if(ext==='pdf')return'📕';return'📎'}
-function matIconOf(m){return m.isLink?'🔗':matIcon(m.filename)}
+function matIcon(name){let ext=(name.split('.').pop()||'').toLowerCase();if(['png','jpg','jpeg','gif','webp'].includes(ext))return icon('image');if(['doc','docx'].includes(ext))return icon('doc');if(['ppt','pptx'].includes(ext))return icon('stats');if(ext==='pdf')return icon('doc');return icon('materials')}
+function matIconOf(m){return m.isLink?icon('link')+'':matIcon(m.filename)}
 function startEditLesson(){
  let l=L(S.lessonModal.id);
  S.lessonModal.mode='edit';
@@ -377,8 +377,8 @@ function lessonEditBody(l){
    (isClub?'<div class="muted small" style="margin-top:-8px;margin-bottom:8px">Кружок/секция — время свободное, не привязано к сетке уроков.</div>':'')+
    '<div id="le-ktp-block">'+ktpPickerHtml('le-ktp',d.classId,d.ktpId,'le-topic',d.id)+'</div>'+
    '<label>Тема урока</label><input id="le-topic" value="'+e(d.topic)+'">'+
-   '<label style="display:flex;align-items:center;gap:6px;margin-top:12px"><input type="checkbox" id="le-practice" '+(d.flagPractice?'checked':'')+' style="width:auto"> 🧪 Практическая работа</label>'+
-   '<label style="display:flex;align-items:center;gap:6px"><input type="checkbox" id="le-test" '+(d.flagTest?'checked':'')+' style="width:auto"> 📝 Контрольная / проверочная работа</label>'+
+   '<label style="display:flex;align-items:center;gap:6px;margin-top:12px"><input type="checkbox" id="le-practice" '+(d.flagPractice?'checked':'')+' style="width:auto">'+icon('flask')+'Практическая работа</label>'+
+   '<label style="display:flex;align-items:center;gap:6px"><input type="checkbox" id="le-test" '+(d.flagTest?'checked':'')+' style="width:auto">'+icon('test')+'Контрольная / проверочная работа</label>'+
    (D.lessonTemplates.length?'<label>Применить шаблон</label><select onchange="if(this.value){syncDraftFromForm();applyTemplateToDraft(this.value)};this.value=\'\'"><option value="">— выбрать шаблон —</option>'+D.lessonTemplates.map(t=>'<option value="'+t.id+'">'+e(t.name)+'</option>').join('')+'</select>':'')+
    lf.map(f=>'<label>'+e(f.label)+'</label>'+customFieldInput('lf_'+f.key,f,d.customFields[f.key])).join('')+
    detailsBlock('Посещаемость',attHtml,true)+
@@ -421,7 +421,7 @@ function syncDraftFromForm(){
 function lessonMaterialsEdit(d){
  let ids=d.materialIds||[];
  return '<div class="materials-list" id="le-mats">'+ids.map(mid=>{let m=M(mid);if(!m)return'';return '<div class="m"><span>'+matIconOf(m)+' '+e(m.filename)+'</span><button onclick="removeMaterialFromDraft(\''+mid+'\')">Убрать</button></div>'}).join('')+'</div>'+
-  '<div class="toolbar" style="margin-top:8px"><button onclick="document.getElementById(\'le-upload\').click()">Загрузить файл</button><input id="le-upload" type="file" multiple hidden onchange="uploadMaterialsToDraft(this)"><button onclick="pickFromLibrary()">Выбрать из библиотеки</button><button onclick="syncDraftFromForm();openAddLinkToLesson()">🔗 Добавить ссылку</button></div>';
+  '<div class="toolbar" style="margin-top:8px"><button onclick="document.getElementById(\'le-upload\').click()">Загрузить файл</button><input id="le-upload" type="file" multiple hidden onchange="uploadMaterialsToDraft(this)"><button onclick="pickFromLibrary()">Выбрать из библиотеки</button><button onclick="syncDraftFromForm();openAddLinkToLesson()">'+icon('link')+'Добавить ссылку</button></div>';
 }
 function openAddLinkToLesson(){
  let cls=C(S.lessonModal.draft.classId);

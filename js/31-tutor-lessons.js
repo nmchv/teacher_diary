@@ -127,7 +127,7 @@ function tutorRenderLesson(l){
   let head='<div class="tu-lhead" style="--c:'+tutorColor(s)+'">'+
     '<div class="tu-lhead-main">'+tutorAvatar(s,44)+'<div style="min-width:0"><h2>'+(edit?'Редактирование урока':e(l.topic||'Урок без темы'))+'</h2>'+
     '<div class="muted small"><a href="#" class="click" onclick="event.preventDefault();closeModal();openStudentPage(\''+(s?s.id:'')+'\')">'+(s?e(studentFioPlain(s)):'—')+'</a> · '+TUTOR_DAY_FULL[dayIndexOfDate(l.date)]+', '+fmtDate(l.date)+' · '+e(l.startTime||'')+(l.endTime?'–'+e(l.endTime):'')+' ('+fmtHours(dur)+')</div></div></div>'+
-    '<button class="closebtn" onclick="closeModal()" aria-label="Закрыть">×</button></div>';
+    '<button class="closebtn" onclick="closeModal()" aria-label="Закрыть">'+icon('close')+'</button></div>';
   document.getElementById('modal').innerHTML='<div class="modalbg" onclick="if(event.target===this)closeModal()"><div class="modal wide tu-lmodal">'+head+(edit?tutorLessonEditBody(l):tutorLessonViewBody(l))+'</div></div>';
   initAutosize();
   if(edit)tutorFormRefresh('le');
@@ -140,7 +140,7 @@ function tutorLessonViewBody(l){
   let chips='<div class="tu-lchips">'+tutorStateBadge(l)+
     '<span class="badge">'+money(lessonPrice(l))+(l.price==null||l.price===''?' · по цене ученика':'')+'</span>'+
     (s?tutorBalanceBadge(s.id):'')+
-    (l.flagTest?'<span class="badge red">📝 Проверочная</span>':'')+
+    (l.flagTest?'<span class="badge red">'+icon('test')+'Проверочная</span>':'')+
     (l.cancelReason?'<span class="badge">Причина: '+e(l.cancelReason)+'</span>':'')+'</div>';
   let quick='';
   if(occurred&&!l.cancelled){
@@ -172,7 +172,7 @@ function tutorLessonViewBody(l){
     (mats?'<section class="tu-lsec"><h3>Материалы</h3>'+mats+'</section>':'');
   let empty=!prep&&!hw&&!results&&!gradeHtml&&!mats;
   return chips+quick+
-    (l.announcementText?'<div class="notice">📣 '+richTextView(l.announcementText)+'</div>':'')+
+    (l.announcementText?'<div class="notice">'+icon('megaphone')+''+richTextView(l.announcementText)+'</div>':'')+
     '<div class="tu-lsecs">'+blocks+'</div>'+
     (empty?'<div class="muted small" style="margin:6px 0 0">Заполните план, домашнее задание и итоги — кнопка «Редактировать».</div>':'')+
     '<div class="toolbar tu-lactions">'+
@@ -180,7 +180,7 @@ function tutorLessonViewBody(l){
       textIconBtn('play','startLessonPresent(\''+l.id+'\')','Начать урок')+
       textIconBtn('repeat','openDuplicateLesson(\''+l.id+'\')','Повторить / перенести')+
       textIconBtn('copy','copyLessonResultsText(\''+l.id+'\')','Текст для родителей')+
-      (l.cancelled?'<button onclick="restoreCancelledLesson(\''+l.id+'\')">↩ Урок состоялся</button>':textIconBtn('ban','cancelLesson(\''+l.id+'\')','Отменить урок'))+
+      (l.cancelled?'<button onclick="restoreCancelledLesson(\''+l.id+'\')">'+icon('undo')+'Урок состоялся</button>':textIconBtn('ban','cancelLesson(\''+l.id+'\')','Отменить урок'))+
       '<button class="danger" onclick="archiveLessonConfirm(\''+l.id+'\')">Удалить</button>'+
     '</div>';
 }
@@ -207,7 +207,7 @@ function tutorLessonEditBody(l){
     '</div>'+tutorDurationChips('le')+'<div id="le-conflict"></div>'+
     '<div class="tu-form-row"><div style="flex:2"><label>Тема урока</label><input id="le-topic" value="'+e(d.topic||'')+'"></div>'+
     '<div><label>Стоимость, ₽</label><input id="le-price" type="number" min="0" step="50" value="'+(d.price==null?'':e(d.price))+'" placeholder="'+e(lessonPrice(Object.assign({},d,{price:null})))+'"></div></div>'+
-    '<label style="display:flex;align-items:center;gap:8px;margin-top:12px;color:var(--color-text-primary)"><input type="checkbox" id="le-test" '+(d.flagTest?'checked':'')+' style="width:auto"> 📝 Проверочная / пробник</label>'+
+    '<label style="display:flex;align-items:center;gap:8px;margin-top:12px;color:var(--color-text-primary)"><input type="checkbox" id="le-test" '+(d.flagTest?'checked':'')+' style="width:auto">'+icon('test')+'Проверочная / пробник</label>'+
     (D.lessonTemplates.length?'<label>Подставить из библиотеки уроков</label><select onchange="if(this.value){syncDraftFromForm();applyTemplateToDraft(this.value)};this.value=\'\'"><option value="">— выбрать —</option>'+D.lessonTemplates.map(t=>'<option value="'+t.id+'">'+e(t.name)+'</option>').join('')+'</select>':'')+
     lf.filter(f=>first.includes(f.key)).map(fld).join('')+
     '<h3 class="tu-subhead">Результат урока</h3>'+

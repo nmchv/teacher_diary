@@ -55,7 +55,7 @@ function tutorHomePage(){
   let h=new Date().getHours();
   let hello=h<5?'Доброй ночи':h<12?'Доброе утро':h<18?'Добрый день':'Добрый вечер';
   return '<div class="top"><div><h1>'+hello+(name?', '+e(name):'')+'</h1><div class="muted">'+fmtClockDate(new Date())+'</div></div>'+
-    '<div class="toolbar"><button onclick="openTutorHomeConfig()">⚙ Настроить главную</button>'+addBtn('openNewLesson()','Новый урок','primary')+'</div></div>'+
+    '<div class="toolbar"><button onclick="openTutorHomeConfig()">'+icon('settings')+'Настроить главную</button>'+addBtn('openNewLesson()','Новый урок','primary')+'</div></div>'+
     backupReminderBanner()+
     (D.settings.tutorHomeWidgets||[]).filter(w=>w.visible&&TUTOR_HOME_WIDGETS[w.key]).map(w=>TUTOR_HOME_WIDGETS[w.key].render()).join('');
 }
@@ -157,7 +157,7 @@ function tutorCalendarCard(){
       let short=h<46;
       return '<button type="button" class="tu-ev tu-st-'+st.key+(short?' is-short':'')+'" style="--c:'+tutorColor(s)+';top:'+top+'px;height:'+h+'px;left:calc('+(it.lane*w)+'% + 2px);width:calc('+w+'% - 4px)" onclick="event.stopPropagation();openLessonModal(\''+l.id+'\')" title="'+e((s?studentFioPlain(s):'')+' · '+l.startTime+'–'+l.endTime+(l.topic?' · '+l.topic:''))+'">'+
         '<span class="tu-ev-time">'+e(l.startTime)+(short?'':'–'+e(l.endTime||''))+'</span>'+
-        '<span class="tu-ev-name">'+(l.cancelled?'🚫 ':'')+tutorShortName(s)+'</span>'+
+        '<span class="tu-ev-name">'+(l.cancelled?icon('ban')+' ':'')+tutorShortName(s)+'</span>'+
         (!short&&l.topic?'<span class="tu-ev-topic">'+e(l.topic)+'</span>':'')+
       '</button>';
     }).join('');

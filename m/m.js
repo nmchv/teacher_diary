@@ -108,7 +108,7 @@ function toast(text){
  clearTimeout(toast.timer);toast.timer=setTimeout(()=>t.className='',1800);
 }
 function openModal(title,body){
- $('modal').innerHTML='<div class="modalbg" onclick="if(event.target===this)closeModal()"><div class="sheet" role="dialog" aria-modal="true" aria-label="'+e(title)+'"><div class="sheet-head"><h2>'+e(title)+'</h2><button class="icon" onclick="closeModal()" aria-label="Закрыть">×</button></div>'+body+'</div></div>';
+ $('modal').innerHTML='<div class="modalbg" onclick="if(event.target===this)closeModal()"><div class="sheet" role="dialog" aria-modal="true" aria-label="'+e(title)+'"><div class="sheet-head"><h2>'+e(title)+'</h2><button class="icon" onclick="closeModal()" aria-label="Закрыть">'+icon('close')+'</button></div>'+body+'</div></div>';
  document.documentElement.classList.add('locked');
 }
 function closeModal(){$('modal').innerHTML='';document.documentElement.classList.remove('locked')}
@@ -135,7 +135,7 @@ function dayScreen(date){
   here.forEach(l=>{used.add(l.id);rows+=lessonCard(l,'<b>'+t.n+'</b><span>'+e(l.startTime||t.start)+'</span>')});
   if(here.length)return;
   if(block)rows+='<div class="lesson blocked"><div class="lesson-when">'+label+'</div><div class="lesson-what"><span>'+e(block.reason)+'</span></div></div>';
-  else rows+='<button class="lesson free" onclick="newLesson(\''+date+'\','+t.n+')"><div class="lesson-when">'+label+'</div><div class="lesson-what"><span>＋ добавить урок</span></div></button>';
+  else rows+='<button class="lesson free" onclick="newLesson(\''+date+'\','+t.n+')"><div class="lesson-when">'+label+'</div><div class="lesson-what"><span>'+icon('plus')+'добавить урок</span></div></button>';
  });
  const other=lessons.filter(l=>!used.has(l.id)).sort(byTime);
  const meetings=(D.meetings||[]).filter(m=>m.date===date);
@@ -150,7 +150,7 @@ function dayScreen(date){
   body:strip+rows+
    (other.length?'<h3>Кружки и вне сетки</h3>'+other.map(l=>lessonCard(l,'<b>'+e(l.startTime||'—')+'</b><span>'+e(l.endTime||'')+'</span>')).join(''):'')+
    (meetings.length?'<h3>Совещания</h3>'+meetings.map(m=>'<div class="card">'+(m.time?'<b>'+e(m.time)+'</b> ':'')+e(m.title)+(m.location?'<div class="muted">'+e(m.location)+'</div>':'')+'</div>').join(''):'')+
-   '<button class="wide primary" onclick="newLesson(\''+date+'\')">＋ Новый урок</button>'
+   '<button class="wide primary" onclick="newLesson(\''+date+'\')">'+icon('plus')+'Новый урок</button>'
  };
 }
 
@@ -201,7 +201,7 @@ function lessonScreen(l,tab){
   sub:fmtDate(l.date)+(l.lessonNumber?' · '+l.lessonNumber+'-й урок':'')+(l.startTime?' · '+e(l.startTime)+(l.endTime?'–'+e(l.endTime):''):''),
   action:'<button class="small-btn" onclick="lessonMenu(\''+e(l.id)+'\')">Изменить</button>',
   body:(l.cancelled?'<div class="notice">Урок отменён и не учитывается в статистике.</div>':'')+
-   (l.announcementText?'<div class="notice">📣 '+richTextView(l.announcementText)+'</div>':'')+
+   (l.announcementText?'<div class="notice">'+icon('megaphone')+''+richTextView(l.announcementText)+'</div>':'')+
    tabs+(tab==='att'?attendanceTab(l):tab==='grades'?gradesTab(l):infoTab(l))
  };
 }
@@ -216,8 +216,8 @@ function infoTab(l){
  return '<div class="card"><label for="ls-topic">Тема урока</label><input id="ls-topic" value="'+e(l.topic)+'" onchange="setLessonProp(\''+id+'\',\'topic\',this.value.trim())">'+
    '<div id="ls-ktp-block">'+ktpPickerHtml('ls-ktp',l.classId,l.ktpId,'ls-topic',l.id)+'</div>'+
    '<label for="ls-status">Статус</label><select id="ls-status" onchange="setStatus(\''+id+'\',this.value)">'+statusOptions(l)+'</select>'+
-   '<label class="check"><input type="checkbox" '+(l.flagPractice?'checked':'')+' onchange="setLessonProp(\''+id+'\',\'flagPractice\',this.checked)">🧪 Практическая работа</label>'+
-   '<label class="check"><input type="checkbox" '+(l.flagTest?'checked':'')+' onchange="setLessonProp(\''+id+'\',\'flagTest\',this.checked)">📝 Контрольная / проверочная</label></div>'+
+   '<label class="check"><input type="checkbox" '+(l.flagPractice?'checked':'')+' onchange="setLessonProp(\''+id+'\',\'flagPractice\',this.checked)">'+icon('flask')+'Практическая работа</label>'+
+   '<label class="check"><input type="checkbox" '+(l.flagTest?'checked':'')+' onchange="setLessonProp(\''+id+'\',\'flagTest\',this.checked)">'+icon('test')+'Контрольная / проверочная</label></div>'+
   '<div class="card" data-lesson="'+id+'">'+fields.map(f=>fieldHtml('lf_'+f.key,f,(l.customFields||{})[f.key])).join('')+'</div>'+
   (mats.length?'<div class="card"><h2>Материалы</h2>'+mats.map(m=>'<button class="wide" onclick="openMat(\''+e(m.id)+'\')">'+matIconOf(m)+' '+e(m.filename)+'</button>').join('')+'</div>':'');
 }
@@ -297,7 +297,7 @@ function gradesTab(l){
  return '<div class="card"><label for="gm">Максимум баллов за работу (необязательно)</label><input id="gm" inputmode="decimal" placeholder="Напр. 20" value="'+(max===''?'':e(fmtPts(max)))+'" onchange="setGradeMax(\''+e(l.id)+'\',this.value)"></div>'+
   '<div class="list">'+ps.map(s=>{const g=grades[s.id];
    const extra=[g&&g.comment,notes[s.id]&&'Поведение: '+notes[s.id],l.attendance[s.id]==='н'&&'Не был на уроке'].filter(Boolean).join(' · ');
-   return '<button class="person" onclick="gradeSheet(\''+e(l.id)+'\',\''+e(s.id)+'\')"><span>'+studentFio(s)+(extra?'<small>'+e(extra)+'</small>':'')+'</span><span class="mark '+(g?'grade':'')+'">'+(g&&gradeText(g)?e(gradeText(g)):'＋')+'</span></button>'}).join('')+'</div>';
+   return '<button class="person" onclick="gradeSheet(\''+e(l.id)+'\',\''+e(s.id)+'\')"><span>'+studentFio(s)+(extra?'<small>'+e(extra)+'</small>':'')+'</span><span class="mark '+(g?'grade':'')+'">'+(g&&gradeText(g)?e(gradeText(g)):icon('plus')+'')+'</span></button>'}).join('')+'</div>';
 }
 function setGradeMax(lid,raw){
  const l=L(lid);if(!l)return;
@@ -388,7 +388,7 @@ function classesScreen(){
   return list.length?'<h3>'+title+'</h3><div class="list">'+list.map(c=>'<a class="person" href="#class/'+e(c.id)+'"><span>'+e(c.name)+'<small>'+e(c.subject||'')+'</small></span><span class="muted">'+plural(peopleGroup(c.id).length,'ученик','ученика','учеников')+' ›</span></a>').join('')+'</div>':'';
  };
  return {title:'Классы',body:(section('Классы','class')+section('Кружки и секции','club')||'<p class="empty">Классов пока нет. Добавьте первый или перенесите данные с компьютера во вкладке «Ещё».</p>')+
-  '<button class="wide primary" onclick="classForm()">＋ Новый класс</button>'};
+  '<button class="wide primary" onclick="classForm()">'+icon('plus')+'Новый класс</button>'};
 }
 function classScreen(c){
  const ps=peopleGroup(c.id);
@@ -399,10 +399,10 @@ function classScreen(c){
  return {back:'classes',title:e(c.name),sub:e([c.subject,c.academicYear].filter(Boolean).join(' · ')),
   action:'<button class="small-btn" onclick="classForm(\''+e(c.id)+'\')">Изменить</button>',
   body:'<div class="stats">'+stat(ps.length,'учеников')+stat(round2(avg(grades)),'средняя')+stat(att===null?'—':Math.round(att)+'%','посещаемость')+'</div>'+
-   '<button class="wide primary" onclick="newLesson(\''+toISO(new Date())+'\',0,\''+e(c.id)+'\')">＋ Новый урок</button>'+
+   '<button class="wide primary" onclick="newLesson(\''+toISO(new Date())+'\',0,\''+e(c.id)+'\')">'+icon('plus')+'Новый урок</button>'+
    '<button class="wide" onclick="go(\'full/class/'+e(c.id)+'\')">Полная страница класса: рассадка, таблицы, статистика</button>'+
    '<h3>Ученики</h3>'+(ps.length?'<div class="list">'+ps.map(studentRow).join('')+'</div>':'<p class="empty">Учеников пока нет.</p>')+
-   '<button class="wide" onclick="studentForm(\'\',\''+e(c.id)+'\')">＋ Добавить ученика</button>'+
+   '<button class="wide" onclick="studentForm(\'\',\''+e(c.id)+'\')">'+icon('plus')+'Добавить ученика</button>'+
    '<h3>Уроки</h3>'+(ls.length?ls.slice(0,30).map(l=>lessonCard(l,'<b>'+fmtDateShort(l.date)+'</b><span>'+e(l.startTime||'')+'</span>')).join('')+(ls.length>30?'<p class="muted hint">Показаны последние 30 из '+ls.length+'.</p>':''):'<p class="empty">Уроков пока нет.</p>')};
 }
 function stat(n,t){return '<div class="card"><b>'+n+'</b><span>'+t+'</span></div>'}
@@ -439,7 +439,7 @@ function studentList(){
 function studentsScreen(){
  return {title:'Ученики',body:'<input type="search" aria-label="Поиск по ФИО" placeholder="Поиск по ФИО" value="'+e(studentQuery)+'" oninput="studentQuery=this.value;document.getElementById(\'st\').innerHTML=studentList()">'+
   '<label class="check"><input type="checkbox" '+(showArchivedStudents?'checked':'')+' onchange="showArchivedStudents=this.checked;render()">Показывать архив</label>'+
-  '<div id="st">'+studentList()+'</div><button class="wide primary" onclick="studentForm()">＋ Новый ученик</button>'};
+  '<div id="st">'+studentList()+'</div><button class="wide primary" onclick="studentForm()">'+icon('plus')+'Новый ученик</button>'};
 }
 function studentScreen(s){
  const st=studentStats(s.id);

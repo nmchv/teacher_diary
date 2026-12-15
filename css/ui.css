@@ -1,0 +1,89 @@
+/* ===================== ЕДИНЫЙ СТИЛЬ =====================
+   Подключается последним. Здесь задана общая форма кнопок, вкладок,
+   полей, карточек и значков. Темы (theme-*.css) сильнее по специфичности
+   и сохраняют свой характер. Новым элементам свой стиль не нужен:
+     <button>            — обычная кнопка
+     <button.primary>    — главное действие
+     <button.danger>     — удаление
+     .ibtn               — квадратная по сути, круглая по виду кнопка с одним значком
+     .tabs / .tu-seg     — переключатель-«пилюля»
+     icon('имя')         — значок из js/09a-icons.js (без эмодзи)
+*/
+:root{
+  --radius:12px;          /* поля, плашки, строки */
+  --radius-sm:8px;        /* мелкие ячейки */
+  --radius-card:16px;     /* карточки и окна */
+  --radius-pill:999px;    /* кнопки, вкладки, метки */
+  --control-h:38px;
+  --color-on-accent:#fff;
+}
+html.dark{--color-on-accent:#06080c}
+
+/* ---- Значки ---- */
+.ic{display:inline-block;vertical-align:-.2em;stroke-width:1.8}
+:where(button,.badge,.st-chip,.notice,.ws-topic,.meeting-chip,.meeting-item,label,h2,h3,td,.m,.muted,.insight-text,.sched-meeting-chip) .ic{width:1.15em;height:1.15em;margin-right:.3em}
+.side .ic,.ibtn .ic,.btn-ic .ic,.closebtn .ic,.pe-close .ic,.mat-actions .ic,.week-arrow .ic,.ws-arrow .ic{margin-right:0}
+.side .ic{width:20px;height:20px}
+.stbadge .ic{width:15px;height:15px;color:var(--color-warn)}
+.stat-dot{display:inline-flex;align-items:center;margin-right:10px;white-space:nowrap}
+
+/* ---- Кнопки ---- */
+button:where(:not([class]),[class=""],.primary,.danger,.btn-ic,.wide,.lib-add,.lib-place){
+  display:inline-flex;align-items:center;justify-content:center;
+  min-height:var(--control-h);padding:7px 16px;
+  border:1px solid var(--color-border);border-radius:var(--radius-pill);
+  background:var(--color-surface);
+  font-size:13.5px;font-weight:600;line-height:1.25;
+}
+button:where(:not([class]),[class=""],.btn-ic,.wide):not(.primary,.danger):hover:not(:disabled){border-color:var(--color-accent);color:var(--color-accent)}
+button.primary{background:var(--color-accent);border-color:var(--color-accent);color:var(--color-on-accent)}
+button.primary:hover:not(:disabled){filter:brightness(1.08)}
+button.danger{background:rgb(239 91 100 / .12);border-color:transparent;color:var(--color-bad)}
+button.danger:hover:not(:disabled){border-color:var(--color-bad)}
+.btn-ic{gap:7px}
+.btn-ic .ic{margin-left:-2px}
+/* мелкие кнопки в плотных местах */
+:where(.attrow,.materials-list,.abtn-row,.notice) button:where(:not([class]),[class=""],.primary,.danger){min-height:30px;padding:4px 12px;font-size:12.5px}
+/* пункты меню и ячейки — не «пилюли» */
+.fv button:where(:not([class])){min-height:0}
+
+/* только значок */
+.ibtn,.closebtn{border-radius:50%}
+.closebtn{display:inline-grid;place-items:center;flex:0 0 auto;width:34px;height:34px;padding:0;border:0}
+.closebtn:hover{background:var(--color-surface-elevated);color:var(--color-text-primary)}
+.closebtn .ic{width:18px;height:18px}
+.classes-head button,table.classtable td:last-child button{border-radius:50%}
+.header-btn,.sort-dir-btn,.attbtn,.ptbtn,.tu-chip-btn{border-radius:var(--radius-pill)}
+.sort-dir-btn{width:var(--control-h)}
+
+/* ---- Вкладки и переключатели ---- */
+.tabs:not(.settings-tabs):not(.tabs-sub),.tu-seg,.pk-seg{
+  display:inline-flex;flex-wrap:wrap;gap:3px;max-width:100%;padding:4px;
+  border:1px solid var(--color-border);border-radius:22px;background:var(--color-surface);
+}
+.tabs{width:fit-content}
+.tabs:not(.settings-tabs):not(.tabs-sub) button,.tu-seg button,.pk-seg button{
+  display:inline-flex;align-items:center;justify-content:center;min-height:32px;padding:4px 16px;
+  border:0;border-radius:var(--radius-pill);background:transparent;box-shadow:none;
+  color:var(--color-text-secondary);font-size:13.5px;font-weight:600;
+}
+.tabs:not(.settings-tabs):not(.tabs-sub) button:hover,.tu-seg button:hover,.pk-seg button:hover{color:var(--color-text-primary)}
+.tabs:not(.settings-tabs):not(.tabs-sub) button.active,.tu-seg button.on,.pk-seg button.on{background:var(--color-accent);color:var(--color-on-accent);box-shadow:none}
+.tu-seg button.on.bad{background:var(--color-bad);color:#fff}
+.st-seg button.on,.st-seg button.on:hover{color:var(--color-on-accent)}
+.st-seg-thumb{background:var(--color-accent)}
+
+/* ---- Поля ---- */
+input:where(:not([type=checkbox],[type=radio],[type=color],[type=range],[type=file])),select{min-height:var(--control-h);padding:7px 12px;font-size:14px}
+input:where([type=checkbox],[type=radio]){accent-color:var(--color-accent)}
+.sort-select{border-radius:var(--radius)}
+
+/* ---- Карточки, окна, метки ---- */
+.card,.modal,.home-header-card,.settings-section{border-radius:var(--radius-card)}
+.badge,.chip-link{display:inline-flex;align-items:center;border-radius:var(--radius-pill)}
+.richtext-toolbar button{min-height:30px;min-width:30px;border-radius:var(--radius-sm)}
+
+/* Графики (js/05-charts.js) берут цвета по коротким именам */
+:root{--border:var(--color-border);--accent:var(--color-accent)}
+/* стрелки недели: отступы темы не должны сжимать значок */
+html body .ws-arrow,html body .week-arrow{padding:0}

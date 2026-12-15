@@ -438,7 +438,7 @@ function openPrintWindow(name,bodyHtml){
    '<div class="pe-actions">'+
     '<button type="button" class="primary btn-ic pe-act pe-save" disabled onclick="printSavePdf()"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0 4.500-4.500M12 15l-4.500-4.500M5 20h14"/></svg><span>Сохранить в PDF</span></button>'+
     '<button type="button" class="btn-ic pe-act" disabled onclick="printNow()"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 9V4h10v5M7 17H4v-6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v6h-3M7 14h10v6H7Z"/></svg><span>Печать</span></button>'+
-    '<button type="button" class="pe-close" aria-label="Закрыть" title="Закрыть (Esc)" onclick="closePrintEditor()">×</button>'+
+    '<button type="button" class="pe-close" aria-label="Закрыть" title="Закрыть (Esc)" onclick="closePrintEditor()">'+icon('close')+'</button>'+
    '</div></header>'+
   '<div class="pe-main"><aside class="pe-side" aria-label="Оформление">'+printPanelHtml()+'</aside>'+
    '<section class="pe-stage"><div class="pe-bar"><span class="pe-count" aria-live="polite">Готовлю листы…</span>'+

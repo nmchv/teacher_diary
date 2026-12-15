@@ -3,10 +3,10 @@ function backupPage(){
  return '<div class="top"><div><h1>Резервное копирование</h1><div class="muted">Полный экспорт и импорт всех данных, включая файлы материалов</div></div></div>'+
   '<div class="card"><h2>Экспорт</h2><p class="muted">Создаёт файл со всеми классами, учениками (включая архив), уроками, оценками, посещаемостью, пользовательскими полями, настройками, расписанием/блокировками, шаблонами и библиотекой материалов.</p>'+
    '<p class="small muted">'+(D.settings.lastBackupAt?'Последняя копия: '+fmtDate(D.settings.lastBackupAt):'Резервная копия ещё не создавалась.')+'</p>'+
-   '<button class="primary" onclick="doBackup()">⇩ Скачать резервную копию</button></div>'+
-  '<div class="card"><h2>Импорт</h2><div class="notice">Импорт полностью заменит текущие данные приложения.</div><button onclick="document.getElementById(\'restore-input\').click()">⇧ Восстановить из файла</button><input id="restore-input" type="file" accept=".json" hidden onchange="doRestore(this)"></div>'+
-   '<div class="card"><h2>Демонстрационные данные</h2><p class="muted">Загружает демонстрационный набор данных (классы, ученики, уроки, материалы) из файла <code>demo-data.json</code> в корне приложения.</p><button onclick="loadDemoData()">⇄ Загрузить демонстрационные данные</button></div>'+
-   '<div class="card"><h2>Очистка данных</h2><p class="muted">Полностью удаляет все данные пользователя: классы, ученики, уроки, оценки, посещаемость, материалы, настройки и всё прочее. Действие необратимо.</p><div class="notice">Это удалит все данные. Рекомендуется вручную сделать резервную копию перед очисткой.</div><button class="danger" onclick="clearAllData()">☠ Очистить все данные</button></div>';
+   '<button class="primary" onclick="doBackup()">'+icon('download')+'Скачать резервную копию</button></div>'+
+  '<div class="card"><h2>Импорт</h2><div class="notice">Импорт полностью заменит текущие данные приложения.</div><button onclick="document.getElementById(\'restore-input\').click()">'+icon('upload')+'Восстановить из файла</button><input id="restore-input" type="file" accept=".json" hidden onchange="doRestore(this)"></div>'+
+   '<div class="card"><h2>Демонстрационные данные</h2><p class="muted">Загружает демонстрационный набор данных (классы, ученики, уроки, материалы) из файла <code>demo-data.json</code> в корне приложения.</p><button onclick="loadDemoData()">'+icon('refresh')+'Загрузить демонстрационные данные</button></div>'+
+   '<div class="card"><h2>Очистка данных</h2><p class="muted">Полностью удаляет все данные пользователя: классы, ученики, уроки, оценки, посещаемость, материалы, настройки и всё прочее. Действие необратимо.</p><div class="notice">Это удалит все данные. Рекомендуется вручную сделать резервную копию перед очисткой.</div><button class="danger" onclick="clearAllData()">'+icon('trash')+'Очистить все данные</button></div>';
 }
 async function doBackup(){
  let files=await fileStoreAll();

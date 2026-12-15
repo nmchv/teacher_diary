@@ -24,7 +24,7 @@ function renderAssistantChar(collapsedBubble){
  makeAssistantDraggable();
 }
 function pickTip(){
- if(shouldShowBackupReminder())return{text:'🗄 Давно не было резервной копии. Загляните в раздел «Резервная копия», это займёт пару секунд.',kind:'tip'};
+ if(shouldShowBackupReminder())return{text:icon('archive')+' Давно не было резервной копии. Загляните в раздел «Резервная копия», это займёт пару секунд.',kind:'tip'};
  let a=assistantSettings();
  let useMotivation=a.motivation!==false&&Math.random()<0.35;
  if(useMotivation)return{text:ASSISTANT_MOTIVATION[Math.floor(Math.random()*ASSISTANT_MOTIVATION.length)],kind:'motivation'};
@@ -39,10 +39,10 @@ function assistantSpeak(forcedText,forcedKind){
  let wrap=document.getElementById('assistant-wrap');
  wrap.classList.remove('peeked');
  wrap.classList.toggle('assistant-motivation',kind==='motivation');
- let label=kind==='motivation'?'💛 '+e(ch.name):e(ch.name);
+ let label=kind==='motivation'?icon('heart')+' '+e(ch.name):e(ch.name);
  wrap.innerHTML='<div class="assistant-bubble" id="assistant-bubble"><b>'+label+'</b><br>'+e(text)+
-  '<div class="abtn-row"><button onclick="assistantSpeak()">Другой совет</button><button onclick="assistantMotivate()">💛 Поддержка</button><button onclick="assistantHideBubble()">Спасибо!</button></div>'+
-  '<div class="abtn-row"><button onclick="assistantPeek()">🫥 Спрятать частично</button><button onclick="assistantHide()">Отключить</button><button onclick="assistantShowSettings()">⚙</button></div></div>'+
+  '<div class="abtn-row"><button onclick="assistantSpeak()">Другой совет</button><button onclick="assistantMotivate()">'+icon('heart')+'Поддержка</button><button onclick="assistantHideBubble()">Спасибо!</button></div>'+
+  '<div class="abtn-row"><button onclick="assistantPeek()">'+icon('eyeoff')+'Спрятать частично</button><button onclick="assistantHide()">Отключить</button><button onclick="assistantShowSettings()">'+icon('settings')+'</button></div></div>'+
   '<div class="assistant-char talk" id="assistant-char" title="Нажмите за советом" onclick="assistantSpeak()">'+ch.emoji+'</div>';
  makeAssistantDraggable();
  a.lastTipAt=toISO(new Date());save();
@@ -93,7 +93,7 @@ function backupReminderBanner(){
  if(!shouldShowBackupReminder())return'';
  let last=D.settings.lastBackupAt;
  return '<div class="notice" style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:7px 12px;flex-wrap:nowrap">'+
-  '<span style="font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">📦 '+(last?'Копия от '+fmtDate(last)+' — пора обновить':'Резервная копия ещё не создавалась')+'</span>'+
+  '<span style="font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+icon('archive')+''+(last?'Копия от '+fmtDate(last)+' — пора обновить':'Резервная копия ещё не создавалась')+'</span>'+
   '<span style="display:flex;gap:6px;flex:0 0 auto;white-space:nowrap"><button class="primary" style="padding:5px 10px;font-size:12px" onclick="goto(\'backup\')">Сделать копию</button><button style="padding:5px 10px;font-size:12px" onclick="dismissBackupReminder()">Позже</button></span></div>';
 }
 

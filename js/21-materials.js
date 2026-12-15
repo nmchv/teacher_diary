@@ -51,7 +51,7 @@ function matRowHtml(m,i,color){
  let info=(isLink?'ссылка':size)+(m.category?' · '+e(m.category):'');
  return '<div class="mat-lrow-wrap" style="--i:'+i+';--c:'+color+'">'+
   '<div class="mat-lrow" onclick="openMaterial(\''+m.id+'\')" title="'+e(m.filename)+'">'+
-   '<span class="mat-card-ic">'+(isLink?'🔗':matIcon(m.filename))+'</span>'+
+   '<span class="mat-card-ic">'+(isLink?icon('link')+'':matIcon(m.filename))+'</span>'+
    '<span class="mat-lrow-main"><span class="mat-card-name">'+e(m.filename)+'</span><span class="mat-card-info">'+info+'</span></span>'+
    '<div class="mat-actions">'+
     '<button type="button" class="mat-open" onclick="event.stopPropagation();openMaterial(\''+m.id+'\')" title="'+(isLink?'Перейти':'Открыть')+'">'+icon('eye')+'</button>'+
@@ -90,7 +90,7 @@ function materialsPage(){
    matPick('Параллель','classes',gradeItems,f)+
    '<input id="mat-upload" type="file" multiple hidden onchange="uploadToLibrary(this)">'+
    addBtn('document.getElementById(\'mat-upload\').click()','Загрузить файл','primary mat-add')+
-   '<button type="button" class="mat-add-link" onclick="openAddLinkMaterial()">🔗 Добавить ссылку</button>'+
+   '<button type="button" class="mat-add-link" onclick="openAddLinkMaterial()">'+icon('link')+'Добавить ссылку</button>'+
   '</div></div>';
  let hero='<div class="card st-hero mat-hero'+(anim.head?' st-go':'')+'"><div class="st-hero-side"><div class="st-tiles">'+
   statsTile('library',statNum(filtered.length),'Материалов','var(--color-accent)',0)+
@@ -109,7 +109,7 @@ function materialsPage(){
  if(groups.__none__&&(!f||f==='__none__')){sections.push({title:'Без параллели',key:'__none__',items:groups.__none__});}
  let body;
  if(!sections.length){
-  body='<div class="card mat-empty"><span class="mat-empty-ic">'+icon('library')+'</span><div class="mat-empty-t">В библиотеке пока нет материалов</div><div class="muted small">Загружайте файлы или добавляйте ссылки — они будут доступны для прикрепления к урокам.</div><div class="toolbar mat-empty-toolbar" style="margin-top:12px">'+addBtn('document.getElementById(\'mat-upload\').click()','Загрузить файл','primary mat-add')+'<button type="button" class="mat-add-link" style="margin-left:8px" onclick="openAddLinkMaterial()">🔗 Добавить ссылку</button></div></div>';
+  body='<div class="card mat-empty"><span class="mat-empty-ic">'+icon('library')+'</span><div class="mat-empty-t">В библиотеке пока нет материалов</div><div class="muted small">Загружайте файлы или добавляйте ссылки — они будут доступны для прикрепления к урокам.</div><div class="toolbar mat-empty-toolbar" style="margin-top:12px">'+addBtn('document.getElementById(\'mat-upload\').click()','Загрузить файл','primary mat-add')+'<button type="button" class="mat-add-link" style="margin-left:8px" onclick="openAddLinkMaterial()">'+icon('link')+'Добавить ссылку</button></div></div>';
  }else{
   body=sections.map((sec,si)=>{
    let typesMap={};

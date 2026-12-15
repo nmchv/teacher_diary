@@ -173,7 +173,7 @@ function ktpPickerHtml(domId,classId,selectedId,topicId,lessonId){
   let nextFound=false;
   let opts=themes.map((t,i)=>{
     let taken=used.has(t.id)||manual.has(t.id),mark='';
-    if(taken)mark='✓ ';
+    if(taken)mark=icon('check')+' ';
     else if(!nextFound){nextFound=true;mark='→ ';}
     let d=planDate(t.id,classId);
     return '<option value="'+t.id+'"'+(t.id===selectedId?' selected':'')+'>'+mark+(i+1)+'. '+e(t.theme)+(d?' ('+fmtDateShort(d)+')':'')+'</option>';
@@ -184,7 +184,7 @@ function ktpPickerHtml(domId,classId,selectedId,topicId,lessonId){
     '<div class="ktp-pick-info" id="'+domId+'-info">'+ktpPickInfo(selected,classId)+'</div>';
 }
 function ktpPickInfo(ktpId,classId){
-  if(!ktpId)return '<span class="muted">✓ — уже есть урок или отметка, → — следующая по порядку</span>';
+  if(!ktpId)return '<span class="muted">'+icon('check')+'— уже есть урок или отметка, → — следующая по порядку</span>';
   let themes=planThemesForClass(classId),i=themes.findIndex(t=>t.id===ktpId);
   if(i<0)return '';
   let d=planDate(ktpId,classId);
@@ -276,11 +276,11 @@ function planCompareHtml(g,themes){
     return true;
   });
   let filters=[['all','Все темы'],['open','Не пройденные'],['diff','Расхождения']].map(f=>'<button type="button" class="'+(filter===f[0]?'on':'')+'" aria-pressed="'+(filter===f[0])+'" onclick="planSetFilter(\''+f[0]+'\')">'+f[1]+'</button>').join('');
-  let legend='<div class="pk-legend"><span><i class="s-done">✓</i>пройдено</span><span><i class="s-planned">◷</i>урок запланирован</span><span><i class="s-late">!</i>срок по КТП прошёл</span><span><i class="s-pending"></i>впереди</span></div>';
+  let legend='<div class="pk-legend"><span><i class="s-done">'+icon('check')+'</i>пройдено</span><span><i class="s-planned">◷</i>урок запланирован</span><span><i class="s-late">!</i>срок по КТП прошёл</span><span><i class="s-pending"></i>впереди</span></div>';
   let body=rows.map(r=>'<tr data-open="'+(r.cells.some(x=>x.state!=='done')?1:0)+'"><th scope="row" class="pk-theme"><span class="pk-num">'+(r.i+1)+'</span><span>'+e(r.t.theme)+'</span></th>'+
     r.cells.map((x,j)=>{
       let c=g.classes[j];
-      let mark={done:'✓',planned:'◷',late:'!',current:'●',pending:''}[x.state];
+      let mark={done:icon('check')+'',planned:'◷',late:'!',current:'●',pending:''}[x.state];
       let text=x.date?fmtDateShort(x.date):(x.manual&&x.state==='done'?'отмечено':'');
       let title=c.name+' · '+PLAN_STATE_LABEL[x.state]+(x.ktpDate?' · по КТП '+fmtDate(x.ktpDate):'')+(x.lessons.length?' · нажмите, чтобы открыть урок':x.state==='done'?' · нажмите, чтобы снять отметку':' · нажмите, чтобы отметить пройденной');
       return '<td><button type="button" class="pk-cell s-'+x.state+'" title="'+e(title)+'" aria-label="'+e(title)+'" onclick="planCellClick(\''+r.t.id+'\',\''+c.id+'\')">'+(mark?'<b>'+mark+'</b>':'')+'<span>'+text+'</span></button></td>';
@@ -368,7 +368,7 @@ function renderKtpEditor(){
     iconBtn('close','ktpDeleteTheme('+i+')','Удалить','danger')+'</div>').join('');
   setModalHtml('Темы КТП · '+s.grade+' класс'+(s.subject?' · '+e(s.subject):''),
     '<div class="ktp-editor">'+(rows||'<div class="muted small">Тем пока нет.</div>')+
-    '<div class="toolbar" style="margin-top:10px"><button type="button" onclick="ktpAddTheme()">＋ Добавить тему</button></div>'+
+    '<div class="toolbar" style="margin-top:10px"><button type="button" onclick="ktpAddTheme()">'+icon('plus')+'Добавить тему</button></div>'+
     '<label>Вставить список из Word или Excel — каждая строка станет темой</label>'+
     '<textarea id="ktp-paste" style="min-height:100px" oninput="S.ktpEdit.paste=this.value">'+e(s.paste)+'</textarea>'+
     '<div class="toolbar" style="margin-top:8px"><button type="button" onclick="ktpAppendPaste()">Добавить из списка</button></div>'+
@@ -620,12 +620,12 @@ function renderPlanDates(){
   let c=C(S.planDatesClass),cal=S.planDates;
   let fromSchedule=planWeekPattern(c).some(Boolean);
   let days=PLAN_WEEKDAYS.map((d,i)=>'<label class="pk-day"><span>'+d+'</span><select onchange="S.planDates.pattern['+i+']=+this.value;planDatesSummary()">'+[0,1,2,3].map(n=>'<option value="'+n+'"'+(+cal.pattern[i]===n?' selected':'')+'>'+(n||'—')+'</option>').join('')+'</select></label>').join('');
-  let holidays=cal.holidays.map((h,i)=>'<div class="pk-holiday"><input placeholder="Название" value="'+e(h.name||'')+'" oninput="S.planDates.holidays['+i+'].name=this.value"><input type="date" aria-label="Начало" value="'+e(h.startDate||'')+'" onchange="S.planDates.holidays['+i+'].startDate=this.value;planDatesSummary()"><input type="date" aria-label="Окончание" value="'+e(h.endDate||'')+'" onchange="S.planDates.holidays['+i+'].endDate=this.value;planDatesSummary()"><button type="button" class="danger" title="Удалить" onclick="S.planDates.holidays.splice('+i+',1);renderPlanDates()">✕</button></div>').join('');
+  let holidays=cal.holidays.map((h,i)=>'<div class="pk-holiday"><input placeholder="Название" value="'+e(h.name||'')+'" oninput="S.planDates.holidays['+i+'].name=this.value"><input type="date" aria-label="Начало" value="'+e(h.startDate||'')+'" onchange="S.planDates.holidays['+i+'].startDate=this.value;planDatesSummary()"><input type="date" aria-label="Окончание" value="'+e(h.endDate||'')+'" onchange="S.planDates.holidays['+i+'].endDate=this.value;planDatesSummary()"><button type="button" class="danger" title="Удалить" onclick="S.planDates.holidays.splice('+i+',1);renderPlanDates()">'+icon('close')+'</button></div>').join('');
   setModalHtml('Даты КТП · '+e(c.name),
     '<div class="row"><div><label>С какой даты</label><input type="date" value="'+e(cal.startDate)+'" onchange="S.planDates.startDate=this.value;planDatesSummary()"></div><div><label>По какую дату</label><input type="date" value="'+e(cal.endDate)+'" onchange="S.planDates.endDate=this.value;planDatesSummary()"></div></div>'+
     '<label>Уроков в каждый день недели'+(fromSchedule?' (по расписанию класса)':'')+'</label><div class="pk-days">'+days+'</div>'+
     '<label>Каникулы и неучебные дни (для одного дня достаточно даты начала)</label>'+holidays+
-    '<div class="toolbar"><button type="button" onclick="S.planDates.holidays.push({name:\'\',startDate:\'\',endDate:\'\'});renderPlanDates()">＋ Период</button></div>'+
+    '<div class="toolbar"><button type="button" onclick="S.planDates.holidays.push({name:\'\',startDate:\'\',endDate:\'\'});renderPlanDates()">'+icon('plus')+'Период</button></div>'+
     '<div class="muted small" style="margin-top:8px">Перерывы между четвертями из настроек и заблокированные периоды расписания пропускаются автоматически.</div>'+
     '<div id="pk-dates-summary"></div>'+
     '<div class="toolbar" style="margin-top:14px"><button class="primary" onclick="planApplyDates()">Расставить даты</button><button onclick="closeModal()">Отмена</button></div>',true);
@@ -662,7 +662,7 @@ function planOpenAttach(ktpId,classId){
     '<div class="muted small" style="margin-bottom:10px">'+e(c?c.name:'')+' · '+e(t?t.theme:'')+'</div>'+
     '<div class="toolbar" style="margin-bottom:10px"><button onclick="document.getElementById(\'pl-upload\').click()">Загрузить файл</button>'+
     '<input id="pl-upload" type="file" multiple hidden onchange="planUploadFiles('+args+',this)">'+
-    '<button onclick="planOpenAddLink('+args+')">🔗 Ссылка</button><button onclick="planPickLibrary('+args+')">Из библиотеки</button></div>'+
+    '<button onclick="planOpenAddLink('+args+')">'+icon('link')+'Ссылка</button><button onclick="planPickLibrary('+args+')">Из библиотеки</button></div>'+
     '<div class="materials-list">'+(have.map(m=>'<div class="m"><span>'+matIconOf(m)+' '+e(m.filename)+'</span><span class="toolbar" style="flex:0 0 auto"><button onclick="openMaterial(\''+m.id+'\')">Открыть</button><button class="danger" onclick="planDetachMaterial('+args+',\''+m.id+'\')">Убрать</button></span></div>').join('')||'<div class="empty small">Материалов нет</div>')+'</div>'+
     '<div class="toolbar" style="margin-top:14px"><button class="primary" onclick="closeModal();render()">Готово</button></div>');
 }

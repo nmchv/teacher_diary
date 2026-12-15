@@ -51,8 +51,8 @@ function widgetWhoToAsk(cls,lessonId){
   if(!item)return'';
   let sid=item.s.id;
   let args='\''+sid+'\',\''+lessonId+'\'';
-  let rerollBtn=canReroll?'<button class="wta-reroll" title="Сменить ученика" onclick="S.askRandom[\''+lessonId+'\']=null;renderPresentMode()">↻ Сменить</button>':'';
-  return '<div class="wta-student"><div class="wta-head"><span class="wta-name" title="'+e(studentFioShort(item.s))+'">'+e(studentFioShort(item.s))+'</span><span class="wta-label muted small">· '+label+'</span></div><div class="wta-stats">'+statsHtml(sid)+'</div><div class="wta-form">'+gradeInputHtml('wa-g-'+sid,'')+'<input id="wa-c-'+sid+'" placeholder="Комментарий…" style="flex:1;min-width:160px" onkeydown="if(event.key===\'Enter\')saveWhoGrade('+args+')"></div><div class="wta-actions"><button class="wta-save" onclick="saveWhoGrade('+args+')">✓ Выставить</button><button class="wta-ask" title="Спросил(а), без оценки" onclick="markWhoAsked('+args+')">Без оценки</button>'+rerollBtn+'</div></div>';
+  let rerollBtn=canReroll?'<button class="wta-reroll" title="Сменить ученика" onclick="S.askRandom[\''+lessonId+'\']=null;renderPresentMode()">'+icon('refresh')+'Сменить</button>':'';
+  return '<div class="wta-student"><div class="wta-head"><span class="wta-name" title="'+e(studentFioShort(item.s))+'">'+e(studentFioShort(item.s))+'</span><span class="wta-label muted small">· '+label+'</span></div><div class="wta-stats">'+statsHtml(sid)+'</div><div class="wta-form">'+gradeInputHtml('wa-g-'+sid,'')+'<input id="wa-c-'+sid+'" placeholder="Комментарий…" style="flex:1;min-width:160px" onkeydown="if(event.key===\'Enter\')saveWhoGrade('+args+')"></div><div class="wta-actions"><button class="wta-save" onclick="saveWhoGrade('+args+')">'+icon('check')+'Выставить</button><button class="wta-ask" title="Спросил(а), без оценки" onclick="markWhoAsked('+args+')">Без оценки</button>'+rerollBtn+'</div></div>';
  }
  return '<div class="card"><h3 style="margin-top:0">Кого спросить сегодня</h3>'+
   studentRow(reqA,'меньше всего оценок')+
@@ -90,7 +90,7 @@ function openQuickGradePopup(sid,lessonId){
  popup.id='quick-grade-popup';
  popup.className='modalbg';
  popup.style.zIndex='95';
- popup.innerHTML='<div class="modal" style="max-width:380px"><div class="top"><h2>'+presentName(s)+'</h2><button class="closebtn" onclick="closeQuickGradePopup()">×</button></div>'+
+ popup.innerHTML='<div class="modal" style="max-width:380px"><div class="top"><h2>'+presentName(s)+'</h2><button class="closebtn" onclick="closeQuickGradePopup()">'+icon('close')+'</button></div>'+
   '<label>Оценка (можно выбрать или вписать своё число)</label>'+gradeInputHtml('qg-grade',cur?cur.value:'')+
   '<label>Баллы (необязательно)</label><div class="row"><input id="qg-points" inputmode="decimal" placeholder="баллы" value="'+(cur&&cur.points!=null?e(fmtPts(cur.points)):'')+'" style="width:100px"><span>из</span><input id="qg-max" inputmode="decimal" placeholder="макс." value="'+e(cur&&cur.max?fmtPts(cur.max):(l&&l.gradeMax?fmtPts(l.gradeMax):''))+'" style="width:100px"></div>'+
   '<label>Комментарий</label><input id="qg-comment" value="'+(cur?e(cur.comment||''):'')+'" placeholder="Необязательно">'+
@@ -303,7 +303,7 @@ function openPresentVisualEditor(){
   let available=allKeys.filter(k=>!arr.includes(k));
   return '<div class="ple-column ple-'+side+'" data-side="'+side+'">'+
    '<div class="ple-col-head"><span class="ple-col-title">'+(side==='left'?'Левая колонка (широкая)':'Правая колонка (узкая)')+'</span></div>'+
-   '<div class="ple-slots" data-side="'+side+'">'+arr.map((k,i)=>{let meta=PRESENT_BLOCKS[k];if(!meta)return'';return '<div class="ple-card draggable" data-key="'+k+'" data-idx="'+i+'" draggable="true"><div class="ple-drag">⋮⋮</div><span class="ple-name">'+e(meta.label)+'</span><button class="ple-remove" onclick="event.stopPropagation();presentLayoutEditorRemove(\''+PLE_kind+'\',\''+side+'\','+i+')">✕</button></div>'}).join('')+available.map(k=>{let meta=PRESENT_BLOCKS[k];if(!meta)return'';return '<div class="ple-card available" data-key="'+k+'" draggable="true"><div class="ple-drag">+</div><span class="ple-name">'+e(meta.label)+'</span></div>'}).join('')+'</div></div>';
+   '<div class="ple-slots" data-side="'+side+'">'+arr.map((k,i)=>{let meta=PRESENT_BLOCKS[k];if(!meta)return'';return '<div class="ple-card draggable" data-key="'+k+'" data-idx="'+i+'" draggable="true"><div class="ple-drag">⋮⋮</div><span class="ple-name">'+e(meta.label)+'</span><button class="ple-remove" onclick="event.stopPropagation();presentLayoutEditorRemove(\''+PLE_kind+'\',\''+side+'\','+i+')">'+icon('close')+'</button></div>'}).join('')+available.map(k=>{let meta=PRESENT_BLOCKS[k];if(!meta)return'';return '<div class="ple-card available" data-key="'+k+'" draggable="true"><div class="ple-drag">+</div><span class="ple-name">'+e(meta.label)+'</span></div>'}).join('')+'</div></div>';
  };
  editor.innerHTML='<div style="background:var(--color-surface);border-radius:var(--radius);padding:22px;width:min(720px,94vw);max-height:92vh;overflow:auto;display:flex;flex-direction:column;gap:14px">'+
   '<div style="display:flex;justify-content:space-between;align-items:center"><h3 style="margin:0">Настроить расположение блоков</h3><div class="tabs" style="gap:6px"><button class="'+(PLE_kind==='lesson'?'ple-tab-active':'')+'" onclick="PLESwitch(\'lesson\')">Для уроков</button><button class="'+(PLE_kind==='club'?'ple-tab-active':'')+'" onclick="PLESwitch(\'club\')">Для кружков</button></div></div>'+

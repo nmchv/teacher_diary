@@ -4,8 +4,8 @@ function richToolbarHtml(domId){
   '<button type="button" title="Жирный" onmousedown="event.preventDefault()" onclick="richExec(\''+domId+'\',\'bold\')"><b>Ж</b></button>'+
   '<button type="button" title="Курсив" onmousedown="event.preventDefault()" onclick="richExec(\''+domId+'\',\'italic\')"><i>К</i></button>'+
   '<button type="button" title="Подчёркнутый" onmousedown="event.preventDefault()" onclick="richExec(\''+domId+'\',\'underline\')"><u>Ч</u></button>'+
-  '<button type="button" title="Список" onmousedown="event.preventDefault()" onclick="richExec(\''+domId+'\',\'insertUnorderedList\')">☰</button>'+
-  '<button type="button" title="Очистить форматирование" onmousedown="event.preventDefault()" onclick="richExec(\''+domId+'\',\'removeFormat\')">✕</button>'+
+  '<button type="button" title="Список" onmousedown="event.preventDefault()" onclick="richExec(\''+domId+'\',\'insertUnorderedList\')">'+icon('list')+'</button>'+
+  '<button type="button" title="Очистить форматирование" onmousedown="event.preventDefault()" onclick="richExec(\''+domId+'\',\'removeFormat\')">'+icon('close')+'</button>'+
   '</div>';
 }
 function richExec(domId,cmd){let el=document.getElementById(domId);if(!el)return;el.focus();document.execCommand(cmd,false,null)}
