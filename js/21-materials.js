@@ -69,7 +69,7 @@ function matTypeOf(m){
  return 'other';
 }
 function matTypeLabel(t){return {pdf:'PDF',ppt:'Презентация',link:'Ссылка',other:'Другое'}[t]||'Другое'}
-function matTypeIcon(t){return {pdf:'matDoc',ppt:'matPpt',link:'matLink',other:'matFile'}[t]||'matFile'}
+function matTypeIcon(t){return {pdf:'matDoc',ppt:'matPpt',link:'link',other:'matFile'}[t]||'matFile'}
 function matTypeColor(t,i){return {pdf:'var(--color-accent)',ppt:'#8b6cf0',link:'#c98a0a',other:'var(--color-warn)'}[t]||MAT_COLORS[i%MAT_COLORS.length]}
 function materialsPage(){
  let f=S.materialsGradeFilter||'';
@@ -94,9 +94,9 @@ function materialsPage(){
   '</div></div>';
  let hero='<div class="card st-hero mat-hero'+(anim.head?' st-go':'')+'"><div class="st-hero-side"><div class="st-tiles">'+
   statsTile('library',statNum(filtered.length),'Материалов','var(--color-accent)',0)+
-  statsTile('stBook',statNum(files),'Файлов','var(--color-ok)',1)+
-  statsTile('matLink',statNum(links),'Ссылок','#c98a0a',2)+
-  statsTile('stBook',statNum(cats),'Категорий','#8b6cf0',3)+
+  statsTile('doc',statNum(files),'Файлов','var(--color-ok)',1)+
+  statsTile('link',statNum(links),'Ссылок','#c98a0a',2)+
+  statsTile('tag',statNum(cats),'Категорий','#8b6cf0',3)+
   '</div></div></div>';
  let tabs=matSeg([['all','Все'],['files','Файлы'],['links','Ссылки']],v.tab,'tab','mat-tabs');
  let groups={};
@@ -121,9 +121,8 @@ function materialsPage(){
    return '<section class="card mat-par'+(open?' open':'')+'" data-mat-par="'+e(sec.key)+'" style="--i:'+si+';--c:'+color+'" aria-label="'+e(sec.title)+'">'+
     '<button type="button" class="mat-par-head" onclick="matTogglePar(this)" aria-expanded="'+open+'" title="'+e(sec.title)+'">'+
      '<span class="mat-par-ic">'+icon('classes')+'</span>'+
-     '<span class="mat-par-main"><span class="mat-par-title">'+e(sec.title)+'</span><span class="mat-par-sub">'+sec.items.length+' материалов</span></span>'+
-     '<span class="st-pill"><b>'+sec.items.length+'</b></span>'+
-     '<span class="mat-card-chev" aria-hidden="true"></span>'+
+     '<span class="mat-par-main"><span class="mat-par-title">'+e(sec.title)+'</span><span class="mat-par-sub">'+sec.items.length+' '+libPlural(sec.items.length,'материал','материала','материалов')+'</span></span>'+
+          '<span class="mat-card-chev" aria-hidden="true"></span>'+
     '</button>'+
     '<div class="mat-card-body"><div class="mat-card-body-in">'+
      typeNames.map((t,ti)=>{

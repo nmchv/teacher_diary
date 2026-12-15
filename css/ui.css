@@ -87,3 +87,6 @@ input:where([type=checkbox],[type=radio]){accent-color:var(--color-accent)}
 :root{--border:var(--color-border);--accent:var(--color-accent)}
 /* стрелки недели: отступы темы не должны сжимать значок */
 html body .ws-arrow,html body .week-arrow{padding:0}
+
+/* список в панели не сжимается до одной буквы */
+.sort-select{min-width:150px}

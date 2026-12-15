@@ -514,9 +514,8 @@ function libListRowHtml(t,i,color,lf,levels){
    '<span class="lib-card-ic sm">'+icon('library')+'</span>'+
    '<span class="lib-lrow-main"><span class="lib-card-name">'+e(t.name)+'</span>'+
    '<span class="lib-card-topic'+(t.topic?'':' muted')+'">'+(t.topic?e(t.topic):'Без темы')+'</span></span>'+
-   '<span class="lib-chip hide-sm">'+e(libParallelTitle(libParallelKey(t),levels))+'</span>'+
-   '<span class="lib-fill"><span class="lib-fill-track"><span class="lib-fill-bar" style="width:'+pct+'%"></span></span><span class="lib-fill-l">'+filled+'/'+total+'</span></span>'+
-   '<span class="lib-row-val">'+pct+'%</span><span class="lib-card-chev" aria-hidden="true"></span></button>'+
+   '<span class="lib-fill"><span class="lib-fill-track"><span class="lib-fill-bar" style="width:'+pct+'%"></span></span><span class="lib-fill-l">'+filled+' из '+total+'</span></span>'+
+   '<span class="lib-card-chev" aria-hidden="true"></span></button>'+
   '<div class="lib-card-body"><div class="lib-card-body-in"><div class="lib-fields">'+libCardFieldsHtml(t,lf)+'</div><div class="lib-actions">'+libActionsHtml(t)+'</div></div></div></div>';
 }
 /* Раскрытие карточки/строки без перерисовки страницы: высота едет плавно, анимации списка не повторяются */
@@ -545,43 +544,37 @@ function libParSectionHtml(sec,i,color,lf,levels,q){
  let rows=sec.items.map((t,j)=>libListRowHtml(t,j,color,lf,levels)).join('');
  return '<section class="card lib-par'+(open?' open':'')+'" data-lib-par="'+e(sec.key)+'" style="--i:'+i+';--c:'+color+'" aria-label="'+e(sec.title)+'">'+
   '<button type="button" class="lib-par-head" onclick="libTogglePar(this)" aria-expanded="'+open+'" title="'+e(sec.title)+'">'+
-   '<span class="lib-par-ic">'+icon('classes')+'</span>'+
-   '<span class="lib-par-main"><span class="lib-par-title">'+e(sec.title)+'</span><span class="lib-par-sub">в среднем заполнено '+pct+'% полей</span></span>'+
-   '<span class="st-pill"><b>'+sec.items.length+'</b></span>'+
+   '<span class="lib-par-ic">'+(sec.key==='__none__'?icon('classes'):e(sec.key))+'</span>'+
+   '<span class="lib-par-main"><span class="lib-par-title">'+e(sec.title)+'</span><span class="lib-par-sub">'+sec.items.length+' '+libPlural(sec.items.length,'урок','урока','уроков')+' · заполнено '+pct+'%</span></span>'+
+   
    '<span class="lib-card-chev" aria-hidden="true"></span></button>'+
   '<div class="lib-card-body"><div class="lib-card-body-in"><div class="lib-rows">'+rows+'</div></div></div></section>';
 }
-function libParallelsBar(all,levels,order){
- if(!all.length)return '';
- let counts={};all.forEach(t=>{let k=libParallelKey(t);counts[k]=(counts[k]||0)+1});
+function libPlural(n,one,few,many){let a=n%10,b=n%100;return a===1&&b!==11?one:a>=2&&a<=4&&(b<10||b>=20)?few:many}
+/* Крупно — номер параллели, мелко — сколько в ней уроков и насколько они заполнены */
+function libParallelsBar(all,levels,order,lf){
  let filter=S.libraryClassFilter||'';
- return '<div class="st-ready lib-pars"><div class="st-ready-title">По параллелям</div>'+
-  '<div class="st-ready-bar">'+order.map(k=>'<span style="flex:'+counts[k]+';background:'+LIB_COLORS[libColorIdx(k,order)%LIB_COLORS.length]+'" title="'+e(libParallelTitle(k,levels))+': '+counts[k]+'"></span>').join('')+'</div>'+
-  '<div class="st-legend lib-legend">'+order.map(k=>'<button type="button" class="st-leg lib-leg'+(filter===k?' on':'')+'" style="--c:'+LIB_COLORS[libColorIdx(k,order)%LIB_COLORS.length]+'" onclick="libOpenParallelCard(\''+(filter===k?'':k)+'\')" title="'+e(libParallelTitle(k,levels))+(filter===k?' — показать все параллели':' — показать параллель и раскрыть все уроки')+'"><span class="st-leg-n"><i></i>'+counts[k]+'</span><span class="st-leg-l">'+e(libParallelTitle(k,levels))+'</span></button>').join('')+'</div></div>';
+ return '<div class="lib-pars">'+order.map(k=>{
+  let items=all.filter(t=>libParallelKey(t)===k),n=items.length;
+  let total=n*lf.length,pct=total?Math.round(items.reduce((s,t)=>s+libFilledCount(t,lf),0)/total*100):0;
+  let none=k==='__none__',on=filter===k;
+  return '<button type="button" class="lib-leg'+(on?' on':'')+'" style="--c:'+LIB_COLORS[libColorIdx(k,order)%LIB_COLORS.length]+'" aria-pressed="'+on+'" onclick="libOpenParallelCard(\''+(on?'':k)+'\')" title="'+e(libParallelTitle(k,levels))+(on?' — показать все параллели':' — показать только эту параллель')+'">'+
+   '<span class="lib-leg-grade">'+(none?'—':e(k))+'</span>'+
+   '<span class="lib-leg-name">'+(none?'без параллели':'класс')+'</span>'+
+   '<span class="lib-leg-count">'+n+' '+libPlural(n,'урок','урока','уроков')+'</span>'+
+   '<span class="lib-leg-track" aria-hidden="true"><i style="width:'+pct+'%"></i></span>'+
+   '<span class="lib-leg-pct">заполнено '+pct+'%</span></button>';
+ }).join('')+'</div>';
 }
 function libHeroHtml(filt,all,lf,levels,order,anim){
+ if(!all.length)return '';
  let n=filt.length;
- let withTopic=filt.filter(t=>(t.topic||'').trim()).length;
  let withPlan=filt.filter(t=>libFieldText(t.fields&&t.fields.planText)).length;
  let withHw=filt.filter(t=>libFieldText(t.fields&&t.fields.homework)).length;
- let parallels=new Set(filt.map(libParallelKey)).size;
- let filledTotal=filt.reduce((s,t)=>s+libFilledCount(t,lf),0);
- let fieldsTotal=n*lf.length;
- let topicPct=n?withTopic/n*100:null;
- let fillPct=fieldsTotal?filledTotal/fieldsTotal*100:null;
- return '<div class="card st-hero lib-hero'+(anim.head?' st-go':'')+'">'+
-  '<div class="st-rings">'+
-   statsRing(topicPct,statNum(topicPct===null?null:Math.round(topicPct),0,'%'),'С темой','var(--color-accent)')+
-   statsRing(fillPct,statNum(fillPct===null?null:Math.round(fillPct),0,'%'),'Заполнено полей','var(--color-ok)')+
-  '</div>'+
-  '<div class="st-hero-side"><div class="st-tiles">'+
-   statsTile('library',statNum(n),'Уроков',LIB_COLORS[0],0)+
-   statsTile('stBook',statNum(withTopic),'С темой',LIB_COLORS[1],1)+
-   statsTile('planning',statNum(withPlan),'С планом',LIB_COLORS[2],2)+
-   statsTile('libHw',statNum(withHw),'С домашним заданием',LIB_COLORS[3],3)+
-   statsTile('classes',statNum(parallels),'Параллелей',LIB_COLORS[4],4)+
-   statsTile('check',statNum(filledTotal),'Полей заполнено',LIB_COLORS[5],5)+
-  '</div>'+libParallelsBar(all,levels,order)+'</div></div>';
+ let item=(val,label)=>'<span class="lib-sum-item"><b>'+val+'</b> '+label+'</span>';
+ return '<div class="card lib-hero'+(anim.head?' st-go':'')+'">'+
+  '<div class="lib-sum">'+item(n,libPlural(n,'урок','урока','уроков'))+item(withPlan,'с планом')+item(withHw,'с домашним заданием')+'</div>'+
+  libParallelsBar(all,levels,order,lf)+'</div>';
 }
 function libAfterRender(){
  statsPlaceThumbs(false);
@@ -640,7 +633,7 @@ function lessonLibraryPage(){
   let dir=v.sortDir==='desc'?-1:1;
   let byName=(a,b)=>(a.name||'').localeCompare(b.name||'','ru');
   sections.forEach(sec=>sec.items.sort((a,b)=>v.libmetric==='filled'?((cnt[a.id]-cnt[b.id])||byName(a,b))*dir:byName(a,b)*dir));
-  let sortCard='<div class="card lib-sort-card"><div class="st-bar-head lib-sort-head">'+
+  let sortCard='<div class="lib-sort-card"><div class="st-bar-head lib-sort-head">'+
    libSeg([['name','По названию'],['filled','По заполненности']],v.libmetric,'libmetric')+
    '<button type="button" class="sort-dir-btn" aria-label="Направление сортировки" onclick="libToggleSortDir()">'+icon(v.sortDir==='asc'?'arrowUp':'arrowDown')+'</button></div></div>';
   body=sortCard+sections.map((sec,i)=>libParSectionHtml(sec,i,LIB_COLORS[libColorIdx(sec.key,order)%LIB_COLORS.length],lf,levels,q&&q.trim())).join('');
