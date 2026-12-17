@@ -1,0 +1,13 @@
+/* Окна сообщений и подтверждений по центру экрана (js/04b-dialogs.js) */
+.ui-dialog{margin:auto;width:min(440px,calc(100vw - 32px));max-height:calc(100vh - 32px);overflow:auto;padding:24px;border-radius:18px;border:1px solid var(--color-border,var(--line,#292e38));background:var(--color-surface,var(--card,#111318));color:var(--color-text-primary,var(--ink,#f2f4f7));box-shadow:0 24px 70px rgb(0 0 0 / .45);font-family:Manrope,system-ui,sans-serif;text-align:center}
+.ui-dialog[open]{animation:ui-dialog-in .18s ease-out}
+.ui-dialog::backdrop{background:rgb(4 6 10 / .6);backdrop-filter:blur(3px)}
+.ui-dialog form{margin:0;display:flex;flex-direction:column;align-items:center;gap:14px}
+.ui-dialog-mark{width:52px;height:52px;border-radius:16px;display:grid;place-items:center;font-size:24px;font-weight:800;color:var(--color-accent,#5b8def);background:color-mix(in srgb,var(--color-accent,#5b8def) 16%,transparent)}
+.ui-dialog.is-danger .ui-dialog-mark{color:var(--color-bad,#e5484d);background:color-mix(in srgb,var(--color-bad,#e5484d) 16%,transparent)}
+.ui-dialog-text{margin:0;font-size:.95rem;line-height:1.55;white-space:pre-line;overflow-wrap:anywhere}
+.ui-dialog .ui-dialog-input{width:100%;margin:0}
+.ui-dialog-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;width:100%}
+.ui-dialog-actions button{min-width:130px;min-height:40px;margin:0}
+@keyframes ui-dialog-in{from{opacity:0;transform:translateY(8px) scale(.97)}}
+@media (prefers-reduced-motion:reduce){.ui-dialog[open]{animation:none}}

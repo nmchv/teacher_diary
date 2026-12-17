@@ -6,12 +6,12 @@ const TYPES={'.js':'application/javascript','.css':'text/css','.html':'text/html
 
 let browser;
 /* Свежий профиль на каждую проверку. Внешние запросы блокируются. */
-async function open({before,ready=true}={}){
+async function open({before,ready=true,block}={}){
  const ctx=await browser.newContext({timezoneId:'Europe/Moscow',acceptDownloads:true});
  await ctx.route('**/*',route=>{
   const u=new URL(route.request().url());
   if(u.protocol==='data:'||u.protocol==='blob:')return route.continue();
-  if(u.host!=='app.test')return route.abort();
+  if(u.host!=='app.test'||block&&block.test(u.pathname))return route.abort();
   let p=decodeURIComponent(u.pathname);if(p.endsWith('/'))p+='index.html';
   const file=path.join(ROOT,p);
   return fs.existsSync(file)?route.fulfill({body:fs.readFileSync(file),contentType:TYPES[path.extname(file)]||'application/octet-stream'}):route.fulfill({status:404,body:''});
@@ -187,6 +187,7 @@ const tests={
   await page.waitForSelector('.boot-failed');
   assert.equal(await page.evaluate(()=>{save();return localStorage.getItem(LS_KEY)}),raw);
   await page.click('button:has-text("Начать с пустым")');
+  await page.click('.ui-dialog button[value="ok"]');
   await page.waitForSelector('html[data-ready]');
   const copies=await page.evaluate(()=>Object.keys(localStorage).filter(k=>k.startsWith(LS_KEY+'_corrupted_')).map(k=>localStorage.getItem(k)));
   assert.deepEqual(copies,[raw]);
@@ -252,6 +253,51 @@ const tests={
   assert.equal(r.txt,'Привет');
   assert.ok(r.other.includes('Скачайте'));assert.ok(r.closed);
   assert.deepEqual(errors,[]);
+ },
+ async 'посещаемость: проценты только по проведённым урокам'(){
+  const {page}=await open();
+  const r=await page.evaluate(()=>{
+   D.classes.push({id:'c',type:'class',name:'5А',customFields:{}});
+   ['a','b','x','y'].forEach(id=>D.students.push({id,lastName:id,firstName:id,classIds:['c'],status:'active',customFields:{}}));
+   const add=(id,date,attendance)=>D.lessons.push({id,date,startTime:'09:00',endTime:'09:40',classId:'c',attendance,grades:{},customFields:{},materialIds:[]});
+   add('l1','2020-01-10',{a:'+',b:'+',x:'+',y:'+'}); /* 100% */
+   add('l2','2020-01-11',{a:'н'});                   /* отмечен только отсутствующий: 75% */
+   add('l3','2999-01-01',{a:'н',b:'н'});             /* ещё не проведён */
+   add('l4','2020-01-12',{});                        /* не отмечали */
+   const all=avgAttendance(groupLessons('c'));
+   return {lessons:all.lessons,pct:all.pct,short:attendanceShort(all),a:studentStats('a').attendancePct,b:studentStats('b').attendancePct};
+  });
+  assert.deepEqual(r,{lessons:2,pct:87.5,short:'88%',a:50,b:100});
+ },
+ async 'окна подтверждения: свои, а не браузерные'(){
+  const {page,errors,dialogs}=await open();await demo(page);
+  const id=await page.evaluate(()=>{const c=D.classes[0];openClass(c.id);deleteClassConfirm(c.id);return c.id});
+  await page.click('.ui-dialog button:has-text("Отмена")');
+  assert.ok(await page.evaluate(id=>!!C(id),id));
+  await page.evaluate(id=>{deleteClassConfirm(id)},id);
+  await page.click('.ui-dialog button[value="ok"]');
+  await page.waitForFunction(id=>!C(id),id);
+  assert.deepEqual([dialogs,errors],[[],[]]);
+ },
+ async 'печать: период из нескольких четвертей и свои даты'(){
+  const {page,errors}=await open();
+  const r=await page.evaluate(()=>{
+   D.settings.quarters=[1,2,3].map(n=>({id:'q'+n,name:n+' четверть',startDate:'2026-0'+n+'-01',endDate:'2026-0'+n+'-20'}));
+   const st=printPeriodState('reports');
+   const probe=()=>['2026-01-05','2026-02-05','2026-03-05'].map(d=>printPeriod('reports').has(d));
+   st.mode='quarters';st.ids=['q1','q3'];const two=probe();
+   st.mode='custom';st.from='2026-02-01';st.to='2026-02-28';const custom=probe();
+   st.from='2026-03-01';const bad=!!printPeriod('reports').error;
+   return {two,custom,bad};
+  });
+  assert.deepEqual(r,{two:[true,false,true],custom:[false,true,false],bad:true});
+  assert.deepEqual(errors,[]);
+ },
+ async 'долгая загрузка: через 5 секунд ссылки на форму и Telegram'(){
+  const {page}=await open({ready:false,block:/27-init\.js/});
+  assert.equal(await page.isVisible('#boot-slow'),false);
+  await page.waitForSelector('#boot-slow',{state:'visible',timeout:9000});
+  assert.equal(await page.locator('#boot-slow a').count(),2);
  },
  async 'все разделы открываются без ошибок в обоих режимах'(){
   const {page,errors}=await open();await demo(page);

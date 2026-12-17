@@ -68,9 +68,9 @@ function toggleSelectAllStudents(tableId,checked){
  });
  render();
 }
-function removeStudentsBulk(ids,label){
- if(!ids.length){alert('Список пуст.');return}
- if(!confirm('Удалить '+label+' ('+ids.length+' чел.)? Рекомендуется использовать архив вместо полного удаления. Действие необратимо.'))return;
+async function removeStudentsBulk(ids,label){
+ if(!ids.length){uiAlert('Список пуст.');return}
+ if(!await uiConfirm('Удалить '+label+' ('+ids.length+' чел.)? Рекомендуется использовать архив вместо полного удаления. Действие необратимо.'))return;
  let idSet=new Set(ids);
  D.students=D.students.filter(s=>!idSet.has(s.id));
  D.lessons.forEach(l=>{idSet.forEach(id=>{if(l.attendance)delete l.attendance[id];if(l.grades)delete l.grades[id];if(l.behaviorNotes)delete l.behaviorNotes[id]})});
@@ -111,10 +111,9 @@ function studentStats(sid){
   let s=P(sid);
   let ls=S.tutorMode?tutorLessons(sid):activeLessons().filter(l=>(s.classIds||[]).includes(l.classId)&&!l.cancelled);
  let gradeVals=[];ls.forEach(l=>{let g=(l.grades||{})[sid];if(g){let n=gradeNumericValue(g.value);if(n!==null)gradeVals.push(n)}});
- let attTotal=0,attPresent=0,absences=0;
- ls.forEach(l=>{let v=(l.attendance||{})[sid];if(v){attTotal++;if(v==='н')absences++;else attPresent++}});
+ let att=studentAttendance(sid,ls);
  let behaviorCount=0;ls.forEach(l=>{if((l.behaviorNotes||{})[sid])behaviorCount++});
- return {lessonsCount:ls.length,gradesCount:gradeVals.length,avgGrade:avg(gradeVals),attTotal,absences,attendancePct:attTotal?Math.round(attPresent/attTotal*1000)/10:null,gradeVals,behaviorCount};
+ return {lessonsCount:ls.length,gradesCount:gradeVals.length,avgGrade:avg(gradeVals),attTotal:att.total,absences:att.absences,attendancePct:att.pct===null?null:Math.round(att.pct),gradeVals,behaviorCount};
 }
 function studentPage(){
   let s=P(S.studentId);
@@ -147,7 +146,7 @@ function studentChartsCard(sid,lsDesc){
  return periodPickerHtml('student')+
   '<div class="card"><h3 style="margin-top:0">Динамика оценок</h3>'+svgLineChart(trendPoints,{width:680,height:190})+'</div>'+
   '<div class="card"><h3 style="margin-top:0">Распределение оценок <span class="muted small">(нажмите на столбец, чтобы увидеть когда)</span></h3>'+svgBarChart(gradeDistData(distVals,'student',sid,range.from,range.to),{width:900,height:260})+'</div>'+
-  '<div class="card"><h3 style="margin-top:0">Посещаемость <span class="muted small">(нажмите, чтобы увидеть какие уроки пропущены)</span></h3>'+attendancePanel(avgAttendance(ls.map(l=>{let a=(l.attendance||{})[sid];return {attendance:a?{[sid]:a}:{}}})),"showAttendanceBreakdown('student','"+sid+"','"+range.from+"','"+range.to+"')",true)+'</div>';
+  '<div class="card"><h3 style="margin-top:0">Посещаемость <span class="muted small">(нажмите, чтобы увидеть какие уроки пропущены)</span></h3>'+attendancePanel(studentAttendance(sid,ls),"showAttendanceBreakdown('student','"+sid+"','"+range.from+"','"+range.to+"')",true)+'</div>';
 }
 function studentFormFields(s){
  let sf=D.settings.fields.student.filter(f=>f.visible);
@@ -173,7 +172,7 @@ function openNewStudent(classId){
 }
 function saveNewStudent(){
   let last=document.getElementById('s-last').value.trim(),first=document.getElementById('s-first').value.trim();
-  if(!last||!first){alert('Заполните фамилию и имя.');return}
+  if(!last||!first){uiAlert('Заполните фамилию и имя.');return}
   let classIds=S.tutorMode?[]:readCheckedClassIds();
   let s={id:uid(),lastName:last,firstName:first,middleName:document.getElementById('s-mid').value.trim(),classIds:classIds,status:'active',homeschool:document.getElementById('s-homeschool').checked,customFields:{}};
   if(S.tutorMode)s.classIds=[s.id];
@@ -209,8 +208,8 @@ function toggleHomeschool(id){
  s.homeschool=!s.homeschool;
  save();render();
 }
-function removeStudentConfirm(id){
- if(!confirm('Полностью удалить ученика и всю его историю? Рекомендуется вместо этого использовать «Архив». Действие необратимо.'))return;
+async function removeStudentConfirm(id){
+ if(!await uiConfirm('Полностью удалить ученика и всю его историю? Рекомендуется вместо этого использовать «Архив». Действие необратимо.'))return;
  D.students=D.students.filter(s=>s.id!==id);
  D.lessons.forEach(l=>{if(l.attendance)delete l.attendance[id];if(l.grades)delete l.grades[id];if(l.behaviorNotes)delete l.behaviorNotes[id]});
  save();closeModal();goto('students');
@@ -249,6 +248,6 @@ function doMassAdd(){
    D.students.push({id:cid,lastName:p.lastName,firstName:p.firstName,middleName:p.middleName,classIds:S.tutorMode?[cid]:[...classIds],status:'active',customFields:{}});
    count++;
   });
-  save();closeModal();alert('Добавлено учеников: '+count);goto('students');
+  save();closeModal();uiAlert('Добавлено учеников: '+count);goto('students');
 }
 

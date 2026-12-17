@@ -348,8 +348,8 @@ function planSetDate(ktpId,classId,input){
   if(el)el.textContent='Даты заданы: '+themes.filter(t=>planDate(t.id,classId)).length+' из '+themes.length;
 }
 function planSetNote(ktpId,classId,value){planEntry(ktpId,classId,true).note=value.trim();save()}
-function planClearDates(classId){
-  let c=C(classId);if(!c||!confirm('Очистить все даты КТП для класса '+c.name+'?'))return;
+async function planClearDates(classId){
+  let c=C(classId);if(!c||!await uiConfirm('Очистить все даты КТП для класса '+c.name+'?'))return;
   D.planEntries.forEach(x=>{if(x.classId===classId)x.date=''});
   save();render();
 }
@@ -385,7 +385,7 @@ function ktpAddTheme(){
 function ktpParseText(text){return String(text||'').split(/\r\n|\r|\n/).map(l=>l.split('\t')[0].trim()).filter(Boolean)}
 function ktpAppendPaste(){
   let list=ktpParseText(S.ktpEdit.paste);
-  if(!list.length){alert('Вставьте список тем в поле.');return}
+  if(!list.length){uiAlert('Вставьте список тем в поле.');return}
   list.forEach(theme=>S.ktpEdit.themes.push({id:null,theme}));
   S.ktpEdit.paste='';renderKtpEditor();
 }
@@ -408,12 +408,12 @@ function planUsedCount(ids){
   return D.lessons.filter(l=>set.has(l.ktpId)).length+D.planStatus.filter(x=>set.has(x.ktpId)).length+
     D.planEntries.filter(x=>set.has(x.ktpId)&&(x.date||x.note||(x.materials||[]).length)).length;
 }
-function ktpSaveEditor(){
+async function ktpSaveEditor(){
   let s=S.ktpEdit;
   let list=s.themes.map(t=>({id:t.id,theme:t.theme.trim()})).filter(t=>t.theme);
   let keep=new Set(list.map(t=>t.id));
   let removed=planThemes(s,s.year).filter(t=>!keep.has(t.id)).map(t=>t.id);
-  if(planUsedCount(removed)&&!confirm('У удаляемых тем есть даты, отметки или связанные уроки — эти данные тем пропадут (сами уроки останутся). Сохранить?'))return;
+  if(planUsedCount(removed)&&!await uiConfirm('У удаляемых тем есть даты, отметки или связанные уроки — эти данные тем пропадут (сами уроки останутся). Сохранить?'))return;
   planReplaceThemes(s,s.year,list);
   S.planScroll=null;
   save();closeModal();render();
@@ -524,7 +524,7 @@ function openKtpImport(){
     fedCache=list;
     if(document.getElementById('fed-loading'))renderKtpImport();
   }).catch(err=>{
-    if(document.getElementById('fed-loading')){alert(err.message);closeModal();}
+    if(document.getElementById('fed-loading')){uiAlert(err.message);closeModal();}
   });
 }
 function renderKtpImport(){
@@ -541,11 +541,11 @@ function renderKtpImport(){
     (sel&&existing?'<div class="notice" style="margin-top:12px">Сейчас в КТП тем: '+existing+'. «Заменить» сохранит даты, отметки и связи с уроками у тем с совпадающими названиями.</div>':'')+
     '<div class="toolbar" style="margin-top:14px">'+(sel?(existing?'<button class="primary" onclick="doKtpImport(\'replace\')">Заменить КТП</button><button onclick="doKtpImport(\'append\')">Добавить в конец</button>':'<button class="primary" onclick="doKtpImport(\'replace\')">Импортировать для всей параллели</button>'):'')+'<button onclick="closeModal()">Отмена</button></div>',true);
 }
-function doKtpImport(mode){
+async function doKtpImport(mode){
   let s=S.federalImport,g=s.group;
-  let prog=fedCache.find(p=>p.id===s.selected);if(!prog){alert('Выберите программу.');return}
+  let prog=fedCache.find(p=>p.id===s.selected);if(!prog){uiAlert('Выберите программу.');return}
   let names;
-  try{names=fedNormalizeThemes(prog).map(t=>t.theme)}catch(err){alert(err.message);return}
+  try{names=fedNormalizeThemes(prog).map(t=>t.theme)}catch(err){uiAlert(err.message);return}
   let old=planThemes(g,s.year),list;
   if(mode==='append')list=old.map(t=>({id:t.id,theme:t.theme})).concat(names.map(theme=>({id:null,theme})));
   else{
@@ -556,7 +556,7 @@ function doKtpImport(mode){
       return {id:m?m.id:null,theme};
     });
     let removed=old.filter(t=>!used.has(t.id)).map(t=>t.id);
-    if(planUsedCount(removed)&&!confirm('У части тем, которых нет в новой программе, есть даты, отметки или связанные уроки — эти данные пропадут (сами уроки останутся). Заменить?'))return;
+    if(planUsedCount(removed)&&!await uiConfirm('У части тем, которых нет в новой программе, есть даты, отметки или связанные уроки — эти данные пропадут (сами уроки останутся). Заменить?'))return;
   }
   planReplaceThemes(g,s.year,list);
   S.planScroll=null;
@@ -642,11 +642,11 @@ function planDatesSummary(){
   if(used)html+='<details class="fed-preview"><summary>Предпросмотр</summary><ol>'+themes.map((t,i)=>'<li><b>'+(slots[i]?fmtDate(slots[i]):'без даты')+'</b> — '+e(t.theme)+'</li>').join('')+'</ol></details>';
   box.innerHTML=html;
 }
-function planApplyDates(){
+async function planApplyDates(){
   let classId=S.planDatesClass,cal=S.planDates;
   let themes=planThemesForClass(classId),slots=planSlots(cal);
-  if(!slots.length){alert('Нет ни одного учебного дня. Проверьте период и дни недели.');return}
-  if(themes.some(t=>planDate(t.id,classId))&&!confirm('Существующие даты КТП этого класса будут заменены. Продолжить?'))return;
+  if(!slots.length){uiAlert('Нет ни одного учебного дня. Проверьте период и дни недели.');return}
+  if(themes.some(t=>planDate(t.id,classId))&&!await uiConfirm('Существующие даты КТП этого класса будут заменены. Продолжить?'))return;
   themes.forEach((t,i)=>{planEntry(t.id,classId,true).date=slots[i]||''});
   D.planCalendar[classId]=cal;
   save();closeModal();render();
@@ -689,7 +689,7 @@ function planOpenAddLink(ktpId,classId){
 }
 function planSaveAddLink(ktpId,classId){
   let name=document.getElementById('pl-link-name').value.trim();let url=document.getElementById('pl-link-url').value.trim();
-  if(!name||!url){alert('Укажите название и ссылку.');return}
+  if(!name||!url){uiAlert('Укажите название и ссылку.');return}
   if(!/^https?:\/\//i.test(url))url='https://'+url;
   let mid=uid();D.materials.push({id:mid,filename:name,category:document.getElementById('pl-link-cat').value.trim()||'Без категории',isLink:true,url,mimeType:'',size:0,createdAt:new Date().toISOString()});
   planAddMaterial(ktpId,classId,mid);save();render();planOpenAttach(ktpId,classId);

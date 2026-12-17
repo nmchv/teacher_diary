@@ -64,8 +64,8 @@ function saveSeatingConfig(classId){
  c.seating={rows,cols,seatsPerDesk,seats:{}};
  save();closeModal();render();
 }
-function deleteSeating(classId){
- if(!confirm('Удалить схему рассадки для этого класса?'))return;
+async function deleteSeating(classId){
+ if(!await uiConfirm('Удалить схему рассадки для этого класса?'))return;
  C(classId).seating=null;save();render();
 }
 function openSeatPicker(classId,seatKey){

@@ -20,12 +20,12 @@ function saveNewClass(){
  let name,gradeNumber=null,gradeLetter='',parentClubId=null;
  if(type==='club'){
   name=document.getElementById('c-clubname').value.trim();
-  if(!name){alert('Укажите название кружка.');return}
+  if(!name){uiAlert('Укажите название кружка.');return}
   parentClubId=document.getElementById('c-parentclub').value||null;
  }else{
   let num=document.getElementById('c-gradenum').value.trim();
   let letter=document.getElementById('c-gradeletter').value.trim();
-  if(!num){alert('Укажите номер класса.');return}
+  if(!num){uiAlert('Укажите номер класса.');return}
   gradeNumber=+num;gradeLetter=letter;
   name=num+letter;
  }
@@ -52,13 +52,13 @@ function saveEditClass(id){
  c.type=document.getElementById('c-type').value;
  if(c.type==='club'){
   let name=document.getElementById('c-clubname').value.trim();
-  if(!name){alert('Укажите название кружка.');return}
+  if(!name){uiAlert('Укажите название кружка.');return}
   c.name=name;c.gradeNumber=null;c.gradeLetter='';
   c.parentClubId=document.getElementById('c-parentclub').value||null;
  }else{
   let num=document.getElementById('c-gradenum').value.trim();
   let letter=document.getElementById('c-gradeletter').value.trim();
-  if(!num){alert('Укажите номер класса.');return}
+  if(!num){uiAlert('Укажите номер класса.');return}
   c.gradeNumber=+num;c.gradeLetter=letter;c.name=num+letter;
   c.parentClubId=null;
  }
@@ -67,8 +67,8 @@ function saveEditClass(id){
  D.settings.fields.class.filter(f=>f.visible).forEach(f=>{let el=document.getElementById('cf_'+f.key);if(el)c.customFields[f.key]=readFieldValue(f,el)});
  save();closeModal();render();
 }
-function deleteClassConfirm(id){
- if(!confirm('Удалить класс и все его уроки? Ученики не удалятся — они просто отвяжутся от этого класса (если учатся ещё где-то, останутся там). Действие необратимо.'))return;
+async function deleteClassConfirm(id){
+ if(!await uiConfirm('Удалить класс и все его уроки? Ученики не удалятся — они просто отвяжутся от этого класса (если учатся ещё где-то, останутся там). Действие необратимо.'))return;
   D.lessons=D.lessons.filter(l=>l.classId!==id);
   D.planLessons=(D.planLessons||[]).filter(l=>l.classId!==id);
   D.planStatus=(D.planStatus||[]).filter(s=>s.classId!==id);
@@ -79,21 +79,19 @@ function deleteClassConfirm(id){
  D.classes=D.classes.filter(c=>c.id!==id);
  save();closeModal();S.view='home';render();
 }
-function classStats(cid){
- let ls=groupLessons(cid).filter(l=>!l.cancelled);
- let ps=peopleGroup(cid);
+function classStats(cid,ls){
+ ls=ls.filter(l=>!l.cancelled);
  let gradeVals=[];ls.forEach(l=>Object.values(l.grades||{}).forEach(g=>{let n=gradeNumericValue(g.value);if(n!==null)gradeVals.push(n)}));
- let attendance=avgAttendance(ls),attendancePct=attendance?attendance.pct:null;
- let absencesCount=0;ls.forEach(l=>Object.values(l.attendance||{}).forEach(v=>{if(v==='н')absencesCount++}));
+ let behavior=0;ls.forEach(l=>{behavior+=Object.keys(l.behaviorNotes||{}).length});
+ let attendance=avgAttendance(ls);
  return {
-  studentsCount:ps.length,lessonsCount:ls.length,
+  studentsCount:peopleGroup(cid).length,lessonsCount:ls.length,heldCount:ls.filter(lessonHasOccurred).length,
   planned:ls.filter(l=>lessonStatus(l)==='red').length,
   partial:ls.filter(l=>lessonStatus(l)==='yellow').length,
   prepared:ls.filter(l=>lessonStatus(l)==='blue').length,
   done:ls.filter(l=>lessonStatus(l)==='green').length,
   avgGrade:avg(gradeVals),gradesCount:gradeVals.length,attendance,
-  attendancePct:attendancePct===null?null:Math.round(attendancePct*10)/10,
-  absences:absencesCount
+  absences:attendance?attendance.absences:0,behavior
  };
 }
 function homeroomTeacherLine(c){
@@ -110,26 +108,20 @@ function classPage(){
  if(!c)return '<div class="empty">Класс не найден.</div>';
  let ps=peopleGroup(c.id);
  let ls=groupLessons(c.id).sort((a,b)=>b.date.localeCompare(a.date));
- let st=classStats(c.id);
  let club=c.type==='club';
  let groupNote=hasChildGroups(c.id)?'<div class="cls-note">Общие данные всех групп кружка: '+groupIds(c.id).slice(1).map(id=>e(C(id).name)).join(', ')+'</div>':'';
  let cf=D.settings.fields.class.filter(f=>f.visible);
- let kpi=(value,label)=>'<div class="cls-kpi"><b>'+value+'</b><span>'+label+'</span></div>';
- let statuses=[['green','Заполнены',st.done],['blue','Подготовлены',st.prepared],['yellow','Частично',st.partial],['red','Не подготовлены',st.planned]].filter(x=>x[2]);
  let chips=[c.subject,c.academicYear,club?'Кружок':''].filter(Boolean).map(x=>'<span class="cls-chip">'+e(x)+'</span>').join('');
  let hero='<div class="card cls-hero">'+
   '<div class="cls-top"><div class="cls-mono'+(club?' club':'')+'">'+(club?icon('students'):e(c.name))+'</div>'+
    '<div class="cls-id"><h1>'+e(c.name)+'</h1><div class="cls-chips">'+chips+'</div>'+groupNote+'</div>'+
    '<div class="toolbar">'+editTextBtn('openEditClass(\''+c.id+'\')','Редактировать')+'<button class="primary" onclick="openNewLesson(\''+c.id+'\')">'+icon('plus')+'Новый урок</button></div></div>'+
-  '<div class="cls-kpis">'+kpi(st.studentsCount,'Учеников')+kpi(st.lessonsCount,'Уроков')+kpi(round2(st.avgGrade),'Средняя оценка')+
-   kpi(attendanceShort(st.attendance),'На уроке в среднем'+(st.attendance?' · '+Math.round(st.attendance.pct)+'%':''))+'</div>'+
-  (statuses.length?'<div class="cls-ready"><div class="cls-ready-bar">'+statuses.map(x=>'<i class="'+x[0]+'" style="flex:'+x[2]+'"></i>').join('')+'</div>'+
-   '<div class="cls-ready-legend">'+statuses.map(x=>'<span><i class="dot '+x[0]+'"></i>'+x[1]+' <b>'+x[2]+'</b></span>').join('')+'</div></div>':'')+
  '</div>';
  let tabs=[['lessons','Уроки'],['students','Ученики'],['grades','Оценки'],['seating','Рассадка'],['timetable','Расписание класса'],['charts','Статистика'],['info','Карточка класса']];
  return hero+
+  (S.tab==='charts'?'':classTrendCard(ls))+
   '<div class="tabs">'+tabs.map(x=>'<button class="'+(S.tab===x[0]?'active':'')+'" onclick="S.tab=\''+x[0]+'\';render()">'+x[1]+'</button>').join('')+'</div>'+
-  (S.tab==='lessons'?classLessonsTab(ls):S.tab==='students'?classStudentsTab(c,ps):S.tab==='grades'?classGradesTab(c,ps,ls):S.tab==='seating'?classSeatingTab(c):S.tab==='timetable'?classTimetableTab(c):S.tab==='charts'?classChartsCard(c.id,ls):classInfoTab(c,cf));
+  (S.tab==='lessons'?classLessonsTab(ls):S.tab==='students'?classStudentsTab(c,ps):S.tab==='grades'?classGradesTab(c,ps,ls):S.tab==='seating'?classSeatingTab(c):S.tab==='timetable'?classTimetableTab(c):S.tab==='charts'?classStatsTab(c.id):classInfoTab(c,cf));
 }
 function classTimetableTab(c){
  c.timetable=c.timetable||{};
@@ -143,8 +135,9 @@ function classTimetableTab(c){
   return '<tr><td class="numcol">'+t.n+'<br><span class="small">'+t.start+'–'+t.end+'</span></td>'+cells+'</tr>';
  }).join('');
  return classRecurringScheduleSection(c)+
-  '<div class="card"><h2>Расписание класса</h2><p class="muted small">Отдельная таблица только для этого класса — можно вписать полное расписание по всем предметам (не только по вашим урокам). Заполняется вручную, кликните по ячейке.</p>'+
-  '<table class="sched"><tr><th class="numcol">№</th>'+days.map(d=>'<th>'+d+'</th>').join('')+'</tr>'+rows+'</table></div>';
+  '<div class="card"><div class="top"><h2>Расписание класса</h2><button type="button" aria-expanded="'+!c.timetableHidden+'" onclick="toggleClassTimetable(\''+c.id+'\')">'+(c.timetableHidden?'Показать':'Скрыть')+'</button></div>'+
+  (c.timetableHidden?'':'<p class="muted small">Отдельная таблица только для этого класса — можно вписать полное расписание по всем предметам (не только по вашим урокам). Заполняется вручную, кликните по ячейке.</p>'+
+  '<table class="sched"><tr><th class="numcol">№</th>'+days.map(d=>'<th>'+d+'</th>').join('')+'</tr>'+rows+'</table>')+'</div>';
 }
 function classRecurringScheduleSection(c){
  c.recurringSlots=c.recurringSlots||[];
@@ -177,12 +170,12 @@ function saveRecurringSlot(classId){
  let day=+document.getElementById('rs-day').value;
  if(c.type==='club'){
   let startTime=document.getElementById('rs-start').value,endTime=document.getElementById('rs-end').value;
-  if(!startTime||!endTime){alert('Укажите время начала и окончания.');return}
-  if(c.recurringSlots.some(s=>s.day===day&&s.startTime===startTime)){alert('Такой день и время уже добавлены.');closeModal();return}
+  if(!startTime||!endTime){uiAlert('Укажите время начала и окончания.');return}
+  if(c.recurringSlots.some(s=>s.day===day&&s.startTime===startTime)){uiAlert('Такой день и время уже добавлены.');closeModal();return}
   c.recurringSlots.push({day,startTime,endTime});
  }else{
   let period=+document.getElementById('rs-period').value;
-  if(c.recurringSlots.some(s=>s.day===day&&s.period===period)){alert('Такой день и урок уже добавлены.');closeModal();return}
+  if(c.recurringSlots.some(s=>s.day===day&&s.period===period)){uiAlert('Такой день и урок уже добавлены.');closeModal();return}
   c.recurringSlots.push({day,period});
  }
  save();closeModal();render();
@@ -194,7 +187,7 @@ function removeRecurringSlot(classId,idx){
 }
 function openApplyRecurringToQuarter(classId){
  let quarters=D.settings.quarters||[];
- if(!quarters.length){alert('Сначала настройте границы четвертей: Настройки → Расписание / блокировки → «Четверти учебного года».');return}
+ if(!quarters.length){uiAlert('Сначала настройте границы четвертей: Настройки → Расписание / блокировки → «Четверти учебного года».');return}
  setModalHtml('Проставить уроки на четверть',
   '<label>Четверть</label><select id="rq-quarter">'+quarters.map(q=>'<option value="'+q.id+'">'+e(q.name)+' ('+fmtDate(q.startDate)+' – '+fmtDate(q.endDate)+')</option>').join('')+'</select>'+
   '<div class="notice">Уроки будут созданы пустыми (без темы) на каждую дату четверти, попадающую под заданную периодичность. Занятые или заблокированные слоты будут пропущены.</div>'+
@@ -231,14 +224,19 @@ function confirmApplyRecurringToQuarter(classId){
   cur=addDays(cur,1);
  }
  save();closeModal();
- alert('Создано пустых '+(isClub?'занятий':'уроков')+': '+created+(skipped?'. Пропущено (заняты/заблокированы): '+skipped:''));
+ uiAlert('Создано пустых '+(isClub?'занятий':'уроков')+': '+created+(skipped?'. Пропущено (заняты/заблокированы): '+skipped:''));
  render();
 }
-function editTimetableCell(classId,key){
+function toggleClassTimetable(classId){
+ let c=C(classId);if(!c)return;
+ c.timetableHidden=!c.timetableHidden;
+ save();render();
+}
+async function editTimetableCell(classId,key){
  let c=C(classId);
  c.timetable=c.timetable||{};
  let cur=c.timetable[key]||'';
- let val=prompt('Предмет / занятие:',cur);
+ let val=await uiPrompt('Предмет / занятие:',cur);
  if(val===null)return;
  if(val.trim())c.timetable[key]=val.trim();else delete c.timetable[key];
  save();render();
@@ -248,7 +246,7 @@ function classLessonsTab(ls){
  let chronological=[...ls].sort((a,b)=>a.date.localeCompare(b.date)||(a.lessonNumber||0)-(b.lessonNumber||0));
  let seqById={};
  chronological.forEach((l,i)=>{seqById[l.id]=i+1});
- return '<div class="card"><div class="top"><h2>Уроки</h2><div class="toolbar"><button onclick="openPrintQuarterPlanOptions(\''+S.classId+'\')">'+icon('print')+'Печать плана на четверть</button></div></div>'+(ls.length?'<table class="table"><tr><th>№ по классу</th><th>Дата</th>'+(multi?'<th>Группа</th>':'')+'<th>Тема</th><th>№ по КТП</th><th>Дата по КТП</th><th>Статус</th></tr>'+
+ return '<div class="card"><div class="top"><h2>Уроки</h2><div class="toolbar"><button onclick="openPrintQuarterPlanOptions(\''+S.classId+'\')">'+icon('print')+'Печать плана уроков</button></div></div>'+(ls.length?'<table class="table"><tr><th>№ по классу</th><th>Дата</th>'+(multi?'<th>Группа</th>':'')+'<th>Тема</th><th>№ по КТП</th><th>Дата по КТП</th><th>Статус</th></tr>'+
   ls.map(l=>{
    let ktpNum=l.customFields&&l.customFields.ktpNumber;
    let ktpDate=l.customFields&&l.customFields.ktpDate;
@@ -259,15 +257,8 @@ function classLessonsTab(ls){
 }
 /* ---- Печать плана уроков на четверть ---- */
 function openPrintQuarterPlanOptions(classId){
- let quarters=D.settings.quarters||[];
- let today=toISO(new Date());
  setModalHtml('Печать плана уроков',
-  (quarters.length?
-   '<label>Период</label><select id="pq-quarter" onchange="document.getElementById(\'pq-custom-wrap\').style.display=this.value===\'custom\'?\'\':\'none\'">'+
-    quarters.map(q=>'<option value="'+q.id+'">'+e(q.name)+' ('+fmtDate(q.startDate)+' – '+fmtDate(q.endDate)+')</option>').join('')+
-    '<option value="custom">Свой период…</option></select>'
-   :'<div class="notice">Четверти пока не настроены (Настройки → Расписание/блокировки → «Четверти учебного года») — укажите даты вручную.</div>')+
-  '<div id="pq-custom-wrap" style="'+(quarters.length?'display:none':'')+'"><label>С какой даты</label><input type="date" id="pq-from" value="'+e(today)+'"><label>По какую дату</label><input type="date" id="pq-to" value="'+e(today)+'"></div>'+
+  printPeriodHtml('class')+
   '<div class="notice" style="margin-top:12px">Выберите, что включить в табличку:</div>'+
   '<label class="attrow" style="cursor:pointer"><span>№ урока по расписанию</span><input type="checkbox" id="pq-num" checked style="width:auto"></label>'+
   '<label class="attrow" style="cursor:pointer"><span>Тема урока</span><input type="checkbox" id="pq-topic" checked style="width:auto"></label>'+
@@ -279,21 +270,10 @@ function openPrintQuarterPlanOptions(classId){
 }
 function printQuarterPlan(classId){
  let c=C(classId);if(!c)return;
- let quarters=D.settings.quarters||[];
- let from,to,periodLabel;
- let qSel=document.getElementById('pq-quarter');
- if(qSel&&qSel.value!=='custom'){
-  let q=quarters.find(x=>x.id===qSel.value);
-  if(!q)return;
-  from=q.startDate;to=q.endDate;periodLabel=q.name+' ('+fmtDate(q.startDate)+' – '+fmtDate(q.endDate)+')';
- }else{
-  from=document.getElementById('pq-from').value;to=document.getElementById('pq-to').value;
-  if(!from||!to){alert('Укажите обе даты периода.');return}
-  periodLabel=fmtDate(from)+' – '+fmtDate(to);
- }
+ let period=printPeriodOrAlert('class');if(!period)return;
  let opts={num:document.getElementById('pq-num').checked,topic:document.getElementById('pq-topic').checked,hw:document.getElementById('pq-hw').checked,plan:document.getElementById('pq-plan').checked,extra:document.getElementById('pq-extra').checked,cancelled:document.getElementById('pq-cancelled').checked};
  closeModal();
- let body='<h1>План уроков — '+e(c.name)+'</h1><p class="muted">'+e(c.subject)+' · '+e(periodLabel)+'</p>'+quarterPlanTableHtml(c,from,to,opts);
+ let body='<h1>План уроков — '+e(c.name)+'</h1><p class="muted">'+e(c.subject)+' · '+e(period.label)+'</p>'+quarterPlanTableHtml(c,period,opts);
  openPrintWindow(printDocTitle([c.subject],'План уроков — '+c.name),body);
 }
 function classStudentsTab(c,ps){
@@ -345,15 +325,34 @@ function classGradesTab(c,ps,ls){
   }).join('')+
   '</table></div>';
 }
-function classChartsCard(classId,_ls){
+/* Кривая средней оценки по урокам — единственный график на главной странице класса. */
+function classTrendCard(ls,title){
+ let points=ls.filter(l=>!l.cancelled).sort((a,b)=>a.date.localeCompare(b.date)||(a.lessonNumber||0)-(b.lessonNumber||0)).map(l=>{
+  let vals=Object.values(l.grades||{}).map(g=>gradeNumericValue(g.value)).filter(n=>n!==null);
+  return vals.length?{y:avg(vals),label:fmtDateShort(l.date)}:null;
+ }).filter(Boolean);
+ return '<div class="card cls-trend"><h3 style="margin-top:0">'+(title||'Средняя оценка по урокам')+'</h3>'+svgLineChart(points,{width:900,height:190})+'</div>';
+}
+/* Вкладка «Статистика» класса: всё за выбранный период. */
+function classStatsTab(classId){
  let range=chartPeriodRange('class');
- let ls=groupLessons(classId).filter(l=>!l.cancelled&&l.date>=range.from&&l.date<=range.to).sort((a,b)=>a.date.localeCompare(b.date));
+ let ls=groupLessons(classId).filter(l=>!l.cancelled&&l.date>=range.from&&l.date<=range.to);
+ let st=classStats(classId,ls);
  let distVals=[];ls.forEach(l=>Object.values(l.grades||{}).forEach(g=>{if(g.value)distVals.push(g.value)}));
- let trendPoints=ls.filter(l=>Object.values(l.grades||{}).some(g=>gradeNumericValue(g.value)!==null)).map(l=>({y:avg(Object.values(l.grades).map(g=>gradeNumericValue(g.value)).filter(n=>n!==null)),label:fmtDateShort(l.date)}));
- return periodPickerHtml('class')+
-  '<div class="card"><h3 style="margin-top:0">Динамика средней оценки по урокам</h3>'+svgLineChart(trendPoints,{width:680,height:190})+'</div>'+
+ let kpi=(value,label)=>'<div class="cls-kpi"><b>'+value+'</b><span>'+label+'</span></div>';
+ let statuses=[['green','Заполнены',st.done],['blue','Подготовлены',st.prepared],['yellow','Частично',st.partial],['red','Не подготовлены',st.planned]].filter(x=>x[2]);
+ let summary='<div class="card"><div class="cls-kpis">'+
+   kpi(st.studentsCount,'Учеников')+kpi(st.heldCount+' <small>из '+st.lessonsCount+'</small>','Уроков проведено')+
+   kpi(round2(st.avgGrade),'Средняя оценка')+kpi(st.gradesCount,'Оценок')+
+   kpi(attendanceShort(st.attendance),'Посещаемость в среднем')+kpi(st.attendance?st.absences:'—','Пропусков всего')+
+   kpi(st.behavior,'Замечаний')+'</div>'+
+  (statuses.length?'<div class="cls-ready"><div class="cls-ready-bar">'+statuses.map(x=>'<i class="'+x[0]+'" style="flex:'+x[2]+'"></i>').join('')+'</div>'+
+   '<div class="cls-ready-legend">'+statuses.map(x=>'<span><i class="dot '+x[0]+'"></i>'+x[1]+' <b>'+x[2]+'</b></span>').join('')+'</div></div>':'')+
+  '</div>';
+ return periodPickerHtml('class')+summary+
+  classTrendCard(ls,'Динамика средней оценки за период')+
   '<div class="card"><h3 style="margin-top:0">Распределение оценок <span class="muted small">(нажмите на столбец, чтобы увидеть кому и когда)</span></h3>'+svgBarChart(gradeDistData(distVals,'class',classId,range.from,range.to),{width:900,height:260})+'</div>'+
-  '<div class="card"><h3 style="margin-top:0">Посещаемость <span class="muted small">(нажмите, чтобы увидеть кто и когда пропускал)</span></h3>'+attendancePanel(avgAttendance(ls),"showAttendanceBreakdown('class','"+classId+"','"+range.from+"','"+range.to+"')")+'</div>';
+  '<div class="card"><h3 style="margin-top:0">Посещаемость <span class="muted small">(нажмите, чтобы увидеть кто и когда пропускал)</span></h3>'+attendancePanel(st.attendance,"showAttendanceBreakdown('class','"+classId+"','"+range.from+"','"+range.to+"')")+'</div>';
 }
 /* Карточка класса: классный руководитель и пользовательские поля отдельными плитками. */
 function classInfoTab(c,cf){

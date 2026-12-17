@@ -16,7 +16,7 @@ function openAddAnnouncement(){
 }
 function saveAnnouncement(){
  let text=readFieldValue({type:'longtext'},document.getElementById('an-text'));
- if(!text){alert('Введите текст объявления.');return}
+ if(!text){uiAlert('Введите текст объявления.');return}
  D.announcements.push({id:uid(),text});
  save();closeModal();render();
 }
@@ -31,8 +31,8 @@ function saveEditAnnouncement(id){
  a.text=readFieldValue({type:'longtext'},document.getElementById('an-text'));
  save();closeModal();render();
 }
-function deleteAnnouncement(id){
- if(!confirm('Удалить объявление из библиотеки? С уроков, где оно уже расставлено, текст сам не пропадёт — уберите его там при необходимости на странице «Объявления» (кнопка «Расставить / убрать по урокам»).'))return;
+async function deleteAnnouncement(id){
+ if(!await uiConfirm('Удалить объявление из библиотеки? С уроков, где оно уже расставлено, текст сам не пропадёт — уберите его там при необходимости на странице «Объявления» (кнопка «Расставить / убрать по урокам»).'))return;
  D.announcements=D.announcements.filter(a=>a.id!==id);
  save();closeModal();render();
 }
@@ -107,7 +107,7 @@ function confirmPlaceAnnouncementNearest(id){
  save();closeModal();
  if(S.lessonPresentId)renderPresentMode();
  render();
- alert('Объявление размещено на ближайший урок в классах: '+count+'.');
+ uiAlert('Объявление размещено на ближайший урок в классах: '+count+'.');
 }
 function renderPresentMode(){
   let box=document.getElementById('present');

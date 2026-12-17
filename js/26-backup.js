@@ -34,19 +34,19 @@ async function doBackup(){
  let url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='Дневник-учителя-backup-'+D.settings.lastBackupAt+'.json';a.click();URL.revokeObjectURL(url);
  render();
 }
-function doRestore(input){
+async function doRestore(input){
   let f=input.files[0];if(!f)return;
   input.value='';
-  if(!confirm('Импорт заменит все текущие данные приложения. Продолжить?'))return;
+  if(!await uiConfirm('Импорт заменит все текущие данные приложения. Продолжить?'))return;
   let r=new FileReader();
   r.onload=async()=>{
    try{
     let payload;
     try{payload=JSON.parse(r.result)}catch(err){throw new BackupError('это не файл резервной копии')}
     await restoreFromPayload(payload);
-    alert('Данные успешно восстановлены.');
+    uiAlert('Данные успешно восстановлены.');
     S.view='home';render();
-   }catch(err){console.warn(err);alert(restoreErrorText(err))}
+   }catch(err){console.warn(err);uiAlert(restoreErrorText(err))}
   };
   r.readAsText(f);
 }
@@ -85,27 +85,27 @@ function checkBackup(payload){
  return JSON.parse(JSON.stringify(src));
 }
 async function loadDemoData(){
-  if(!confirm('Загрузка демонстрационных данных заменит все текущие данные приложения. Продолжить?'))return;
+  if(!await uiConfirm('Загрузка демонстрационных данных заменит все текущие данные приложения. Продолжить?'))return;
   try{
    let resp=await fetch('demo-data.json?'+new Date().getTime());
    if(!resp.ok)throw new Error('HTTP '+resp.status);
    let payload=await resp.json();
    await restoreFromPayload(payload);
-   alert('Демонстрационные данные успешно загружены.');
+   uiAlert('Демонстрационные данные успешно загружены.');
    S.view='home';render();
-   }catch(err){alert('Не удалось загрузить демонстрационные данные.');console.warn(err)}
+   }catch(err){uiAlert('Не удалось загрузить демонстрационные данные.');console.warn(err)}
 }
 async function clearAllData(){
-  if(!confirm('Это полностью удалит все ваши данные: классы, учеников, уроки, оценки, посещаемость, материалы, настройки и всё остальное. Действие необратимо. Рекомендуется вручную сделать резервную копию перед очисткой. Продолжить?'))return;
+  if(!await uiConfirm('Это полностью удалит все ваши данные: классы, учеников, уроки, оценки, посещаемость, материалы, настройки и всё остальное. Действие необратимо. Рекомендуется вручную сделать резервную копию перед очисткой. Продолжить?'))return;
   try{
     await fileStoreClear();
     D=defaultData();
     normalizeData();
     planDefaults();
     save();
-    alert('Все данные удалены.');
+    uiAlert('Все данные удалены.');
     S.view='home';render();
-  }catch(err){alert('Не удалось очистить данные.');console.error(err)}
+  }catch(err){uiAlert('Не удалось очистить данные.');console.error(err)}
 }
 async function restoreFromPayload(payload){
   const next=checkBackup(payload);

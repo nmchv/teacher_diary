@@ -402,7 +402,7 @@ async function printSavePdf(){
   pdf.save(printFileName());
  }catch(err){
   console.error(err);
-  alert('Не получилось собрать PDF. Нажмите «Печать» и выберите «Сохранить как PDF».\n\n'+(err&&err.message||err));
+  uiAlert('Не получилось собрать PDF. Нажмите «Печать» и выберите «Сохранить как PDF».\n\n'+(err&&err.message||err));
  }finally{
   st.busy=false;btn.textContent=label;st.el.classList.remove('pe-busy');
   st.el.querySelectorAll('.pe-act').forEach(b=>b.disabled=false);

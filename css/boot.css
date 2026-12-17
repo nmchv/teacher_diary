@@ -1,0 +1,35 @@
+/* Экран загрузки в общем стиле nmchv — как заглушка технических работ (admin.nmchv.ru/maintenance.js).
+   Всегда тёмный, от темы дневника не зависит. */
+.boot-screen{position:fixed;inset:0;z-index:2147483000;display:flex;overflow:auto;padding:32px 24px 72px;color:#F4F5F7;font-family:Manrope,"Segoe UI",system-ui,-apple-system,sans-serif;text-align:center;
+ background:radial-gradient(ellipse at 50% 30%,rgba(91,141,239,.10),transparent 60%),#08090B;transition:opacity .25s ease,visibility .25s}
+.boot-screen::before{content:"";position:fixed;inset:0;opacity:.35;pointer-events:none;background-image:linear-gradient(#252A34 1px,transparent 1px),linear-gradient(90deg,#252A34 1px,transparent 1px);background-size:56px 56px;-webkit-mask-image:radial-gradient(ellipse at center,#000 10%,transparent 70%);mask-image:radial-gradient(ellipse at center,#000 10%,transparent 70%)}
+.boot-hidden{opacity:0;visibility:hidden;pointer-events:none}
+.boot-box{position:relative;margin:auto;width:min(480px,100%);display:flex;flex-direction:column;align-items:center}
+.boot-art{width:132px;height:132px;margin-bottom:28px}
+.boot-art .gear{transform-origin:66px 66px;animation:boot-spin 8s linear infinite}
+@keyframes boot-spin{to{transform:rotate(360deg)}}
+.boot-tag{margin:0 0 14px;font-size:12px;font-weight:700;letter-spacing:.32em;color:#5B8DEF}
+.boot-title{margin:0 0 14px;font-size:clamp(26px,5vw,38px);font-weight:800;letter-spacing:-.02em;line-height:1.2}
+.boot-status{margin-bottom:18px;font-size:16px;line-height:1.6;color:#9299A7}
+.boot-track{width:min(240px,100%);height:4px;border-radius:999px;overflow:hidden;background:#252A34}
+.boot-bar{display:block;width:8%;height:100%;background:#5B8DEF;transition:width .25s ease;animation:boot-pulse 1.1s ease-in-out infinite}
+@keyframes boot-pulse{50%{opacity:.45}}
+.boot-text{margin:0 0 18px;font-size:14px;line-height:1.6;color:#9299A7}
+.boot-actions{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+.boot-slow{margin-top:24px;padding:16px 18px;border:1px solid #252A34;border-radius:12px;background:#111318}
+.boot-slow[hidden]{display:none}
+.boot-slow b{display:block;font-size:15px}
+.boot-slow span{display:block;margin-top:4px;font-size:14px;line-height:1.55;color:#9299A7}
+.boot-slow span:empty{display:none}
+.boot-links{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:12px}
+.boot-screen .boot-links a,.boot-screen .boot-actions button{display:inline-block;margin:0;padding:10px 18px;border:1px solid #252A34;border-radius:12px;background:#111318;color:#F4F5F7;text-decoration:none;font:600 14px/1.4 Manrope,"Segoe UI",system-ui,sans-serif;cursor:pointer}
+.boot-screen .boot-actions button.primary{border-color:#5B8DEF;background:#5B8DEF;color:#08090B}
+.boot-screen .boot-links a:hover,.boot-screen .boot-actions button:hover{border-color:#5B8DEF}
+.boot-screen a:focus-visible,.boot-screen button:focus-visible{outline:2px solid #5B8DEF;outline-offset:2px}
+.boot-brand{position:fixed;bottom:28px;left:0;right:0;font-size:13px;font-weight:800;letter-spacing:.04em;color:#9299A7;pointer-events:none}
+.boot-brand span{color:#5B8DEF}
+.boot-failed .boot-track,.boot-failed .gear{animation:none}
+.boot-failed .boot-track{display:none}
+.boot-failed .boot-status{color:#F4F5F7;font-weight:700}
+@media (max-height:620px){.boot-art{width:80px;height:80px;margin-bottom:16px}.boot-brand{position:static;margin-top:24px}.boot-screen{padding-bottom:24px}}
+@media (prefers-reduced-motion:reduce){.boot-bar,.boot-art .gear{animation:none}}

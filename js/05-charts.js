@@ -59,30 +59,51 @@ function svgPrintTrendChart(points,opts){
  let axisLabels=showAxisLabels?points.map((p,i)=>'<text x="'+coords[i][0].toFixed(1)+'" y="'+(h-9)+'" font-size="9" text-anchor="middle" fill="#000000">'+e(p.label||'')+'</text>').join(''):'';
  return '<svg viewBox="0 0 '+w+' '+h+'" width="'+w+'" height="'+h+'" style="width:100%;max-width:'+w+'px;height:auto;background:#ffffff">'+grid+'<path d="'+path+'" fill="none" stroke="#000000" stroke-width="2.2"/>'+dotsAndLabels+axisLabels+'</svg>';
 }
-/* Посещаемость везде считается «в среднем на один урок», а не суммой по всем урокам.
-   present/total/absent — средние количества человек, pct — средняя доля присутствующих.
-   Учитываются только уроки, на которых посещаемость отмечена. */
-function avgAttendance(ls){
- let n=0,present=0,total=0,pct=0;
- ls.forEach(l=>{
-  let vals=Object.values(l.attendance||{});
-  if(!vals.length||l.cancelled)return;
-  let here=vals.filter(v=>v!=='н').length;
-  n++;present+=here;total+=vals.length;pct+=here/vals.length*100;
- });
- return n?{lessons:n,present:present/n,total:total/n,absent:(total-present)/n,pct:pct/n}:null;
+/* Посещаемость везде показывается в процентах: сколько учеников в среднем было на уже проведённых уроках.
+   Считаются только проведённые, не отменённые уроки, на которых посещаемость отмечена;
+   у кого из учеников урока нет отметки «н», тот присутствовал (как в карточке урока). */
+function lessonAttendance(l){
+ if(l.cancelled||!lessonHasOccurred(l))return null;
+ const att=l.attendance||{};
+ const marked=Object.keys(att);
+ /* у репетитора отсутствие — исключение: проведённое занятие без отметки означает «был» */
+ if(!marked.length&&!l.tutor)return null;
+ const ids=new Set(marked);
+ if(l.tutor){if(l.classId)ids.add(l.classId)}
+ else attendablePeople(l.classId).forEach(s=>ids.add(s.id));
+ if(!ids.size)return null;
+ let absent=0;ids.forEach(id=>{if(att[id]==='н')absent++});
+ return {ids,total:ids.size,present:ids.size-absent,absent};
 }
-function avgAttendancePctPerLesson(ls){let a=avgAttendance(ls);return a?a.pct:null}
-function fmtAvg(n){return String(Math.round(n*10)/10)}
-function attendanceShort(a){return a?fmtAvg(a.present)+' из '+fmtAvg(a.total):'—'}
+/* Среднее по урокам: pct — доля присутствовавших, absences — всего пропусков. */
+function avgAttendance(ls){
+ let n=0,pct=0,absences=0;
+ ls.forEach(l=>{
+  const a=lessonAttendance(l);
+  if(!a)return;
+  n++;pct+=a.present/a.total*100;absences+=a.absent;
+ });
+ return n?{lessons:n,pct:pct/n,absences}:null;
+}
+/* То же для одного ученика: на какой доле своих уроков он был. */
+function studentAttendance(sid,ls){
+ let total=0,absences=0;
+ ls.forEach(l=>{
+  const a=lessonAttendance(l);
+  if(!a||!a.ids.has(sid))return;
+  total++;if((l.attendance||{})[sid]==='н')absences++;
+ });
+ return {total,absences,pct:total?(total-absences)/total*100:null};
+}
+function fmtPct(n){return n===null||n===undefined?'—':Math.round(n)+'%'}
+function attendanceShort(a){return a?fmtPct(a.pct):'—'}
 /* Карточка со средней посещаемостью класса (или долей уроков одного ученика). */
 function attendancePanel(a,onclick,single){
- if(!a)return '<div class="empty">Посещаемость за этот период не отмечена.</div>';
+ if(!a||a.pct===null)return '<div class="empty">Посещаемость за этот период не отмечена.</div>';
  let pct=Math.round(a.pct);
- let big=single?pct+'%':fmtAvg(a.present)+' <small>из '+fmtAvg(a.total)+'</small>';
- let note=single?'уроков посещает в среднем':'в среднем на уроке · '+pct+'%, отсутствуют '+fmtAvg(a.absent);
+ let note=single?'проведённых уроков посещено':'учеников в среднем на проведённом уроке · отсутствуют '+(100-pct)+'%';
  return '<button type="button" class="att-panel" onclick="'+onclick+'" title="Показать, кто и когда отсутствовал">'+
-  '<span class="att-big">'+big+'</span><span class="att-note">'+note+'</span>'+
+  '<span class="att-big">'+pct+'%</span><span class="att-note">'+note+'</span>'+
   '<span class="att-track" aria-hidden="true"><i style="width:'+pct+'%"></i></span></button>';
 }
 function gradeBarColor(v){

@@ -153,7 +153,7 @@ function openAddLinkMaterial(presetCategory,presetGrade){
 function saveLinkMaterial(){
  let name=document.getElementById('lm-name').value.trim();
  let url=document.getElementById('lm-url').value.trim();
- if(!name||!url){alert('Укажите название и ссылку.');return}
+ if(!name||!url){uiAlert('Укажите название и ссылку.');return}
  if(!/^https?:\/\//i.test(url))url='https://'+url;
  let mid=uid();
  let gradeVal=document.getElementById('lm-grade')?document.getElementById('lm-grade').value:'';
@@ -181,7 +181,7 @@ function openEditMaterial(mid){
 function saveEditMaterial(mid){
  let m=D.materials.find(x=>x.id===mid);if(!m)return;
  let name=document.getElementById('em-name').value.trim();
- if(!name){alert('Укажите название.');return}
+ if(!name){uiAlert('Укажите название.');return}
  m.filename=name;
  m.category=document.getElementById('em-cat').value.trim()||'Без категории';
  m.gradeNumber=document.getElementById('em-grade').value||null;
@@ -191,8 +191,8 @@ function saveEditMaterial(mid){
  }
  save();closeModal();render();
 }
-function deleteMaterialConfirm(mid){
- if(!confirm('Удалить файл из библиотеки? Он также будет убран из всех уроков, где использовался.'))return;
+async function deleteMaterialConfirm(mid){
+ if(!await uiConfirm('Удалить файл из библиотеки? Он также будет убран из всех уроков, где использовался.'))return;
    D.lessons.forEach(l=>{if(l.materialIds)l.materialIds=l.materialIds.filter(x=>x!==mid)});
   (D.planEntries||[]).concat(D.planLessons||[]).forEach(l=>{if(l.materials)l.materials=l.materials.filter(x=>x!==mid)});
  D.materials=D.materials.filter(m=>m.id!==mid);

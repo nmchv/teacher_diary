@@ -15,7 +15,7 @@ async function fileStorePut(id,blob){let db=await openFilesDB();return new Promi
 /* Сохранение загруженного пользователем файла: false и сообщение, если не поместился. */
 async function fileStoreTryPut(id,file){
  try{await fileStorePut(id,file);return true}
- catch(err){console.warn(err);alert('Не удалось сохранить файл «'+file.name+'»: возможно, в браузере не хватает места.');return false}
+ catch(err){console.warn(err);uiAlert('Не удалось сохранить файл «'+file.name+'»: возможно, в браузере не хватает места.');return false}
 }
 /* Заменяет все файлы одной транзакцией: при ошибке остаются прежние. */
 async function fileStoreReplace(files){let db=await openFilesDB();return new Promise((res,rej)=>{let tx=db.transaction(FILES_STORE,'readwrite'),st=tx.objectStore(FILES_STORE);st.clear();files.forEach(f=>st.put(f));tx.oncomplete=()=>res();tx.onerror=tx.onabort=()=>rej(tx.error)})}

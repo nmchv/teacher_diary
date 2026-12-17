@@ -43,7 +43,7 @@ function findBlock(dateStr,lessonNumber){
 }
 function checkNotBlocked(dateStr,lessonNumber){
  let b=findBlock(dateStr,lessonNumber);
- if(b){alert('Нельзя создать урок в это время. Этот период заблокирован: «'+b.reason+'».');return false}
+ if(b){uiAlert('Нельзя создать урок в это время. Этот период заблокирован: «'+b.reason+'».');return false}
  return true;
 }
 

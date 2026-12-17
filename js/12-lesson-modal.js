@@ -3,12 +3,12 @@ function openLessonModal(id){S.lessonModal={id,mode:'view',draft:null};renderMod
 function quickCreateLesson(date,n){
   if(S.tutorMode){
     let students=tutorStudentsList();
-    if(!students.length){alert('Сначала создайте ученика.');return}
+    if(!students.length){uiAlert('Сначала создайте ученика.');return}
     if(!checkNotBlocked(date,null))return;
     openQuickPickerTutor(date);
     return;
   }
-  if(!D.classes.length){alert('Сначала создайте класс.');return}
+  if(!D.classes.length){uiAlert('Сначала создайте класс.');return}
   if(!checkNotBlocked(date,n))return;
   openQuickPicker(date,n);
 }
@@ -27,7 +27,7 @@ function quickCreateTutorConfirm(date){
   delete window._tutorInlineStudentId;
   let startTime=document.getElementById('qc-free-start')?document.getElementById('qc-free-start').value:document.getElementById('qc-inline-start').value;
   let endTime=document.getElementById('qc-free-end')?document.getElementById('qc-free-end').value:document.getElementById('qc-inline-end').value;
-  if(!startTime||!endTime){alert('Укажите время начала и окончания.');return}
+  if(!startTime||!endTime){uiAlert('Укажите время начала и окончания.');return}
   let topicEl=document.getElementById('qc-inline-topic');
   let topic=topicEl?topicEl.value.trim():'';
   let l={id:uid(),date,lessonNumber:null,startTime,endTime,classId:studentId,topic:topic,customFields:{},attendance:{},grades:{},materialIds:[]};
@@ -48,7 +48,7 @@ function quickCreateConfirm(date,n){
 function openNewLesson(presetClassId){
   if(S.tutorMode){
     let students=tutorStudentsList();
-    if(!students.length){alert('Сначала создайте ученика.');return}
+    if(!students.length){uiAlert('Сначала создайте ученика.');return}
     let today=toISO(new Date());
     let selStudent=students[0];
     setModalHtml('Новый урок',
@@ -64,7 +64,7 @@ function openNewLesson(presetClassId){
     initAutosize();
     return;
   }
-  if(!D.classes.length){alert('Сначала создайте класс.');return}
+  if(!D.classes.length){uiAlert('Сначала создайте класс.');return}
   let today=toISO(new Date());
   let selClass=presetClassId?C(presetClassId):(sortedClasses(D.classes.filter(c=>c.type!=='club'))[0]||sortedClasses(D.classes)[0]);
   let isClub=selClass&&selClass.type==='club';
@@ -90,10 +90,10 @@ function openNewLesson(presetClassId){
 }
 function createLessonTutor(){
   let date=document.getElementById('nl-date').value,studentId=document.getElementById('nl-student').value;
-  if(!date||!studentId){alert('Заполните дату и ученика.');return}
+  if(!date||!studentId){uiAlert('Заполните дату и ученика.');return}
   let startTime=document.getElementById('nl-free-start').value.trim();
   let endTime=document.getElementById('nl-free-end').value.trim();
-  if(!startTime){alert('Укажите время начала.');return}
+  if(!startTime){uiAlert('Укажите время начала.');return}
   if(!checkNotBlocked(date,null))return;
   let l={id:uid(),date,lessonNumber:null,startTime,endTime,classId:studentId,topic:document.getElementById('nl-topic').value.trim(),
    customFields:{planText:document.getElementById('nl-plan').value,stages:document.getElementById('nl-stages').value},
@@ -112,18 +112,18 @@ function toggleNewLessonFields(){
 }
 function createLessonFull(){
  let date=document.getElementById('nl-date').value,classId=document.getElementById('nl-class').value;
- if(!date||!classId){alert('Заполните дату и класс.');return}
+ if(!date||!classId){uiAlert('Заполните дату и класс.');return}
  let cls=C(classId);
  let isClub=cls&&cls.type==='club';
  let lessonNumber=null,startTime='',endTime='';
  if(isClub){
   startTime=document.getElementById('nl-free-start').value.trim();
   endTime=document.getElementById('nl-free-end').value.trim();
-  if(!startTime){alert('Укажите время начала.');return}
+  if(!startTime){uiAlert('Укажите время начала.');return}
   if(!checkNotBlocked(date,null))return;
  }else{
   let num=document.getElementById('nl-num').value;
-  if(!num){alert('Укажите номер урока.');return}
+  if(!num){uiAlert('Укажите номер урока.');return}
   if(!checkNotBlocked(date,num))return;
   lessonNumber=+num;
   startTime=document.getElementById('nl-start').value;endTime=document.getElementById('nl-end').value;
@@ -297,9 +297,11 @@ function keepHiddenRecords(prev,next,attr){
  return next;
 }
 /* Урок могли изменить или удалить в другой вкладке, пока он редактировался здесь. */
+/* false — можно сохранять; true или Promise<true> — нельзя. Без вопроса к пользователю ответ сразу, без Promise. */
 function lessonEditBlocked(d){
- if(!L(d.id)){alert('Этот урок удалён в другой вкладке.');closeModal();render();return true}
- return !!S.lessonModal.externalChange&&!confirm('Пока вы редактировали, этот урок изменили в другой вкладке. Сохранить вашу версию поверх?');
+ if(!L(d.id)){uiAlert('Этот урок удалён в другой вкладке.');closeModal();render();return true}
+ if(!S.lessonModal.externalChange)return false;
+ return uiConfirm('Пока вы редактировали, этот урок изменили в другой вкладке. Сохранить вашу версию поверх?').then(ok=>!ok);
 }
 function readGradesFromForm(classId,keepCommentOnly){
  let out={};
@@ -326,7 +328,7 @@ function readGradeMaxToDraft(d){
 function applyBulkComment(){
  let inp=document.getElementById('le-bulk');
  let txt=inp?inp.value.trim():'';
- if(!txt){alert('Сначала впишите общий комментарий к работе.');return}
+ if(!txt){uiAlert('Сначала впишите общий комментарий к работе.');return}
  let over=document.getElementById('le-bulk-over');over=over&&over.checked;
  let n=0;
  document.querySelectorAll('[data-c]').forEach(c=>{if(over||!c.value.trim()){c.value=txt;n++}});
@@ -434,7 +436,7 @@ function openAddLinkToLesson(){
 function saveLinkAndAttach(){
  let name=document.getElementById('lm-name').value.trim();
  let url=document.getElementById('lm-url').value.trim();
- if(!name||!url){alert('Укажите название и ссылку.');return}
+ if(!name||!url){uiAlert('Укажите название и ссылку.');return}
  if(!/^https?:\/\//i.test(url))url='https://'+url;
  let mid=uid();
  D.materials.push({id:mid,filename:name,category:document.getElementById('lm-cat').value.trim()||'Без категории',isLink:true,url,mimeType:'',size:0,createdAt:new Date().toISOString()});
@@ -466,20 +468,20 @@ function pickFromLibrary(){
 function addSelectedFromLibrary(){
  let d=S.lessonModal.draft;
  let ids=[...document.querySelectorAll('.pfl-cb')].filter(cb=>cb.checked).map(cb=>cb.value);
- if(!ids.length){alert('Выберите хотя бы один материал.');return}
+ if(!ids.length){uiAlert('Выберите хотя бы один материал.');return}
  d.materialIds=d.materialIds||[];
  ids.forEach(mid=>{if(!d.materialIds.includes(mid))d.materialIds.push(mid)});
  renderModalOnly();
 }
 function openMaterialLink(url){
- if(!/^https?:\/\//i.test(url||'')){alert('Ссылка повреждена: открываются только адреса http и https.');return}
+ if(!/^https?:\/\//i.test(url||'')){uiAlert('Ссылка повреждена: открываются только адреса http и https.');return}
  window.open(url,'_blank','noopener');
 }
 async function downloadMaterial(mid){
  let m=M(mid);if(!m)return;
  if(m.isLink){openMaterialLink(m.url);return}
  let blob=m.legacyData?await base64ToBlob(m.legacyData):await fileStoreGet(mid);
- if(!blob){alert('Файл не найден в хранилище.');return}
+ if(!blob){uiAlert('Файл не найден в хранилище.');return}
  let url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=m.filename;a.click();URL.revokeObjectURL(url);
 }
 /* Файл открывается в просмотрщике прямо в приложении (js/12b-file-viewer.js): PDF и Word листаются,
@@ -488,12 +490,13 @@ async function openMaterial(mid){
  let m=M(mid);if(!m)return;
  if(m.isLink){openMaterialLink(m.url);return}
  let blob=m.legacyData?await base64ToBlob(m.legacyData):await fileStoreGet(mid);
- if(!blob){alert('Файл не найден в хранилище.');return}
+ if(!blob){uiAlert('Файл не найден в хранилище.');return}
  openFileViewer({name:m.filename,type:m.mimeType||blob.type,blob});
 }
-function saveLessonEdit(){
+async function saveLessonEdit(){
   let d=S.lessonModal.draft;
-  if(lessonEditBlocked(d))return;
+  let blocked=lessonEditBlocked(d);
+  if(blocked&&(blocked===true||await blocked))return;
   let date=document.getElementById('le-date').value;
   let classId=S.tutorMode?document.getElementById('le-student').value:document.getElementById('le-class').value;
   let cls=C(classId);
@@ -504,13 +507,13 @@ function saveLessonEdit(){
   let origLesson=L(d.id);
   let sameClass=classId===origLesson.classId;
   if(!sameClass&&(Object.keys(origLesson.grades||{}).length||Object.keys(origLesson.behaviorNotes||{}).length||Object.values(origLesson.attendance||{}).includes('н'))
-    &&!confirm('Вы меняете класс урока. Оценки, посещаемость и заметки прежнего класса по этому уроку будут удалены. Продолжить?'))return;
+    &&!await uiConfirm('Вы меняете класс урока. Оценки, посещаемость и заметки прежнего класса по этому уроку будут удалены. Продолжить?'))return;
   if(isTutor){
     if(!checkNotBlocked(date,null))return;
   }else if(isClub){
     if(!checkNotBlocked(date,null))return;
   }else{
-    if(!num){alert('Укажите номер урока.');return}
+    if(!num){uiAlert('Укажите номер урока.');return}
     if(date!==origLesson.date||+num!==+origLesson.lessonNumber){
       if(!checkNotBlocked(date,num))return;
     }
@@ -529,7 +532,7 @@ function saveLessonEdit(){
   document.querySelectorAll('[data-att]').forEach(b=>{attendance[b.dataset.att]=b.textContent.trim()});
   d.attendance=sameClass?keepHiddenRecords(origLesson.attendance,attendance,'att'):attendance;
   let grades=readGradesFromForm(d.classId,false);
-  if(Object.values(grades).some(g=>g.max&&g.points>g.max)&&!confirm('У некоторых учеников баллов больше максимума. Сохранить всё равно?'))return;
+  if(Object.values(grades).some(g=>g.max&&g.points>g.max)&&!await uiConfirm('У некоторых учеников баллов больше максимума. Сохранить всё равно?'))return;
   d.grades=sameClass?keepHiddenRecords(origLesson.grades,grades,'g'):grades;readGradeMaxToDraft(d);
   let behaviorNotes={};
   document.querySelectorAll('[data-bn]').forEach(inp=>{let v=inp.value.trim();if(v)behaviorNotes[inp.dataset.bn]=v});

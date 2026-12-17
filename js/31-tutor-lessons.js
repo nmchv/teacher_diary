@@ -30,7 +30,7 @@ function tutorDurationChips(prefix){
 }
 function tutorSetDuration(p,m){
   let st=document.getElementById(p+'-start'),en=document.getElementById(p+'-end');
-  if(!st.value){alert('Сначала укажите время начала.');return}
+  if(!st.value){uiAlert('Сначала укажите время начала.');return}
   en.value=addMinStr(st.value,m);tutorFormRefresh(p);
 }
 function tutorFormDuration(p){
@@ -68,9 +68,9 @@ function tutorFormStudentChanged(p){
   if(hint){let n=tutorNextTopics(s)[0];hint.innerHTML=n?'Следующая тема программы: <a href="#" class="click" onclick="event.preventDefault();document.getElementById(\''+p+'-topic\').value=this.dataset.t" data-t="'+e(n.title)+'">'+e(n.title)+'</a>':''}
   tutorFormRefresh(p);
 }
-function tutorLessonForm(presetId,o){
+async function tutorLessonForm(presetId,o){
   let list=tutorStudentsList();
-  if(!list.length){if(confirm('Сначала добавьте ученика. Открыть форму нового ученика?'))openNewStudent();return}
+  if(!list.length){if(await uiConfirm('Сначала добавьте ученика. Открыть форму нового ученика?'))openNewStudent();return}
   let sid=presetId||o.studentId||(S.view==='student'&&S.studentId&&P(S.studentId)&&P(S.studentId).tutor?S.studentId:list[0].id);
   let s=P(sid),i=tInfo(s);
   let date=o.date||toISO(new Date());
@@ -94,14 +94,14 @@ function tutorLessonForm(presetId,o){
   tutorFormStudentChanged('tl');
   initAutosize();
 }
-function tutorCreateLesson(){
+async function tutorCreateLesson(){
   let sid=document.getElementById('tl-student').value,date=document.getElementById('tl-date').value;
   let start=document.getElementById('tl-start').value,end=document.getElementById('tl-end').value;
-  if(!sid||!date||!start){alert('Укажите ученика, дату и время начала.');return}
+  if(!sid||!date||!start){uiAlert('Укажите ученика, дату и время начала.');return}
   if(!end||timeToMin(end)<=timeToMin(start))end=addMinStr(start,tutorSettings().duration);
   if(!checkNotBlocked(date,null))return;
   let c=tutorConflicts(date,start,end);
-  if(c.length&&!confirm('В это время уже стоит урок ('+c.map(l=>studentFioPlain(P(l.classId))+' '+l.startTime).join(', ')+'). Всё равно создать?'))return;
+  if(c.length&&!await uiConfirm('В это время уже стоит урок ('+c.map(l=>studentFioPlain(P(l.classId))+' '+l.startTime).join(', ')+'). Всё равно создать?'))return;
   let s=P(sid),topic=document.getElementById('tl-topic').value.trim();
   let item=topic?tutorProgram(s).find(t=>t.title.trim().toLowerCase()===topic.toLowerCase()):null;
   let price=document.getElementById('tl-price').value;
@@ -116,7 +116,7 @@ function tutorCreateLesson(){
     D.lessons.push(newTutorLesson({date:d,startTime:start,endTime:end,studentId:sid,price}));made++;
   }
   save();closeModal();render();
-  if(rep)alert('Создан урок и ещё '+made+' повторов.'+(skip.length?'\nПропущено:\n'+skip.join('\n'):''));
+  if(rep)uiAlert('Создан урок и ещё '+made+' повторов.'+(skip.length?'\nПропущено:\n'+skip.join('\n'):''));
   else openLessonModal(first.id);
 }
 
@@ -251,17 +251,18 @@ syncDraftFromForm=function(){
   _syncDraftFromForm();
 };
 const _saveLessonEdit=saveLessonEdit;
-saveLessonEdit=function(){
+saveLessonEdit=async function(){
   let d=S.lessonModal&&S.lessonModal.draft;
   if(!(S.tutorMode&&d&&d.tutor))return _saveLessonEdit();
-  if(lessonEditBlocked(d))return;
+  let blocked=lessonEditBlocked(d);
+  if(blocked&&(blocked===true||await blocked))return;
   tutorReadDraft(d);
-  if(!d.date||!d.startTime){alert('Укажите дату и время начала.');return}
+  if(!d.date||!d.startTime){uiAlert('Укажите дату и время начала.');return}
   if(!d.endTime||timeToMin(d.endTime)<=timeToMin(d.startTime))d.endTime=addMinStr(d.startTime,tutorSettings().duration);
   let orig=L(d.id);
   if((d.date!==orig.date)&&!checkNotBlocked(d.date,null))return;
   let c=tutorConflicts(d.date,d.startTime,d.endTime,d.id);
-  if(c.length&&(d.date!==orig.date||d.startTime!==orig.startTime||d.endTime!==orig.endTime)&&!confirm('В это время уже стоит другой урок. Сохранить всё равно?'))return;
+  if(c.length&&(d.date!==orig.date||d.startTime!==orig.startTime||d.endTime!==orig.endTime)&&!await uiConfirm('В это время уже стоит другой урок. Сохранить всё равно?'))return;
   let i=D.lessons.findIndex(x=>x.id===d.id);D.lessons[i]=d;
   save();S.lessonModal.mode='view';S.lessonModal.draft=null;renderModalOnly();render();
 };
@@ -297,13 +298,13 @@ function tutorRepeatDialog(id){
       '<button onclick="openLessonModal(\''+id+'\')">Назад</button></div>'+
     '<div class="muted small" style="margin-top:8px">«Перенести» меняет дату и время у этого урока. «Создать копию» — новый урок с той же темой.</div>');
 }
-function tutorDoRepeat(id,move){
+async function tutorDoRepeat(id,move){
   let l=L(id),date=document.getElementById('tr-date').value,start=document.getElementById('tr-start').value,end=document.getElementById('tr-end').value;
-  if(!date||!start){alert('Укажите дату и время.');return}
+  if(!date||!start){uiAlert('Укажите дату и время.');return}
   if(!end||timeToMin(end)<=timeToMin(start))end=addMinStr(start,lessonMinutes(l));
   if(!checkNotBlocked(date,null))return;
   let c=tutorConflicts(date,start,end,move?id:null);
-  if(c.length&&!confirm('В это время уже стоит урок. Продолжить?'))return;
+  if(c.length&&!await uiConfirm('В это время уже стоит урок. Продолжить?'))return;
   if(move){l.date=date;l.startTime=start;l.endTime=end;l.attendance={};save();openLessonModal(id);render();return}
   let copyPlan=document.getElementById('tr-plan').checked;
   let nl=newTutorLesson({date,startTime:start,endTime:end,studentId:l.classId,topic:l.topic,price:l.price,planTopicId:l.planTopicId,
@@ -336,7 +337,7 @@ copyLessonResultsText=function(id){
 openPlaceTemplateInSchedule=function(tid){
   if(!S.tutorMode)return _school.openPlaceTemplateInSchedule(tid);
   let t=D.lessonTemplates.find(x=>x.id===tid);if(!t)return;
-  if(!tutorStudentsList().length){alert('Сначала добавьте ученика.');return}
+  if(!tutorStudentsList().length){uiAlert('Сначала добавьте ученика.');return}
   tutorLessonForm(null,{});
   document.querySelector('#modal h2').textContent='Урок из библиотеки: '+t.name;
   document.getElementById('tl-topic').value=t.topic||'';

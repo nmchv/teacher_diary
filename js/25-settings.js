@@ -133,13 +133,13 @@ function moveField(entity,i,dir){
 function toggleFieldVisible(entity,key){
  let f=fieldByKey(entity,key);f.visible=!f.visible;save();
 }
-function renameField(entity,key){
+async function renameField(entity,key){
  let f=fieldByKey(entity,key);
- let nv=prompt('Новое название поля:',f.label);
+ let nv=await uiPrompt('Новое название поля:',f.label);
  if(nv&&nv.trim()){f.label=nv.trim();save();render()}
 }
-function deleteField(entity,key){
- if(!confirm('Удалить пользовательское поле? Введённые данные в этом поле будут скрыты.'))return;
+async function deleteField(entity,key){
+ if(!await uiConfirm('Удалить пользовательское поле? Введённые данные в этом поле будут скрыты.'))return;
  D.settings.fields[entity]=D.settings.fields[entity].filter(f=>f.key!==key);save();render();
 }
 function openAddField(entity){
@@ -152,7 +152,7 @@ function openAddField(entity){
 }
 function saveNewField(entity){
  let label=document.getElementById('nf-label').value.trim();
- if(!label){alert('Укажите название поля.');return}
+ if(!label){uiAlert('Укажите название поля.');return}
  let type=document.getElementById('nf-type').value;
  let options=type==='select'?document.getElementById('nf-opts').value.split(',').map(x=>x.trim()).filter(Boolean):undefined;
  D.settings.fields[entity].push({key:'custom_'+uid(),label,type,system:false,visible:true,options});
@@ -244,7 +244,7 @@ function openAddQuarter(){
 }
 function saveNewQuarter(){
  let name=document.getElementById('q-name').value.trim(),start=document.getElementById('q-start').value,end=document.getElementById('q-end').value;
- if(!name||!start||!end){alert('Заполните название и обе даты.');return}
+ if(!name||!start||!end){uiAlert('Заполните название и обе даты.');return}
  D.settings.quarters.push({id:uid(),name,startDate:start,endDate:end});
  save();closeModal();render();
 }
@@ -261,7 +261,7 @@ function saveEditQuarter(id){
  q.name=document.getElementById('q-name').value.trim();q.startDate=document.getElementById('q-start').value;q.endDate=document.getElementById('q-end').value;
  save();closeModal();render();
 }
-function deleteQuarter(id){if(!confirm('Удалить четверть?'))return;D.settings.quarters=D.settings.quarters.filter(x=>x.id!==id);save();closeModal();render()}
+async function deleteQuarter(id){if(!await uiConfirm('Удалить четверть?'))return;D.settings.quarters=D.settings.quarters.filter(x=>x.id!==id);save();closeModal();render()}
 function openAddBlock(){
  setModalHtml('Новая блокировка расписания',
   '<label>Название/причина</label><input id="b-reason" placeholder="Каникулы">'+
@@ -272,29 +272,29 @@ function openAddBlock(){
 }
 function saveBlock(){
  let reason=document.getElementById('b-reason').value.trim(),start=document.getElementById('b-start').value,end=document.getElementById('b-end').value||start;
- if(!reason||!start){alert('Укажите название и дату.');return}
+ if(!reason||!start){uiAlert('Укажите название и дату.');return}
  let numsRaw=document.getElementById('b-nums').value.trim();
  let nums=numsRaw?numsRaw.split(',').map(x=>+x.trim()).filter(Boolean):[];
  D.scheduleBlocks.push({id:uid(),reason,startDate:start,endDate:end,lessonNumbers:nums});
  save();closeModal();render();
 }
-function deleteBlock(id){if(!confirm('Удалить блокировку?'))return;D.scheduleBlocks=D.scheduleBlocks.filter(b=>b.id!==id);save();render()}
+async function deleteBlock(id){if(!await uiConfirm('Удалить блокировку?'))return;D.scheduleBlocks=D.scheduleBlocks.filter(b=>b.id!==id);save();render()}
 function getLessonTimes(){return D.settings.lessonTimes||JSON.parse(JSON.stringify(LESSON_TIMES));}
 function ensureLessonTimes(){if(!D.settings.lessonTimes)D.settings.lessonTimes=JSON.parse(JSON.stringify(LESSON_TIMES));return D.settings.lessonTimes;}
 function setLessonTimeStart(i,v){let t=ensureLessonTimes()[i];if(t){t.start=v;save();render()}}
 function setLessonTimeEnd(i,v){let t=ensureLessonTimes()[i];if(t){t.end=v;save();render()}}
 function addLessonTime(){
  let n=document.getElementById('lt-num').value.trim(),s=document.getElementById('lt-start').value,en=document.getElementById('lt-end').value;
- if(!n||!s||!en){alert('Укажите номер, начало и конец.');return}
+ if(!n||!s||!en){uiAlert('Укажите номер, начало и конец.');return}
  let times=ensureLessonTimes();
- if(times.some(x=>x.n===+n)){alert('Такой номер урока уже есть.');return}
+ if(times.some(x=>x.n===+n)){uiAlert('Такой номер урока уже есть.');return}
  times.push({n:+n,start:s,end:en});
  times.sort((a,b)=>a.n-b.n);
  save();render();
 }
 function removeLessonTime(i){let times=ensureLessonTimes();times.splice(i,1);save();render();}
 function moveLessonTime(i,dir){let times=ensureLessonTimes();let j=i+dir;if(j<0||j>=times.length)return;[times[i],times[j]]=[times[j],times[i]];settingsMoved('time',j);save();render();}
-function resetLessonTimes(){if(!confirm('Сбросить расписание звонков к значениям по умолчанию?'))return;delete D.settings.lessonTimes;save();render()}
+async function resetLessonTimes(){if(!await uiConfirm('Сбросить расписание звонков к значениям по умолчанию?'))return;delete D.settings.lessonTimes;save();render()}
 function settingsGradingTab(){
   return settingsBlock('Шкала оценок',
     '<p class="muted small">Значения, которые предлагаются при выставлении оценки, и категории в диаграмме «Распределение оценок». Порядок — как в списке ниже.</p>'+
@@ -379,9 +379,9 @@ function openFeedbackForm(){
 }
 function sendFeedback(){
   let text=document.getElementById('feedback-text').value.trim();
-  if(!text){alert('Напишите сообщение.');return}
+  if(!text){uiAlert('Напишите сообщение.');return}
   closeModal();
-  alert('Сообщение отправлено. Спасибо!');
+  uiAlert('Сообщение отправлено. Спасибо!');
 }
 
 function gradeOptionsHtml(selected){
@@ -710,7 +710,7 @@ function openAddTemplate(){
 }
 function saveTemplate(){
  let name=document.getElementById('t-name').value.trim();
- if(!name){alert('Укажите название.');return}
+ if(!name){uiAlert('Укажите название.');return}
  let fields={};
  D.settings.fields.lesson.filter(f=>f.visible).forEach(f=>{let el=document.getElementById('t-lf_'+f.key);if(el)fields[f.key]=readFieldValue(f,el)});
  let item=readTemplateTarget({id:uid(),name,gradeNumber:null,topic:document.getElementById('t-topic').value.trim(),fields});
@@ -739,7 +739,7 @@ function saveEditTemplate(id){
  t.fields=fields;
  save();closeModal();render();
 }
-function deleteTemplate(id){if(!confirm('Удалить урок из библиотеки?'))return;D.lessonTemplates=D.lessonTemplates.filter(t=>t.id!==id);save();closeModal();render()}
+async function deleteTemplate(id){if(!await uiConfirm('Удалить урок из библиотеки?'))return;D.lessonTemplates=D.lessonTemplates.filter(t=>t.id!==id);save();closeModal();render()}
 /* ---- Печать урока из библиотеки: тот же редактор PDF, что и в ведомостях ---- */
 function openPrintTemplateOptions(id){
  setModalHtml('Что напечатать',
@@ -823,7 +823,7 @@ function confirmPlaceTemplate(templateId){
   D.lessons.push(nl);created++;
  });
  save();closeModal();
-   alert('Создано уроков: '+created+(skipped.length?'.\nПропущено:\n'+skipped.join('\n'):''));
+   uiAlert('Создано уроков: '+created+(skipped.length?'.\nПропущено:\n'+skipped.join('\n'):''));
    render();
 }
 

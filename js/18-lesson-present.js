@@ -62,10 +62,10 @@ function widgetWhoToAsk(cls,lessonId){
 }
 function saveWhoGrade(sid,lessonId){
  let l=L(lessonId);if(!l)return;
- if(isAbsentOnLesson(l,sid)){alert('Ученик отмечен как отсутствующий.');renderPresentMode();return}
+ if(isAbsentOnLesson(l,sid)){uiAlert('Ученик отмечен как отсутствующий.');renderPresentMode();return}
  let val=(document.getElementById('wa-g-'+sid)||{}).value;val=(val||'').trim();
  let comment=((document.getElementById('wa-c-'+sid)||{}).value||'').trim();
- if(!val){alert('Выберите или впишите оценку.');return}
+ if(!val){uiAlert('Выберите или впишите оценку.');return}
  l.grades=l.grades||{};
  l.grades[sid]=buildGrade(val,comment,'','');
  let st=P(sid);if(st)st.lastAskedAt=toISO(new Date());
@@ -84,7 +84,7 @@ function openQuickGradePopup(sid,lessonId){
  let s=P(sid);if(!s)return;
  let old=document.getElementById('quick-grade-popup');if(old)old.remove();
  let l=L(lessonId);
- if(isAbsentOnLesson(l,sid)){alert('Ученик отмечен как отсутствующий на этом уроке.');return}
+ if(isAbsentOnLesson(l,sid)){uiAlert('Ученик отмечен как отсутствующий на этом уроке.');return}
  let cur=l&&(l.grades||{})[sid];
  let popup=document.createElement('div');
  popup.id='quick-grade-popup';
@@ -105,10 +105,10 @@ function saveQuickGrade(sid,lessonId){
  let gradeEl=document.getElementById('qg-grade');
  let val=gradeEl.value;
  let pts=document.getElementById('qg-points').value,mx=document.getElementById('qg-max').value;
- if(!val&&parsePts(pts)===null){alert('Выберите оценку или укажите баллы.');return}
+ if(!val&&parsePts(pts)===null){uiAlert('Выберите оценку или укажите баллы.');return}
  let comment=document.getElementById('qg-comment').value.trim();
  let l=L(lessonId);
- if(isAbsentOnLesson(l,sid)){alert('Ученик отмечен как отсутствующий — оценку поставить нельзя.');closeQuickGradePopup();renderPresentMode();return}
+ if(isAbsentOnLesson(l,sid)){uiAlert('Ученик отмечен как отсутствующий — оценку поставить нельзя.');closeQuickGradePopup();renderPresentMode();return}
  l.grades=l.grades||{};
  l.grades[sid]=buildGrade(val,comment,pts,mx);
  if(!l.gradeMax&&parsePts(mx)&&parsePts(pts)!==null)l.gradeMax=parsePts(mx);
@@ -141,7 +141,7 @@ function presentAttendanceForm(l){
  let att=l.attendance||{};
  return '<div class="card"><h3 style="margin-top:0">Посещаемость</h3><div class="checks">'+ps.map(s=>{let v=att[s.id]||'+';return '<div class="attrow"><span title="'+e(studentFioPlain(s))+'">'+presentName(s)+'</span><button type="button" class="attbtn '+(v==='н'?'absent':'present')+'" onclick="togglePresentAttendance(\''+l.id+'\',\''+s.id+'\',this)">'+v+'</button></div>'}).join('')+'</div></div>';
 }
-function togglePresentAttendance(lessonId,sid,btn){
+async function togglePresentAttendance(lessonId,sid,btn){
  let l=L(lessonId);if(!l)return;
  l.attendance=l.attendance||{};
  let cur=l.attendance[sid]||'+';
@@ -150,11 +150,13 @@ function togglePresentAttendance(lessonId,sid,btn){
   let hasGrade=!!(l.grades&&l.grades[sid]),hasNote=!!(l.behaviorNotes&&l.behaviorNotes[sid]);
   if(hasGrade||hasNote){
    let st=P(sid);
-   if(!confirm((st?presentNamePlain(st):'Ученик')+': на этом уроке уже есть '+(hasGrade&&hasNote?'оценка и замечание':hasGrade?'оценка':'замечание')+'. Отметить отсутствие и удалить их?'))return;
+   if(!await uiConfirm((st?presentNamePlain(st):'Ученик')+': на этом уроке уже есть '+(hasGrade&&hasNote?'оценка и замечание':hasGrade?'оценка':'замечание')+'. Отметить отсутствие и удалить их?'))return;
    if(hasGrade)delete l.grades[sid];
    if(hasNote)delete l.behaviorNotes[sid];
   }
  }
+ /* остальные ученики урока присутствуют — записываем это явно, а не только нажатого */
+ attendablePeople(l.classId).forEach(s=>{if(!l.attendance[s.id])l.attendance[s.id]='+'});
  l.attendance[sid]=nv;
  save();
  if(btn){btn.textContent=nv;btn.className='attbtn '+(nv==='н'?'absent':'present');}
@@ -191,14 +193,14 @@ function presentBehaviorForm(l){
   ps.map(s=>'<div class="attrow"><span title="'+e(studentFioPlain(s))+'">'+presentName(s)+'</span><input type="text" value="'+e(notes[s.id]||'')+'" placeholder="Заметка…" style="max-width:190px" onchange="setBehaviorNote(\''+l.id+'\',\''+s.id+'\',this.value)"></div>').join('')+
   '</div></div>';
 }
-function exchangePointsForGrade(sid,classId,lessonId){
+async function exchangePointsForGrade(sid,classId,lessonId){
  let threshold=D.settings.pointsThreshold||5;
  let pts=getStudentPoints(sid,classId);
- if(pts<threshold){alert('Недостаточно баллов: нужно '+threshold+', сейчас '+pts+'.');return}
- let val=prompt('Какую оценку поставить за накопленные баллы?','5');
+ if(pts<threshold){uiAlert('Недостаточно баллов: нужно '+threshold+', сейчас '+pts+'.');return}
+ let val=await uiPrompt('Какую оценку поставить за накопленные баллы?','5');
  if(!val)return;
  let l=L(lessonId);if(!l)return;
- if(isAbsentOnLesson(l,sid)){alert('Ученик отмечен как отсутствующий на этом уроке.');return}
+ if(isAbsentOnLesson(l,sid)){uiAlert('Ученик отмечен как отсутствующий на этом уроке.');return}
  l.grades=l.grades||{};
  l.grades[sid]={value:val.trim(),comment:'Обмен накопленных баллов ('+threshold+' б.)'};
  addStudentPoint(sid,classId,-threshold);
@@ -211,9 +213,9 @@ function savePresentGrade(lessonId){
  if(!sidEl||!gradeEl)return;
  let sid=sidEl.value,val=gradeEl.value;
  let pts=document.getElementById('pg-points').value,mx=document.getElementById('pg-max').value;
- if(!val&&parsePts(pts)===null){alert('Выберите оценку или укажите баллы.');return}
+ if(!val&&parsePts(pts)===null){uiAlert('Выберите оценку или укажите баллы.');return}
  let comment=document.getElementById('pg-comment').value.trim();
- if(isAbsentOnLesson(l,sid)){alert('Ученик отмечен как отсутствующий — оценку поставить нельзя.');renderPresentMode();return}
+ if(isAbsentOnLesson(l,sid)){uiAlert('Ученик отмечен как отсутствующий — оценку поставить нельзя.');renderPresentMode();return}
  l.grades=l.grades||{};
  l.grades[sid]=buildGrade(val,comment,pts,mx);
  if(!l.gradeMax&&parsePts(mx)&&parsePts(pts)!==null)l.gradeMax=parsePts(mx);

@@ -147,7 +147,7 @@ function tutorStudentForm(id){
 function tutorSaveStudent(id){
   let v=x=>(document.getElementById(x)||{}).value||'';
   let last=v('ts-last').trim(),first=v('ts-first').trim();
-  if(!last||!first){alert('Укажите фамилию и имя.');return}
+  if(!last||!first){uiAlert('Укажите фамилию и имя.');return}
   let s=id?P(id):{id:uid(),tutor:true,classIds:[],status:'active',customFields:{},tutorInfo:{}};
   s.lastName=last;s.firstName=first;s.middleName=v('ts-mid').trim();
   let i=tInfo(s);
@@ -162,9 +162,9 @@ function tutorSaveStudent(id){
   if(!id){S.view='student';S.studentId=s.id}
   render();
 }
-function tutorDeleteStudent(id){
+async function tutorDeleteStudent(id){
   let n=tutorAllLessons(id).length;
-  if(!confirm('Удалить ученика навсегда'+(n?' вместе с '+tutorPluralLessons(n)+' и оплатами':'')+'? Обычно достаточно перевести в архив. Действие необратимо.'))return;
+  if(!await uiConfirm('Удалить ученика навсегда'+(n?' вместе с '+tutorPluralLessons(n)+' и оплатами':'')+'? Обычно достаточно перевести в архив. Действие необратимо.'))return;
   D.students=D.students.filter(s=>s.id!==id);
   D.lessons=D.lessons.filter(l=>!(l.tutor&&l.classId===id));
   D.tutorPayments=tutorPayments().filter(p=>p.studentId!==id);
@@ -174,7 +174,7 @@ function tutorDeleteStudent(id){
 /* ---- оплаты ---- */
 function openTutorPayment(sid){
   let list=tutorStudentsList();
-  if(!list.length){alert('Сначала добавьте ученика.');return}
+  if(!list.length){uiAlert('Сначала добавьте ученика.');return}
   sid=sid||list[0].id;
   let s=P(sid),bal=tutorBalance(sid),price=tInfo(s).price||0;
   let sugg=bal<-0.5?-bal:price*4;
@@ -188,9 +188,9 @@ function openTutorPayment(sid){
 }
 function saveTutorPayment(){
   let amount=+document.getElementById('tp-amount').value;
-  if(!amount||amount<=0){alert('Укажите сумму.');return}
+  if(!amount||amount<=0){uiAlert('Укажите сумму.');return}
   tutorPayments();
   D.tutorPayments.push({id:uid(),studentId:document.getElementById('tp-student').value,date:document.getElementById('tp-date').value||toISO(new Date()),amount,method:document.getElementById('tp-method').value,note:document.getElementById('tp-note').value.trim()});
   save();closeModal();render();
 }
-function deleteTutorPayment(id){if(!confirm('Удалить запись об оплате?'))return;D.tutorPayments=tutorPayments().filter(p=>p.id!==id);save();render()}
+async function deleteTutorPayment(id){if(!await uiConfirm('Удалить запись об оплате?'))return;D.tutorPayments=tutorPayments().filter(p=>p.id!==id);save();render()}

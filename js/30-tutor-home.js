@@ -211,5 +211,5 @@ function tutorFillWeek(){
     });
   });
   save();render();
-  alert((created?'Создано уроков: '+created+'.':'Новых уроков не создано — на этой неделе всё уже стоит в расписании.')+(skipped.length?'\n\nПропущено:\n'+skipped.join('\n'):''));
+  uiAlert((created?'Создано уроков: '+created+'.':'Новых уроков не создано — на этой неделе всё уже стоит в расписании.')+(skipped.length?'\n\nПропущено:\n'+skipped.join('\n'):''));
 }

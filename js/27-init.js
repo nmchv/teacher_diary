@@ -38,13 +38,13 @@ function downloadRawData(){
  let a=document.createElement('a');a.href=url;a.download='Дневник-учителя-повреждённые-данные-'+toISO(new Date())+'.json';a.click();
  setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
-function startEmpty(){
- if(!confirm('Начать с пустым дневником? Повреждённые данные останутся в браузере отдельной копией, но лучше сначала скачать их.'))return;
+async function startEmpty(){
+ if(!await uiConfirm('Начать с пустым дневником? Повреждённые данные останутся в браузере отдельной копией, но лучше сначала скачать их.'))return;
  try{
   localStorage.setItem(LS_KEY+'_corrupted_'+Date.now(),localStorage.getItem(LS_KEY));
   localStorage.removeItem(LS_KEY);
  }catch(err){
-  if(!confirm('Сохранить отдельную копию не удалось. Всё равно удалить повреждённые данные?'))return;
+  if(!await uiConfirm('Сохранить отдельную копию не удалось. Всё равно удалить повреждённые данные?'))return;
   localStorage.removeItem(LS_KEY);
  }
  location.reload();
@@ -63,9 +63,15 @@ function showBootError(err){
 /* Дневник открыт в двух вкладках: подхватываем сохранённое в другой, чтобы не затереть. */
 window.addEventListener('storage',ev=>{
  if(!D||ev.key!==LS_KEY||!ev.newValue||!document.documentElement.dataset.ready)return;
+ /* пока открыт вопрос пользователю, данные под ним не подменяем */
+ uiWhenIdle(applyOtherTabData);
+});
+function applyOtherTabData(){
+ const value=localStorage.getItem(LS_KEY);
+ if(!value)return;
  const prev=D,editing=S.lessonModal&&S.lessonModal.mode==='edit';
  const editedBefore=editing&&JSON.stringify(L(S.lessonModal.draft.id));
- try{D=JSON.parse(ev.newValue);normalizeData();planDefaults()}
+ try{D=JSON.parse(value);normalizeData();planDefaults()}
  catch(err){D=prev;console.warn(err);return}
  if(editing&&editedBefore!==JSON.stringify(L(S.lessonModal.draft.id)))S.lessonModal.externalChange=true;
  if(S.view==='class'&&!C(S.classId)||S.view==='student'&&!P(S.studentId))S.view='home';
@@ -73,7 +79,7 @@ window.addEventListener('storage',ev=>{
  const modal=S.lessonModal;S.lessonModal=null;
  render();
  S.lessonModal=modal;
-});
+}
 
 Boot.run([
  {text:'Подключаемся…',run:connectStorage},

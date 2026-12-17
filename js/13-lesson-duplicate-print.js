@@ -34,7 +34,7 @@ function confirmDuplicateLesson(sourceId){
    if(isTutor){
     let timeEl=document.querySelector('.dup-time[data-class="'+classId+'"]');
     let startTime=timeEl?timeEl.value:'';
-    if(!startTime){alert('Укажите время начала.');return}
+    if(!startTime){uiAlert('Укажите время начала.');return}
     if(!checkNotBlocked(date,null))return;
      let nl={id:uid(),date,lessonNumber:null,startTime,endTime:'',classId,topic:copyTopic?l.topic:'',
       customFields:{},attendance:{},grades:{},materialIds:copyMaterials?([...(l.materialIds||[])]):[]};
@@ -54,7 +54,7 @@ function confirmDuplicateLesson(sourceId){
    }
   });
   save();closeModal();
-  alert('Создано уроков: '+created+(skipped.length?'.\nПропущено:\n'+skipped.join('\n'):''));
+  uiAlert('Создано уроков: '+created+(skipped.length?'.\nПропущено:\n'+skipped.join('\n'):''));
   render();
 }
 

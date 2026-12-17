@@ -81,22 +81,22 @@ async function uploadDocument(input){
 async function openDocument(id){
  let d=D.documents.find(x=>x.id===id);if(!d)return;
  let blob=await fileStoreGet(id);
- if(!blob){alert('Файл не найден в хранилище.');return}
+ if(!blob){uiAlert('Файл не найден в хранилище.');return}
  openFileViewer({name:d.filename,type:d.mimeType||blob.type,blob});
 }
 async function downloadDocument(id){
  let d=D.documents.find(x=>x.id===id);if(!d)return;
  let blob=await fileStoreGet(id);
- if(!blob){alert('Файл не найден в хранилище.');return}
+ if(!blob){uiAlert('Файл не найден в хранилище.');return}
  let url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=d.filename;a.click();URL.revokeObjectURL(url);
 }
-function renameDocumentCategory(id){
+async function renameDocumentCategory(id){
  let d=D.documents.find(x=>x.id===id);
- let nv=prompt('Категория документа:',d.category||'');
+ let nv=await uiPrompt('Категория документа:',d.category||'');
  if(nv!==null){d.category=nv.trim()||'Без категории';save();render()}
 }
-function deleteDocumentConfirm(id){
- if(!confirm('Удалить документ?'))return;
+async function deleteDocumentConfirm(id){
+ if(!await uiConfirm('Удалить документ?'))return;
  D.documents=D.documents.filter(x=>x.id!==id);
  fileStoreDelete(id).catch(()=>{});
  save();render();
@@ -147,7 +147,7 @@ function openNewMeeting(){
 }
 function saveNewMeeting(){
  let title=document.getElementById('mt-title').value.trim(),date=document.getElementById('mt-date').value;
- if(!title||!date){alert('Укажите тему и дату.');return}
+ if(!title||!date){uiAlert('Укажите тему и дату.');return}
  D.meetings.push({id:uid(),title,date,time:document.getElementById('mt-time').value.trim(),
   location:document.getElementById('mt-loc').value.trim(),participants:document.getElementById('mt-part').value.trim(),
   agenda:document.getElementById('mt-agenda').value});
@@ -172,7 +172,7 @@ function saveEditMeeting(id){
  m.participants=document.getElementById('mt-part').value.trim();m.agenda=document.getElementById('mt-agenda').value;
  save();closeModal();render();
 }
-function deleteMeeting(id){if(!confirm('Удалить совещание?'))return;D.meetings=D.meetings.filter(x=>x.id!==id);save();closeModal();render()}
+async function deleteMeeting(id){if(!await uiConfirm('Удалить совещание?'))return;D.meetings=D.meetings.filter(x=>x.id!==id);save();closeModal();render()}
 
 /* ---- Рабочие задачи ---- */
 function priorityLabel(p){return {low:'Низкий',high:'Высокий'}[p]||'Средний'}
@@ -217,7 +217,7 @@ function openNewWorkTask(){
 }
 function saveNewWorkTask(){
  let title=document.getElementById('wt-title').value.trim();
- if(!title){alert('Укажите задачу.');return}
+ if(!title){uiAlert('Укажите задачу.');return}
  D.workTasks.push({id:uid(),title,dueDate:document.getElementById('wt-due').value,priority:document.getElementById('wt-pri').value,status:'todo',notes:document.getElementById('wt-notes').value});
  save();closeModal();render();
 }
@@ -240,7 +240,7 @@ function saveEditWorkTask(id){
  save();closeModal();render();
 }
 function toggleWorkTaskDone(id){let t=D.workTasks.find(x=>x.id===id);if(t){t.status=t.status==='done'?'todo':'done';save();render()}}
-function deleteWorkTask(id){if(!confirm('Удалить задачу?'))return;D.workTasks=D.workTasks.filter(x=>x.id!==id);save();closeModal();render()}
+async function deleteWorkTask(id){if(!await uiConfirm('Удалить задачу?'))return;D.workTasks=D.workTasks.filter(x=>x.id!==id);save();closeModal();render()}
 
 /* ---- Коллеги ---- */
 function colleagueFio(c){return e(c.lastName)+' '+e(c.firstName)+(c.middleName?' '+e(c.middleName):'')}
@@ -328,7 +328,7 @@ function openNewColleague(){
 }
 function saveNewColleague(){
  let last=document.getElementById('cl-last').value.trim(),first=document.getElementById('cl-first').value.trim();
- if(!last||!first){alert('Заполните фамилию и имя.');return}
+ if(!last||!first){uiAlert('Заполните фамилию и имя.');return}
  let c={id:uid(),lastName:last,firstName:first,middleName:document.getElementById('cl-mid').value.trim(),customFields:{}};
  D.settings.fields.colleague.filter(f=>f.visible).forEach(f=>{let el=document.getElementById('clf_'+f.key);if(el)c.customFields[f.key]=readFieldValue(f,el)});
  D.colleagues.push(c);save();closeModal();render();
@@ -359,8 +359,8 @@ function saveEditColleague(id){
  D.settings.fields.colleague.filter(f=>f.visible).forEach(f=>{let el=document.getElementById('clf_'+f.key);if(el)c.customFields[f.key]=readFieldValue(f,el)});
  save();closeModal();render();
 }
-function deleteColleague(id){
- if(!confirm('Удалить коллегу? Ссылки на него (например, «классный руководитель» у классов) тоже будут очищены.'))return;
+async function deleteColleague(id){
+ if(!await uiConfirm('Удалить коллегу? Ссылки на него (например, «классный руководитель» у классов) тоже будут очищены.'))return;
  D.classes.forEach(cl=>{Object.keys(cl.customFields||{}).forEach(k=>{let fd=fieldByKey('class',k);if(fd&&fd.type==='colleagueLink'&&cl.customFields[k]===id)cl.customFields[k]=''})});
  D.colleagues=D.colleagues.filter(x=>x.id!==id);
  save();closeModal();render();

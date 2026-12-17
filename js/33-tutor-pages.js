@@ -198,8 +198,8 @@ function tutorAddTopics(){
   if(!t.length)return;t.forEach(title=>tutorProgram(s).push({id:uid(),title,done:false}));save();render();
 }
 function tutorToggleTopic(id){let it=tutorProgram(tutorProgS()).find(x=>x.id===id);if(it){it.done=!it.done;save();render()}}
-function tutorRenameTopic(id){let it=tutorProgram(tutorProgS()).find(x=>x.id===id);let v=prompt('Название темы:',it.title);if(v&&v.trim()){it.title=v.trim();save();render()}}
-function tutorDeleteTopic(id){if(!confirm('Удалить тему из программы?'))return;let s=tutorProgS();tInfo(s).program=tutorProgram(s).filter(x=>x.id!==id);save();render()}
+async function tutorRenameTopic(id){let it=tutorProgram(tutorProgS()).find(x=>x.id===id);let v=await uiPrompt('Название темы:',it.title);if(v&&v.trim()){it.title=v.trim();save();render()}}
+async function tutorDeleteTopic(id){if(!await uiConfirm('Удалить тему из программы?'))return;let s=tutorProgS();tInfo(s).program=tutorProgram(s).filter(x=>x.id!==id);save();render()}
 function tutorMoveTopic(i,d){let a=tutorProgram(tutorProgS()),j=i+d;if(j<0||j>=a.length)return;[a[i],a[j]]=[a[j],a[i]];save();render()}
 function tutorPlanTopic(id){
   let s=tutorProgS(),it=tutorProgram(s).find(x=>x.id===id);

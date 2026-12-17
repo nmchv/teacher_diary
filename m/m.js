@@ -29,7 +29,8 @@ function start(){
 /* Открыли мобильную версию — значит, снова переходим на неё с главного адреса. */
 function wantMobile(){try{localStorage.removeItem('teacher-diary-full')}catch(err){}}
 /* Данные могли изменить в полной версии: в соседней вкладке или пока страница лежала в кэше «Назад». */
-function reload(){
+function reload(){uiWhenIdle(reloadNow)}
+function reloadNow(){
  if(!loaded)return;
  try{loadData();planDefaults()}catch(err){console.warn(err);location.reload();return}
  /* раздел полной версии открыт в рамке: данные обновили, а саму рамку не перезагружаем */
@@ -156,7 +157,7 @@ function dayScreen(date){
 
 /* ---------- новый урок ---------- */
 function newLesson(date,num,classId){
- if(!D.classes.length){alert('Сначала создайте класс.');go('classes');return}
+ if(!D.classes.length){uiAlert('Сначала создайте класс.');go('classes');return}
  const selected=classId&&C(classId)?classId:(sortedClasses(D.classes.filter(c=>c.type!=='club'))[0]||sortedClasses(D.classes)[0]).id;
  const free=num||LESSON_TIMES.map(t=>t.n).find(n=>!findBlock(date,n)&&!activeLessons().some(l=>l.date===date&&+l.lessonNumber===n))||1;
  openModal('Новый урок',
@@ -176,13 +177,13 @@ function newLessonClassChanged(first){
  if(club){$('nl-start').value='';$('nl-end').value=''}else newLessonNumChanged();
  if(first!==true){$('nl-ktp-block').innerHTML=ktpPickerHtml('nl-ktp',val('nl-class'),'','nl-topic');$('nl-topic').value=''}
 }
-function createLesson(){
+async function createLesson(){
  const date=val('nl-date'),classId=val('nl-class'),c=C(classId);
- if(!date||!c){alert('Заполните дату и класс.');return}
+ if(!date||!c){uiAlert('Заполните дату и класс.');return}
  const club=c.type==='club',num=club?null:+val('nl-num');
- if(club&&!val('nl-start')){alert('Укажите время начала.');return}
+ if(club&&!val('nl-start')){uiAlert('Укажите время начала.');return}
  if(!checkNotBlocked(date,num))return;
- if(!club&&activeLessons().some(l=>l.date===date&&+l.lessonNumber===num)&&!confirm('На этот урок уже есть запись. Добавить ещё одну?'))return;
+ if(!club&&activeLessons().some(l=>l.date===date&&+l.lessonNumber===num)&&!await uiConfirm('На этот урок уже есть запись. Добавить ещё одну?'))return;
  const l={id:uid(),date,lessonNumber:num,startTime:val('nl-start'),endTime:val('nl-end'),classId,topic:val('nl-topic'),customFields:{},attendance:{},grades:{},materialIds:[]};
  ktpApplyToLesson(l,ktpPickValue('nl-ktp'));
  D.lessons.push(l);save();closeModal();go('lesson/'+l.id);
@@ -282,9 +283,9 @@ function toggleAtt(lid,sid){
  fillPresent(l);l.attendance[sid]=next;
  save();render();
 }
-function allPresent(lid){
+async function allPresent(lid){
  const l=L(lid);if(!l)return;
- if(Object.values(l.attendance).includes('н')&&!confirm('Сбросить отметки об отсутствии на этом уроке?'))return;
+ if(Object.values(l.attendance).includes('н')&&!await uiConfirm('Сбросить отметки об отсутствии на этом уроке?'))return;
  roster(l).forEach(s=>l.attendance[s.id]='+');
  save();render();
 }
@@ -325,12 +326,12 @@ function pickGrade(btn){
  input.value=on?'':btn.dataset.v;
  btn.parentElement.querySelectorAll('.chip').forEach(c=>c.classList.toggle('on',!on&&c===btn));
 }
-function saveGrade(lid,sid){
+async function saveGrade(lid,sid){
  const l=L(lid);if(!l){closeModal();render();return}
  const v=val('g-val'),com=val('g-com'),pts=val('g-pts'),max=gradeMax(l),beh=val('g-beh');
- if(pts&&parsePts(pts)===null){alert('Баллы — это число, например 7 или 7,5.');return}
- if(com&&!v&&!pts){alert('Комментарий сохраняется вместе с оценкой или баллами.');return}
- if(max!==''&&parsePts(pts)>max&&!confirm('Баллов больше максимума. Сохранить всё равно?'))return;
+ if(pts&&parsePts(pts)===null){uiAlert('Баллы — это число, например 7 или 7,5.');return}
+ if(com&&!v&&!pts){uiAlert('Комментарий сохраняется вместе с оценкой или баллами.');return}
+ if(max!==''&&parsePts(pts)>max&&!await uiConfirm('Баллов больше максимума. Сохранить всё равно?'))return;
  if(v||parsePts(pts)!==null)l.grades[sid]=buildGrade(v,com,pts,max);else delete l.grades[sid];
  l.behaviorNotes=l.behaviorNotes||{};
  if(beh)l.behaviorNotes[sid]=beh;else delete l.behaviorNotes[sid];
@@ -354,7 +355,7 @@ function lessonMenu(id){
 function moveLesson(id){
  const l=L(id);if(!l)return;
  const date=val('ed-date'),num=$('ed-num')?+val('ed-num'):null;
- if(!date){alert('Укажите дату.');return}
+ if(!date){uiAlert('Укажите дату.');return}
  if((date!==l.date||num!==(l.lessonNumber||null))&&!checkNotBlocked(date,num))return;
  l.date=date;l.lessonNumber=num;l.startTime=val('ed-start');l.endTime=val('ed-end');
  save();closeModal();render();toast('Сохранено');
@@ -367,17 +368,17 @@ function copyLesson(id){
  const graded=roster(l).filter(s=>l.grades[s.id]);
  graded.forEach(s=>{const g=l.grades[s.id];lines.push('- '+studentFioPlain(s)+': '+gradeText(g)+(g.comment?' — '+g.comment:''))});
  if(!graded.length)lines.push('(оценок пока нет)');
- if(!navigator.clipboard){alert('Браузер не разрешает копирование.');return}
- navigator.clipboard.writeText(lines.join('\n')).then(()=>{closeModal();toast('Скопировано')},()=>alert('Не удалось скопировать.'));
+ if(!navigator.clipboard){uiAlert('Браузер не разрешает копирование.');return}
+ navigator.clipboard.writeText(lines.join('\n')).then(()=>{closeModal();toast('Скопировано')},()=>uiAlert('Не удалось скопировать.'));
 }
-function cancelToggle(id){
+async function cancelToggle(id){
  const l=L(id);if(!l)return;
- if(!l.cancelled&&!confirm('Отметить урок как отменённый? Тема и план сохранятся, в статистику урок не войдёт.'))return;
+ if(!l.cancelled&&!await uiConfirm('Отметить урок как отменённый? Тема и план сохранятся, в статистику урок не войдёт.'))return;
  l.cancelled=!l.cancelled;save();closeModal();render();
 }
-function archiveLesson(id){
+async function archiveLesson(id){
  const l=L(id);if(!l)return;
- if(!confirm('Убрать урок в архив? 30 дней его можно восстановить в полной версии: «Работа → Архив уроков».'))return;
+ if(!await uiConfirm('Убрать урок в архив? 30 дней его можно восстановить в полной версии: «Работа → Архив уроков».'))return;
  l.archived=true;l.archivedAt=toISO(new Date());save();closeModal();go('day/'+l.date,true);
 }
 
@@ -398,7 +399,7 @@ function classScreen(c){
  const att=avgAttendance(counted);
  return {back:'classes',title:e(c.name),sub:e([c.subject,c.academicYear].filter(Boolean).join(' · ')),
   action:'<button class="small-btn" onclick="classForm(\''+e(c.id)+'\')">Изменить</button>',
-  body:'<div class="stats">'+stat(ps.length,'учеников')+stat(round2(avg(grades)),'средняя')+stat(attendanceShort(att),'на уроке в среднем')+'</div>'+
+  body:'<div class="stats">'+stat(ps.length,'учеников')+stat(round2(avg(grades)),'средняя')+stat(attendanceShort(att),'посещаемость')+'</div>'+
    '<button class="wide primary" onclick="newLesson(\''+toISO(new Date())+'\',0,\''+e(c.id)+'\')">'+icon('plus')+'Новый урок</button>'+
    '<button class="wide" onclick="go(\'full/class/'+e(c.id)+'\')">Полная страница класса: рассадка, таблицы, статистика</button>'+
    '<h3>Ученики</h3>'+(ps.length?'<div class="list">'+ps.map(studentRow).join('')+'</div>':'<p class="empty">Учеников пока нет.</p>')+
@@ -418,8 +419,8 @@ function classForm(id){
 function saveClass(id){
  const old=id?C(id):null,type=old?old.type:val('c-type');
  let name,gradeNumber=null,gradeLetter='';
- if(type==='club'){name=val('c-name');if(!name){alert('Укажите название кружка.');return}}
- else{const num=val('c-num');if(!num){alert('Укажите номер класса.');return}gradeNumber=+num;gradeLetter=val('c-letter');name=num+gradeLetter}
+ if(type==='club'){name=val('c-name');if(!name){uiAlert('Укажите название кружка.');return}}
+ else{const num=val('c-num');if(!num){uiAlert('Укажите номер класса.');return}gradeNumber=+num;gradeLetter=val('c-letter');name=num+gradeLetter}
  const c=old||{id:uid(),type,parentClubId:null,academicYear:D.settings.academicYear,customFields:{}};
  Object.assign(c,{name,gradeNumber,gradeLetter,subject:val('c-subj')});
  if(!old)D.classes.push(c);
@@ -469,7 +470,7 @@ function studentForm(id,classId){
 }
 function saveStudent(id){
  const last=val('s-last'),first=val('s-first');
- if(!last||!first){alert('Заполните фамилию и имя.');return}
+ if(!last||!first){uiAlert('Заполните фамилию и имя.');return}
  const old=id?P(id):null;
  const s=old||{id:uid(),status:'active',customFields:{}};
  Object.assign(s,{lastName:last,firstName:first,middleName:val('s-mid'),homeschool:$('s-home').checked,
@@ -478,9 +479,9 @@ function saveStudent(id){
  if(!old)D.students.push(s);
  save();closeModal();render();toast('Сохранено');
 }
-function archiveToggle(id){
+async function archiveToggle(id){
  const s=P(id);if(!s)return;
- if(s.status!=='archived'&&!confirm('Убрать ученика в архив? Оценки и посещаемость сохранятся.'))return;
+ if(s.status!=='archived'&&!await uiConfirm('Убрать ученика в архив? Оценки и посещаемость сохранятся.'))return;
  s.status=s.status==='archived'?'active':'archived';
  save();render();
 }
@@ -508,3 +509,11 @@ function toggleTheme(){
 }
 
 start();
+/* Экран загрузки лежит в m/index.html — убираем, когда страница нарисована (или показана ошибка). */
+(function(){
+ clearTimeout(window.bootWatchdog);
+ const screen=$('boot-screen');
+ if(!screen)return;
+ screen.classList.add('boot-hidden');
+ setTimeout(()=>screen.remove(),300);
+})();

@@ -63,17 +63,6 @@ function reportsClassesWidgetHtml(){
  if(groups.tutor)html+='<div class="rp-row">'+head('tutor','Ученики','Выбрать или снять всех учеников')+cells('tutor')+'</div>';
  return html+'</section>';
 }
-function reportsPeriodWidgetHtml(){
- let quarters=D.settings.quarters||[],today=toISO(new Date());
- let per=reportsPlanResolvePeriod();
- let short=d=>fmtDate(d).slice(0,5);
- let opt=(id,name,dates)=>'<button type="button" class="rp-seg'+(per===id?' on':'')+'" data-rp="p-'+id+'" aria-pressed="'+(per===id)+'" onclick="setReportsPlanPeriod(\''+id+'\')"><b>'+name+'</b><span>'+dates+'</span></button>';
- return '<div class="rp-segs" role="group" aria-label="Период">'+
-   quarters.map(q=>opt(q.id,e(q.name),short(q.startDate)+' – '+short(q.endDate))).join('')+
-   opt('custom','Свой период','по датам')+
-  '</div>'+
-  (per==='custom'?'<div class="rp-dates"><label class="rp-date"><span>С</span><input type="date" value="'+e(S.reportsPlanFrom||today)+'" onchange="S.reportsPlanFrom=this.value"></label><label class="rp-date"><span>По</span><input type="date" value="'+e(S.reportsPlanTo||today)+'" onchange="S.reportsPlanTo=this.value"></label></div>':'');
-}
 function selectOnlyParallels(){
   if(S.tutorMode){S.reportsSelClasses=new Set(tutorStudentsList().map(s=>s.id));reportsRender();return}
   let list=reportsClassList().filter(c=>c.type!=='club');
@@ -91,10 +80,12 @@ function commentMatches(comment,query){
 }
 function collectCommentRows(classes,q){
  let out=[];
+ let period=printPeriod('reports');
+ if(period.error)return out;
  let includeHS=S.reportsIncludeHomeschool!==false;
  classes.forEach(c=>{
   let ps=sortStudentsList(people(c.id),S.studentSort).filter(s=>includeHS||!s.homeschool);
-  let ls=activeLessons().filter(l=>l.classId===c.id&&!l.cancelled).sort((a,b)=>a.date.localeCompare(b.date));
+  let ls=activeLessons().filter(l=>l.classId===c.id&&!l.cancelled&&period.has(l.date)).sort((a,b)=>a.date.localeCompare(b.date));
   let rows=[];
   ps.forEach(st=>{ls.forEach(l=>{let g=(l.grades||{})[st.id];if(g&&commentMatches(g.comment,q))rows.push({s:st,l,g,bn:((l.behaviorNotes||{})[st.id]||'').trim()})})});
   if(rows.length)out.push({c,rows});
@@ -149,7 +140,7 @@ function reportSketch(kind){
  return '<svg class="rp-sketch rp-sketch-'+kind+'" viewBox="0 0 116 68" aria-hidden="true" focusable="false"><rect class="paper" x="1" y="1" width="114" height="66" rx="5"/>'+body+'</svg>';
 }
 const REPORT_TYPES=[
- {id:'full',name:'Оценки и посещаемость',hint:'Все уроки за всё время',note:'По таблице на каждый класс, ученики по алфавиту. Замечания о поведении — списком под таблицей.',print:'openPrintFullReport'},
+ {id:'full',name:'Оценки и посещаемость',hint:'Уроки за выбранный период',note:'По таблице на каждый класс, ученики по алфавиту. Замечания о поведении — списком под таблицей.',print:'openPrintFullReport'},
  {id:'plan',name:'План уроков',hint:'Темы и задания за период',note:'По таблице на каждый класс с датами уроков за выбранный период.',print:'openPrintQuarterPlanReport'},
  {id:'lesson',name:'Один урок по датам',hint:'Работа, прошедшая в разные дни',note:'Например, входная контрольная: укажите, когда она была в каждом классе.',print:'openPrintLessonReport'},
  {id:'comment',name:'По комментарию',hint:'Поиск по тексту у оценок',note:'Введите часть слова, несколько слов или число баллов. Регистр не важен.',print:'openPrintCommentReport'}
@@ -161,9 +152,10 @@ function reportsLessonDatesHtml(selected){
 }
 function reportsPanelHtml(type,selected){
  let n=selected.length,body='';
- if(type.id==='plan')body=reportsPeriodWidgetHtml()+reportsPlanControlsHtml();
+ if(type.id==='full')body=printPeriodHtml('reports');
+ else if(type.id==='plan')body=printPeriodHtml('reports')+reportsPlanControlsHtml();
  else if(type.id==='lesson')body=reportsLessonDatesHtml(selected);
- else if(type.id==='comment')body=commentInputHtml('report-comment',S.reportsComment||'',' class="rp-search" aria-label="Комментарий или его часть" oninput="S.reportsComment=this.value;updateCommentReportPreview()"')+
+ else if(type.id==='comment')body=printPeriodHtml('reports')+commentInputHtml('report-comment',S.reportsComment||'',' class="rp-search" aria-label="Комментарий или его часть" oninput="S.reportsComment=this.value;updateCommentReportPreview()"')+
    '<div id="report-comment-preview" class="rp-preview">'+commentReportPreviewHtml()+'</div>';
  let homeschool=type.id==='plan'?'':'<label class="rp-switch"><input type="checkbox" data-rp="homeschool" '+(S.reportsIncludeHomeschool?'checked':'')+' onchange="S.reportsIncludeHomeschool=this.checked;updateCommentReportPreview()"><span>Вместе с учениками на домашнем и семейном обучении</span></label>';
  let who=!n?'Сначала выберите, кого печатать':reportsPlural(n,'таблица','таблицы','таблиц');
@@ -188,30 +180,23 @@ function reportsPage(){
 }
 function openPrintFullReport(){
  let classes=reportsDedupe(reportsSelectedClasses());
- if(!classes.length){alert('Выберите хотя бы один класс или кружок.');return}
+ if(!classes.length){uiAlert('Выберите хотя бы один класс или кружок.');return}
  let includeHS=S.reportsIncludeHomeschool!==false;
- let body='<h1>Общая ведомость оценок и посещаемости</h1>';
+ let period=printPeriodOrAlert('reports');if(!period)return;
+ let body='<h1>Общая ведомость оценок и посещаемости</h1><p class="muted">'+e(period.label)+'</p>';
  classes.forEach(c=>{
   let ps=sortStudentsList(peopleGroup(c.id),S.studentSort).filter(s=>includeHS||!s.homeschool);
-  let ls=groupLessons(c.id).filter(l=>!l.cancelled).sort((a,b)=>a.date.localeCompare(b.date));
+  let ls=groupLessons(c.id).filter(l=>!l.cancelled&&period.has(l.date)).sort((a,b)=>a.date.localeCompare(b.date));
   let multi=ls.some(l=>l.classId!==c.id);
   body+='<h3>'+e(c.name)+(c.type==='club'?' (кружок)':'')+(c.subject?' · '+e(c.subject):'')+'</h3>';
-  if(!ls.length){body+='<p class="muted">Занятий пока нет.</p>';return}
+  if(!ls.length){body+='<p class="muted">Занятий за выбранный период нет.</p>';return}
   body+='<table class="matrix"><tr><th>Ученик</th>'+ls.map(l=>'<th>'+fmtDateShort(l.date)+(multi&&C(l.classId)?'<br><span class="muted" style="font-weight:400">'+e(C(l.classId).name)+'</span>':'')+'</th>').join('')+'</tr>'+
    ps.map(s=>'<tr><td>'+studentFio(s)+'</td>'+ls.map(l=>{let g=(l.grades||{})[s.id];let a=(l.attendance||{})[s.id];return '<td>'+(g?e(gradeText(g)):(a==='н'?'Н':''))+'</td>'}).join('')+'</tr>').join('')+
    '</table>'+printBehaviorSection(ps,ls);
  });
  openPrintWindow(printDocTitle(classes.map(c=>c.subject),'Общая ведомость'),body);
 }
-/* ---- План уроков на четверть через страницу «Ведомости» ---- */
-function reportsPlanResolvePeriod(){
- let quarters=D.settings.quarters||[],today=toISO(new Date());
- let per=S.reportsPlanPeriod;
- if(!per||(per!=='custom'&&!quarters.find(q=>q.id===per)))per=(quarters.find(q=>q.startDate<=today&&today<=q.endDate)||quarters[0]||{id:'custom'}).id;
- S.reportsPlanPeriod=per;
- return per;
-}
-function setReportsPlanPeriod(v){S.reportsPlanPeriod=v;reportsRender()}
+/* ---- План уроков через страницу «Ведомости» ---- */
 function setReportsPlanOpt(k,v){S.reportsPlanOpts[k]=v}
 /* Поля урока, кроме тех, что уже есть среди основных колонок плана */
 function reportsPlanExtraFields(){
@@ -225,8 +210,8 @@ function reportsPlanControlsHtml(){
     reportsPlanExtraFields().map(f=>chip('f_'+f.key,f.label)).join('')+
    '</div><div class="rp-chips rp-chips-extra">'+chip('cancelled','Включать отменённые уроки')+'</div>';
 }
-function quarterPlanTableHtml(c,from,to,opts){
-  let ls=groupLessons(c.id).filter(l=>l.date>=from&&l.date<=to&&(opts.cancelled||!l.cancelled)).sort((a,b)=>a.date.localeCompare(b.date)||(a.lessonNumber||0)-(b.lessonNumber||0));
+function quarterPlanTableHtml(c,period,opts){
+  let ls=groupLessons(c.id).filter(l=>period.has(l.date)&&(opts.cancelled||!l.cancelled)).sort((a,b)=>a.date.localeCompare(b.date)||(a.lessonNumber||0)-(b.lessonNumber||0));
   if(!ls.length)return '<p class="muted">Уроков за выбранный период нет.</p>';
   let multi=ls.some(l=>l.classId!==c.id);
   let extraFields=reportsPlanExtraFields().filter(f=>opts['f_'+f.key]);
@@ -251,26 +236,17 @@ function quarterPlanTableHtml(c,from,to,opts){
 }
 function openPrintQuarterPlanReport(){
  let classes=reportsDedupe(reportsSelectedClasses());
- if(!classes.length){alert('Выберите хотя бы один класс или кружок.');return}
- let quarters=D.settings.quarters||[];
- let per=reportsPlanResolvePeriod(),from,to,periodLabel;
- if(per!=='custom'){
-  let q=quarters.find(x=>x.id===per);
-  from=q.startDate;to=q.endDate;periodLabel=q.name+' ('+fmtDate(q.startDate)+' – '+fmtDate(q.endDate)+')';
- }else{
-  from=S.reportsPlanFrom||toISO(new Date());to=S.reportsPlanTo||toISO(new Date());
-  if(from>to){alert('Дата «с» позже даты «по». Исправьте период.');return}
-  periodLabel=fmtDate(from)+' – '+fmtDate(to);
- }
- let body='<h1>План уроков</h1><p class="muted">'+e(periodLabel)+'</p>';
+ if(!classes.length){uiAlert('Выберите хотя бы один класс или кружок.');return}
+ let period=printPeriodOrAlert('reports');if(!period)return;
+ let body='<h1>План уроков</h1><p class="muted">'+e(period.label)+'</p>';
  classes.forEach(c=>{
-  body+='<h3>'+e(c.name)+(c.type==='club'?' (кружок)':'')+(c.subject?' · '+e(c.subject):'')+'</h3>'+quarterPlanTableHtml(c,from,to,S.reportsPlanOpts);
+  body+='<h3>'+e(c.name)+(c.type==='club'?' (кружок)':'')+(c.subject?' · '+e(c.subject):'')+'</h3>'+quarterPlanTableHtml(c,period,S.reportsPlanOpts);
  });
  openPrintWindow(printDocTitle(classes.map(c=>c.subject),'План уроков'),body);
 }
 function openPrintLessonReport(){
  let classes=reportsSelectedClasses();
- if(!classes.length){alert('Выберите хотя бы один класс.');return}
+ if(!classes.length){uiAlert('Выберите хотя бы один класс.');return}
  let includeHS=S.reportsIncludeHomeschool!==false;
  let body='<h1>Сводная ведомость по уроку</h1>';
  classes.forEach(c=>{
@@ -291,11 +267,12 @@ function openPrintLessonReport(){
 }
 function openPrintCommentReport(){
  let classes=reportsSelectedClasses();
- if(!classes.length){alert('Выберите хотя бы один класс.');return}
+ if(!classes.length){uiAlert('Выберите хотя бы один класс.');return}
  let input=document.getElementById('report-comment');
  let commentText=input?input.value.trim():(S.reportsComment||'').trim();
- if(!commentText){alert('Введите комментарий или его часть.');return}
- let body='<h1>Ведомость по комментарию — «'+e(commentText)+'»</h1>';
+ if(!commentText){uiAlert('Введите комментарий или его часть.');return}
+ let period=printPeriodOrAlert('reports');if(!period)return;
+ let body='<h1>Ведомость по комментарию — «'+e(commentText)+'»</h1><p class="muted">'+e(period.label)+'</p>';
  let groups=collectCommentRows(classes,commentText);
  groups.forEach(g=>{
   let hasBn=g.rows.some(r=>r.bn);
@@ -307,12 +284,24 @@ function openPrintCommentReport(){
  openPrintWindow(printDocTitle(classes.map(c=>c.subject),'Ведомость по комментарию'),body);
 }
 function openPrintClassGrades(classId){
- let c=C(classId),includeHS=S.classPrintIncludeHomeschool!==false,ps=sortStudentsList(peopleGroup(classId),S.studentSort).filter(s=>includeHS||!s.homeschool);
- let ls=groupLessons(classId).filter(l=>!l.cancelled).sort((a,b)=>a.date.localeCompare(b.date));
+ /* в «Оценках» открыта четверть — предлагаем напечатать именно её */
+ if(S.tab==='grades'){
+  let shown=resolveGradesQuarter(),st=printPeriodState('class');
+  st.mode=shown==='all'?'all':'quarters';st.ids=shown==='all'?[]:[shown];
+ }
+ setModalHtml('Печать ведомости',printPeriodHtml('class')+
+  '<div class="toolbar" style="margin-top:14px"><button class="primary" onclick="printClassGrades(\''+classId+'\')">'+icon('print')+'Печать</button><button onclick="closeModal()">Отмена</button></div>');
+}
+function printClassGrades(classId){
+ let c=C(classId);if(!c)return;
+ let period=printPeriodOrAlert('class');if(!period)return;
+ let includeHS=S.classPrintIncludeHomeschool!==false,ps=sortStudentsList(peopleGroup(classId),S.studentSort).filter(s=>includeHS||!s.homeschool);
+ let ls=groupLessons(classId).filter(l=>!l.cancelled&&period.has(l.date)).sort((a,b)=>a.date.localeCompare(b.date));
  let multi=ls.some(l=>l.classId!==classId);
- let body='<h1>Ведомость оценок — '+e(c.name)+'</h1>'+
+ closeModal();
+ let body='<h1>Ведомость оценок — '+e(c.name)+'</h1><p class="muted">'+e(period.label)+'</p>'+
   (ls.length?'<table class="matrix"><tr><th>Ученик</th>'+ls.map(l=>'<th>'+fmtDateShort(l.date)+(multi&&C(l.classId)?'<br><span class="muted" style="font-weight:400">'+e(C(l.classId).name)+'</span>':'')+'</th>').join('')+'</tr>'+
-   ps.map(s=>'<tr><td>'+studentFio(s)+'</td>'+ls.map(l=>{let g=(l.grades||{})[s.id];let a=(l.attendance||{})[s.id];return '<td>'+(g?e(gradeText(g)):(a==='н'?'Н':''))+'</td>'}).join('')+'</tr>').join('')+'</table>'+printBehaviorSection(ps,ls):'<p class="muted">Уроков пока нет.</p>');
+   ps.map(s=>'<tr><td>'+studentFio(s)+'</td>'+ls.map(l=>{let g=(l.grades||{})[s.id];let a=(l.attendance||{})[s.id];return '<td>'+(g?e(gradeText(g)):(a==='н'?'Н':''))+'</td>'}).join('')+'</tr>').join('')+'</table>'+printBehaviorSection(ps,ls):'<p class="muted">Уроков за выбранный период нет.</p>');
  openPrintWindow(printDocTitle([c.subject],'Ведомость — '+c.name),body);
 }
 function copyLessonResultsText(id){
@@ -330,30 +319,30 @@ function copyLessonResultsText(id){
 }
 function copyTextToClipboard(text){
  if(navigator.clipboard&&navigator.clipboard.writeText){
-  navigator.clipboard.writeText(text).then(()=>alert('Скопировано в буфер обмена.')).catch(()=>fallbackCopy(text));
+  navigator.clipboard.writeText(text).then(()=>uiAlert('Скопировано в буфер обмена.')).catch(()=>fallbackCopy(text));
  }else fallbackCopy(text);
 }
 function fallbackCopy(text){
  let ta=document.createElement('textarea');ta.value=text;ta.style.position='fixed';ta.style.opacity='0';document.body.appendChild(ta);ta.select();
  try{document.execCommand('copy')}catch(err){}
- document.body.removeChild(ta);alert('Скопировано в буфер обмена.');
+ document.body.removeChild(ta);uiAlert('Скопировано в буфер обмена.');
 }
 
-function cancelLesson(id){
+async function cancelLesson(id){
  let l=L(id);if(!l)return;
- if(l.cancelled){alert('Этот урок уже отменён.');return}
- if(!confirm('Отметить урок как отменённый?\n\nОн останется в расписании (будет закрашен серым) вместе со своей темой, планом, домашним заданием и заметками, но не будет учитываться в статистике. Ничего не будет автоматически перенесено на другие уроки — при необходимости перенесите план на следующий урок вручную.'))return;
+ if(l.cancelled){uiAlert('Этот урок уже отменён.');return}
+ if(!await uiConfirm('Отметить урок как отменённый?\n\nОн останется в расписании (будет закрашен серым) вместе со своей темой, планом, домашним заданием и заметками, но не будет учитываться в статистике. Ничего не будет автоматически перенесено на другие уроки — при необходимости перенесите план на следующий урок вручную.'))return;
  l.cancelled=true;
  save();closeModal();render();
 }
-function restoreCancelledLesson(id){
+async function restoreCancelledLesson(id){
  let l=L(id);if(!l)return;
- if(!confirm('Отметить, что урок всё же состоялся? Тема/план и т.д. НЕ вернутся автоматически на прежнее место — при необходимости перенесите их обратно вручную.'))return;
+ if(!await uiConfirm('Отметить, что урок всё же состоялся? Тема/план и т.д. НЕ вернутся автоматически на прежнее место — при необходимости перенесите их обратно вручную.'))return;
  l.cancelled=false;
  save();closeModal();render();
 }
-function archiveLessonConfirm(id){
- if(!confirm('Архивировать урок? Он исчезнет из расписания и статистики, но не удалится сразу — хранится в архиве 30 дней и потом удаляется автоматически. Восстановить можно в любой момент в разделе «Работа → Архив уроков».'))return;
+async function archiveLessonConfirm(id){
+ if(!await uiConfirm('Архивировать урок? Он исчезнет из расписания и статистики, но не удалится сразу — хранится в архиве 30 дней и потом удаляется автоматически. Восстановить можно в любой момент в разделе «Работа → Архив уроков».'))return;
  let l=L(id);if(!l)return;
  l.archived=true;l.archivedAt=toISO(new Date());
  save();closeModal();render();
@@ -363,8 +352,8 @@ function restoreLessonFromArchive(id){
  l.archived=false;delete l.archivedAt;
  save();render();
 }
-function purgeLessonForever(id){
- if(!confirm('Удалить урок навсегда, минуя архив? Это действие необратимо.'))return;
+async function purgeLessonForever(id){
+ if(!await uiConfirm('Удалить урок навсегда, минуя архив? Это действие необратимо.'))return;
  D.lessons=D.lessons.filter(x=>x.id!==id);
  save();render();
 }

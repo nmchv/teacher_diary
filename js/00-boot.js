@@ -14,7 +14,6 @@ const Boot=(()=>{
   if(total)el('boot-bar').style.width=Math.round(done/total*100)+'%';
  }
  async function run(steps){
-  clearTimeout(window.bootWatchdog);
   lock(true);
   const started=performance.now();
   for(let i=0;i<steps.length;i++){
@@ -23,6 +22,7 @@ const Boot=(()=>{
    await steps[i].run();
   }
   status('Готово',1,1);
+  clearTimeout(window.bootWatchdog);
   await pause(Math.max(0,MIN_VISIBLE_MS-(performance.now()-started)));
   lock(false);
   const screen=el('boot-screen');
@@ -38,6 +38,9 @@ const Boot=(()=>{
   screen.classList.add('boot-failed');
   screen.setAttribute('role','alertdialog');
   status(title);
+  window.bootContacts();
+  el('boot-slow-title').textContent='Связаться с разработчиком';
+  el('boot-slow-text').textContent='';
   el('boot-text').textContent=text;
   el('boot-actions').replaceChildren(...actions.map(a=>{
    const b=document.createElement('button');

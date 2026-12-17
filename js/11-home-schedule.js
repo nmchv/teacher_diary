@@ -15,7 +15,7 @@ function classHasBirthdayToday(classId){
 }
 function quickCreateClub(date){
   let clubs=sortedClasses(D.classes.filter(c=>c.type==='club'));
-  if(!clubs.length){alert('Сначала создайте кружок/секцию в «＋ Новый урок» → Кружок/секция.');return}
+  if(!clubs.length){uiAlert('Сначала создайте кружок/секцию в «＋ Новый урок» → Кружок/секция.');return}
   if(!checkNotBlocked(date,null))return;
   let opts=clubs.map(c=>'<option value="'+c.id+'">'+e(c.name)+'</option>').join('');
   setModalHtml('Новое занятие кружка/секции','<div class="notice">'+fmtDate(date)+' · '+DAY_NAMES[dayIndexOfDate(date)]+'</div>'+
@@ -30,7 +30,7 @@ function quickCreateClubConfirm(date){
   let startTime=document.getElementById('qc-start').value;
   let endTime=document.getElementById('qc-end').value;
   let topic=document.getElementById('qc-topic').value.trim();
-  if(!startTime||!endTime){alert('Укажите время начала и окончания.');return}
+  if(!startTime||!endTime){uiAlert('Укажите время начала и окончания.');return}
   let l={id:uid(),date,lessonNumber:null,startTime,endTime,classId,topic,customFields:{},attendance:{},grades:{},materialIds:[]};
   D.lessons.push(l);save();closeModal();openLessonModal(l.id);
 }
@@ -50,7 +50,7 @@ function quickCreateMeetingConfirm(date){
   let location=document.getElementById('mt-loc').value.trim();
   let participants=document.getElementById('mt-part').value.trim();
   let agenda=document.getElementById('mt-agenda').value;
-  if(!title){alert('Укажите тему совещания.');return}
+  if(!title){uiAlert('Укажите тему совещания.');return}
   D.meetings.push({id:uid(),title,date,time,location:document.getElementById('mt-loc').value.trim(),participants:document.getElementById('mt-part').value.trim(),agenda:document.getElementById('mt-agenda').value});
   save();closeModal();render();
 }
@@ -179,7 +179,7 @@ function createWeekLessonsFromFormal(){
    });
   });
   save();closeModal();
-  alert('Создано уроков на будущую неделю: '+created+(skipped.length?'.\nПропущено:\n'+skipped.join('\n'):''));
+  uiAlert('Создано уроков на будущую неделю: '+created+(skipped.length?'.\nПропущено:\n'+skipped.join('\n'):''));
   render();
 }
 function widgetSchedule(){
@@ -303,7 +303,7 @@ function confirmBulkCreateWeek(){
  let classId=document.getElementById('bc-class').value;
  let num=+document.getElementById('bc-num').value;
  let cls=C(classId);
- if(cls&&cls.type==='club'){alert('Быстрое заполнение недели работает только для обычных классов — у кружков свободное время, создайте их уроки вручную.');return}
+ if(cls&&cls.type==='club'){uiAlert('Быстрое заполнение недели работает только для обычных классов — у кружков свободное время, создайте их уроки вручную.');return}
  let time=timeFor(num);
  let created=0,skipped=[];
  document.querySelectorAll('.bc-day:checked').forEach(cb=>{
@@ -315,7 +315,7 @@ function confirmBulkCreateWeek(){
   created++;
  });
  save();closeModal();
- alert('Создано пустых уроков: '+created+(skipped.length?'.\nПропущено:\n'+skipped.join('\n'):''));
+ uiAlert('Создано пустых уроков: '+created+(skipped.length?'.\nПропущено:\n'+skipped.join('\n'):''));
  render();
 }
 function widgetTasks(){

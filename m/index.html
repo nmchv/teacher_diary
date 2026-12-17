@@ -15,6 +15,8 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&amp;display=swap" media="print" onload="this.media='all'">
 <link rel="stylesheet" href="m.css?v=3">
 <link rel="stylesheet" href="../css/file-viewer.css?v=1">
+<link rel="stylesheet" href="../css/dialogs.css?v=1">
+<link rel="stylesheet" href="../css/boot.css?v=1">
 <script>
 /* Тема общая с полной версией. В мобильной две: светлая и тёмная. */
 (function(){var t='dark';try{t=localStorage.getItem('teacher-diary-theme')||'dark'}catch(e){}
@@ -22,33 +24,41 @@ var dark=!/^(light|korean|holo)$/.test(t);document.documentElement.classList.tog
 </script>
 </head>
 <body>
+<div id="boot-screen" class="boot-screen" role="status" aria-live="polite"><div class="boot-box"><svg class="boot-art" viewBox="0 0 132 132" fill="none" aria-hidden="true"><rect x="6" y="6" width="120" height="120" rx="28" fill="#111318" stroke="#252A34" stroke-width="2"/><g class="gear" stroke="#5B8DEF" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><circle cx="66" cy="66" r="14"/><path d="M66 30v10M66 92v10M30 66h10M92 66h10M40.5 40.5l7 7M84.5 84.5l7 7M40.5 91.5l7-7M84.5 47.5l7-7"/></g></svg><p class="boot-tag">LOADING</p><div class="boot-title">Дневник учителя</div><div class="boot-status" id="boot-status">Загружаем страницу…</div><div class="boot-track" aria-hidden="true"><span class="boot-bar" id="boot-bar"></span></div><p class="boot-text" id="boot-text"></p><div class="boot-actions" id="boot-actions"></div><div class="boot-slow" id="boot-slow" hidden><b id="boot-slow-title">Загрузка идёт дольше, чем ожидалось</b><span id="boot-slow-text">Проверьте интернет или подождите ещё немного. Если не помогает — напишите нам.</span><div class="boot-links"><a href="https://www.forms.nmchv.ru/form/TERRA12Q" target="_blank" rel="noopener noreferrer">Форма обратной связи</a><a href="https://t.me/a_nemichev" target="_blank" rel="noopener noreferrer">Telegram @a_nemichev</a></div></div><div class="boot-brand"><span>nm</span>chv</div></div></div>
+<script>
+/* Загрузка дольше 5 секунд (считая от открытия страницы): сообщаем об этом и даём связь с разработчиком.
+   Скрипт лежит прямо в странице, поэтому срабатывает, даже если файлы приложения не загрузились. */
+window.bootContacts=function(){var n=document.getElementById('boot-slow');if(n)n.hidden=false};
+window.bootWatchdog=setTimeout(window.bootContacts,Math.max(0,5000-performance.now()));
+</script>
 <header class="bar" id="bar"></header>
 <main id="view"><p class="empty">Загружаем…</p></main>
 <nav class="tabs" id="tabs"></nav>
 <div id="modal"></div>
 <div id="toast" role="status" aria-live="polite"></div>
-<noscript><p class="empty">Для работы дневника нужен JavaScript.</p></noscript>
+<noscript><style>#boot-screen{display:none}</style><p class="empty">Для работы дневника нужен JavaScript.</p></noscript>
 <script async src="https://admin.nmchv.ru/maintenance.js" data-service="teacher_diary"></script>
 <!-- Слой данных и правила — общие с полной версией. Версии (?v=) те же, что в /index.html. -->
-<script defer src="../js/01-constants.js?v=6"></script>
+<script defer src="../js/01-constants.js?v=7"></script>
 <script defer src="../js/02-storage.js?v=8"></script>
-<script defer src="../js/03-indexeddb.js?v=5"></script>
+<script defer src="../js/03-indexeddb.js?v=6"></script>
 <script defer src="../js/04-utils.js?v=6"></script>
-<script defer src="../js/05-charts.js?v=6"></script>
-<script defer src="../js/06-lesson-status.js?v=5"></script>
-<script defer src="../js/07-state.js?v=6"></script>
+<script defer src="../js/04b-dialogs.js?v=1"></script>
+<script defer src="../js/05-charts.js?v=7"></script>
+<script defer src="../js/06-lesson-status.js?v=6"></script>
+<script defer src="../js/07-state.js?v=7"></script>
 <script defer src="../js/09a-icons.js?v=9"></script>
-<script defer src="../js/11-home-schedule.js?v=8"></script>
-<script defer src="../js/12-lesson-modal.js?v=9"></script>
+<script defer src="../js/11-home-schedule.js?v=9"></script>
+<script defer src="../js/12-lesson-modal.js?v=10"></script>
 <script defer src="../js/12b-file-viewer.js?v=1"></script>
-<script defer src="../js/13-lesson-duplicate-print.js?v=8"></script>
+<script defer src="../js/13-lesson-duplicate-print.js?v=9"></script>
 <script defer src="../js/15-custom-fields.js?v=6"></script>
-<script defer src="../js/20-students.js?v=9"></script>
-<script defer src="../js/22-work.js?v=9"></script>
-<script defer src="../js/26-backup.js?v=8"></script>
-<script defer src="../js/28-planning.js?v=11"></script>
+<script defer src="../js/20-students.js?v=10"></script>
+<script defer src="../js/22-work.js?v=10"></script>
+<script defer src="../js/26-backup.js?v=9"></script>
+<script defer src="../js/28-planning.js?v=12"></script>
 <script defer src="../js/29-tutor-core.js?v=2"></script>
 <!-- m.js идёт последним: он заменяет функции отрисовки (render, page, closeModal). -->
-<script defer src="m.js?v=5"></script>
+<script defer src="m.js?v=6"></script>
 </body>
 </html>
