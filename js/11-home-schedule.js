@@ -206,19 +206,19 @@ function widgetSchedule(){
    let isToday=i===todayIndex;
    let isPast=(d<todayStr)||(isToday&&nowMinutes>=endMin);
    let blk=findBlock(d,t.n);
-   if(blk){body+='<div class="ws-cell ws-blocked" title="'+e(blk.reason)+'">'+e(blk.reason).toUpperCase()+'</div>';return}
+   if(blk){body+='<div class="ws-cell ws-blocked'+(isPast?' ws-past':'')+'" title="'+e(blk.reason)+'">'+e(blk.reason).toUpperCase()+'</div>';return}
    let l=activeLessons().find(x=>x.date===d&&+x.lessonNumber===t.n);
    if(l){
     let st=lessonStatus(l);let cls=C(l.classId);
     let flags=(l.flagPractice?icon('flask')+'':'')+(l.flagTest?icon('test')+'':'');
     let cake=(isToday&&d===todayStr&&classHasBirthdayToday(l.classId))?' 🎂':'';
-    body+='<div class="ws-cell ws-st-'+st+(isToday?' ws-today-cell':'')+' click" onclick="openLessonModal(\''+l.id+'\')">'+
+    body+='<div class="ws-cell ws-st-'+st+(isToday?' ws-today-cell':'')+(isPast?' ws-past':'')+' click" onclick="openLessonModal(\''+l.id+'\')">'+
      '<div class="ws-cls">'+e(cls?cls.name:'—')+(flags?' '+flags:'')+cake+'</div>'+
      '<div class="ws-topic">'+(l.cancelled?icon('ban')+' Отменён':e(l.topic||'(без темы)'))+'</div>'+
     '</div>';
     return
    }
-   body+='<div class="ws-cell ws-empty click" onclick="quickCreateLesson(\''+d+'\','+t.n+')">+</div>';
+   body+='<div class="ws-cell ws-empty'+(isPast?' ws-past':'')+' click" onclick="quickCreateLesson(\''+d+'\','+t.n+')">+</div>';
   });
  });
 let clubsHtml='<div class="ws-extra-time-col"></div>';

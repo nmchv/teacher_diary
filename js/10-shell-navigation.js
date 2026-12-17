@@ -18,15 +18,24 @@ const TUTOR_NAV_ITEMS=[
 function navItems(){return S.tutorMode?TUTOR_NAV_ITEMS:NAV_ITEMS}
 function toggleAltNav(){altNav=!altNav;syncSidebar();}
 function setSideOpen(open,delay){
-  clearTimeout(sideTimer);
+  clearTimeout(sideTimer);sideTimer=null;
   const apply=()=>{
-    sideOpen=open;
+    sideTimer=null;
     const side=document.querySelector('.side');
+    /* «ушёл курсор» иногда приходит, когда он всё ещё над панелью (перерисовка, всплывающее окно) */
+    if(!open&&side&&side.matches(':hover')&&matchMedia('(hover:hover)').matches)return;
+    sideOpen=open;
     if(side)side.classList.toggle('side-open',open);
     document.body.classList.toggle('sidebar-open',open);
   };
   if(delay)sideTimer=setTimeout(apply,delay);else apply();
 }
+/* Один обработчик на всю страницу и всегда для текущей панели: после смены режима
+   панель создаётся заново, и обработчик старой закрывал новую от любого клика. */
+document.addEventListener('pointerdown',ev=>{
+  const side=document.querySelector('.side');
+  if(sideOpen&&side&&!side.contains(ev.target))setSideOpen(false);
+});
 /* Каркас создаётся один раз: панель не пересоздаётся при переходах,
    поэтому анимации не обрываются и не проигрываются заново. */
 function buildShell(){
@@ -34,6 +43,7 @@ function buildShell(){
   const mode=S.tutorMode?'tutor':'school';
   if(app.querySelector('.side')&&app.dataset.mode===mode)return;
   app.dataset.mode=mode;
+  setSideOpen(false);
   const NAV=navItems(),altLabel=S.tutorMode?'Ученики':'Классы и группы';
   app.innerHTML=
   '<aside class="side" aria-label="Разделы">'+
@@ -52,12 +62,13 @@ function buildShell(){
   '</aside><main class="main"></main>';
   const side=app.querySelector('.side');
   side.addEventListener('pointerenter',ev=>{if(ev.pointerType==='mouse')setSideOpen(true,90)});
-  side.addEventListener('pointerleave',ev=>{if(ev.pointerType==='mouse')setSideOpen(false,160)});
+  side.addEventListener('pointerleave',ev=>{if(ev.pointerType==='mouse')setSideOpen(false,220)});
+  /* если панель закрылась, пока курсор над ней, любое движение открывает её снова */
+  side.addEventListener('pointermove',ev=>{if(ev.pointerType==='mouse'&&!sideOpen&&!sideTimer)setSideOpen(true,90)});
   /* касание: первый тап по свёрнутой панели раскрывает её; тап по кнопке «Классы и группы» тоже */
   side.addEventListener('click',ev=>{if(!sideOpen&&(ev.target.closest('.navmode')||!ev.target.closest('button')))setSideOpen(true)});
   side.addEventListener('focusin',ev=>{if(ev.target.matches(':focus-visible'))setSideOpen(true)});
   side.addEventListener('focusout',ev=>{if(!side.contains(ev.relatedTarget)&&!side.matches(':hover'))setSideOpen(false)});
-  document.addEventListener('pointerdown',ev=>{if(sideOpen&&!side.contains(ev.target))setSideOpen(false)});
 }
 function syncSidebar(){
   const side=document.querySelector('.side');

@@ -59,33 +59,31 @@ function svgPrintTrendChart(points,opts){
  let axisLabels=showAxisLabels?points.map((p,i)=>'<text x="'+coords[i][0].toFixed(1)+'" y="'+(h-9)+'" font-size="9" text-anchor="middle" fill="#000000">'+e(p.label||'')+'</text>').join(''):'';
  return '<svg viewBox="0 0 '+w+' '+h+'" width="'+w+'" height="'+h+'" style="width:100%;max-width:'+w+'px;height:auto;background:#ffffff">'+grid+'<path d="'+path+'" fill="none" stroke="#000000" stroke-width="2.2"/>'+dotsAndLabels+axisLabels+'</svg>';
 }
-function donutChart(present,absent,size,onclick){
- size=size||110;
- let total=present+absent;
- let pct=total?Math.round(present/total*100):0;
- let deg=total?Math.round(present/total*360):0;
- let wrapAttrs=onclick?' onclick="'+onclick+'" style="cursor:pointer" title="Показать, кто и когда отсутствовал"':'';
- return '<div'+wrapAttrs+'><div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap">'+
-  '<div style="width:'+size+'px;height:'+size+'px;border-radius:50%;background:conic-gradient(var(--accent) '+deg+'deg, var(--border) 0deg);display:flex;align-items:center;justify-content:center;flex:0 0 auto">'+
-  '<div style="width:'+Math.round(size*0.62)+'px;height:'+Math.round(size*0.62)+'px;border-radius:50%;background:var(--card);display:flex;align-items:center;justify-content:center;font-weight:700">'+(total?pct+'%':'—')+'</div></div>'+
-  '<div class="small"><div><span class="dot" style="background:var(--accent)"></span>Присутствовали: '+present+'</div><div><span class="dot" style="background:var(--border)"></span>Отсутствовали: '+absent+'</div></div></div></div>';
-}
-function donutChartPct(pct,size,onclick){
- size=size||110;
- let deg=pct===null?0:Math.round(pct*3.6);
- let wrapAttrs=onclick?' onclick="'+onclick+'" style="cursor:pointer" title="Показать, кто и когда отсутствовал"':'';
- return '<div'+wrapAttrs+'><div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap">'+
-  '<div style="width:'+size+'px;height:'+size+'px;border-radius:50%;background:conic-gradient(var(--accent) '+deg+'deg, var(--border) 0deg);display:flex;align-items:center;justify-content:center;flex:0 0 auto">'+
-  '<div style="width:'+Math.round(size*0.62)+'px;height:'+Math.round(size*0.62)+'px;border-radius:50%;background:var(--card);display:flex;align-items:center;justify-content:center;font-weight:700">'+(pct===null?'—':Math.round(pct*10)/10+'%')+'</div></div>'+
-  '<div class="small muted">Средняя посещаемость по урокам</div></div></div>';
-}
-function avgAttendancePctPerLesson(ls){
- let pcts=[];
+/* Посещаемость везде считается «в среднем на один урок», а не суммой по всем урокам.
+   present/total/absent — средние количества человек, pct — средняя доля присутствующих.
+   Учитываются только уроки, на которых посещаемость отмечена. */
+function avgAttendance(ls){
+ let n=0,present=0,total=0,pct=0;
  ls.forEach(l=>{
   let vals=Object.values(l.attendance||{});
-  if(vals.length){let present=vals.filter(v=>v!=='н').length;pcts.push(present/vals.length*100)}
+  if(!vals.length||l.cancelled)return;
+  let here=vals.filter(v=>v!=='н').length;
+  n++;present+=here;total+=vals.length;pct+=here/vals.length*100;
  });
- return pcts.length?avg(pcts):null;
+ return n?{lessons:n,present:present/n,total:total/n,absent:(total-present)/n,pct:pct/n}:null;
+}
+function avgAttendancePctPerLesson(ls){let a=avgAttendance(ls);return a?a.pct:null}
+function fmtAvg(n){return String(Math.round(n*10)/10)}
+function attendanceShort(a){return a?fmtAvg(a.present)+' из '+fmtAvg(a.total):'—'}
+/* Карточка со средней посещаемостью класса (или долей уроков одного ученика). */
+function attendancePanel(a,onclick,single){
+ if(!a)return '<div class="empty">Посещаемость за этот период не отмечена.</div>';
+ let pct=Math.round(a.pct);
+ let big=single?pct+'%':fmtAvg(a.present)+' <small>из '+fmtAvg(a.total)+'</small>';
+ let note=single?'уроков посещает в среднем':'в среднем на уроке · '+pct+'%, отсутствуют '+fmtAvg(a.absent);
+ return '<button type="button" class="att-panel" onclick="'+onclick+'" title="Показать, кто и когда отсутствовал">'+
+  '<span class="att-big">'+big+'</span><span class="att-note">'+note+'</span>'+
+  '<span class="att-track" aria-hidden="true"><i style="width:'+pct+'%"></i></span></button>';
 }
 function gradeBarColor(v){
  let n=gradeNumericValue(v);

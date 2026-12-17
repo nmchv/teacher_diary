@@ -83,7 +83,7 @@ function classStats(cid){
  let ls=groupLessons(cid).filter(l=>!l.cancelled);
  let ps=peopleGroup(cid);
  let gradeVals=[];ls.forEach(l=>Object.values(l.grades||{}).forEach(g=>{let n=gradeNumericValue(g.value);if(n!==null)gradeVals.push(n)}));
- let attendancePct=avgAttendancePctPerLesson(ls);
+ let attendance=avgAttendance(ls),attendancePct=attendance?attendance.pct:null;
  let absencesCount=0;ls.forEach(l=>Object.values(l.attendance||{}).forEach(v=>{if(v==='н')absencesCount++}));
  return {
   studentsCount:ps.length,lessonsCount:ls.length,
@@ -91,7 +91,7 @@ function classStats(cid){
   partial:ls.filter(l=>lessonStatus(l)==='yellow').length,
   prepared:ls.filter(l=>lessonStatus(l)==='blue').length,
   done:ls.filter(l=>lessonStatus(l)==='green').length,
-  avgGrade:avg(gradeVals),gradesCount:gradeVals.length,
+  avgGrade:avg(gradeVals),gradesCount:gradeVals.length,attendance,
   attendancePct:attendancePct===null?null:Math.round(attendancePct*10)/10,
   absences:absencesCount
  };
@@ -111,15 +111,25 @@ function classPage(){
  let ps=peopleGroup(c.id);
  let ls=groupLessons(c.id).sort((a,b)=>b.date.localeCompare(a.date));
  let st=classStats(c.id);
- let groupNote=hasChildGroups(c.id)?'<div class="small muted" style="margin-top:4px">Общие данные: уроки, ученики и статистика всех групп кружка ('+groupIds(c.id).slice(1).map(id=>e(C(id).name)).join(', ')+')</div>':'';
+ let club=c.type==='club';
+ let groupNote=hasChildGroups(c.id)?'<div class="cls-note">Общие данные всех групп кружка: '+groupIds(c.id).slice(1).map(id=>e(C(id).name)).join(', ')+'</div>':'';
  let cf=D.settings.fields.class.filter(f=>f.visible);
- return '<div class="top"><div><h1>'+e(c.name)+' '+(c.type==='club'?'<span class="badge blue">Кружок</span>':'')+'</h1><div class="muted">'+e(c.subject)+' · '+e(c.academicYear)+homeroomTeacherLine(c)+'</div>'+groupNote+'</div>'+
-  '<div class="toolbar">'+editTextBtn('openEditClass(\''+c.id+'\')','Редактировать')+'<button class="primary" onclick="openNewLesson(\''+c.id+'\')">'+icon('plus')+'Новый урок</button></div></div>'+
-  '<div class="grid">'+stat(st.studentsCount,'Учеников')+stat(st.lessonsCount,'Уроков')+stat(round2(st.avgGrade),'Средняя оценка')+stat(st.attendancePct===null?'—':st.attendancePct+'%','Посещаемость')+
-   stat([['red',st.planned],['yellow',st.partial],['blue',st.prepared],['green',st.done]].map(x=>'<span class="stat-dot"><i class="dot '+x[0]+'"></i>'+x[1]+'</span>').join(''),'Статусы уроков')+'</div>'+
-  classChartsCard(c.id,ls)+
-  '<div class="tabs">'+[['lessons','Уроки'],['students','Ученики'],['grades','Оценки'],['seating','Рассадка'],['timetable','Расписание класса'],['info','Карточка класса']].map(x=>'<button class="'+(S.tab===x[0]?'active':'')+'" onclick="S.tab=\''+x[0]+'\';render()">'+x[1]+'</button>').join('')+'</div>'+
-  (S.tab==='lessons'?classLessonsTab(ls):S.tab==='students'?classStudentsTab(c,ps):S.tab==='grades'?classGradesTab(c,ps,ls):S.tab==='seating'?classSeatingTab(c):S.tab==='timetable'?classTimetableTab(c):classInfoTab(c,cf));
+ let kpi=(value,label)=>'<div class="cls-kpi"><b>'+value+'</b><span>'+label+'</span></div>';
+ let statuses=[['green','Заполнены',st.done],['blue','Подготовлены',st.prepared],['yellow','Частично',st.partial],['red','Не подготовлены',st.planned]].filter(x=>x[2]);
+ let chips=[c.subject,c.academicYear,club?'Кружок':''].filter(Boolean).map(x=>'<span class="cls-chip">'+e(x)+'</span>').join('');
+ let hero='<div class="card cls-hero">'+
+  '<div class="cls-top"><div class="cls-mono'+(club?' club':'')+'">'+(club?icon('students'):e(c.name))+'</div>'+
+   '<div class="cls-id"><h1>'+e(c.name)+'</h1><div class="cls-chips">'+chips+'</div>'+groupNote+'</div>'+
+   '<div class="toolbar">'+editTextBtn('openEditClass(\''+c.id+'\')','Редактировать')+'<button class="primary" onclick="openNewLesson(\''+c.id+'\')">'+icon('plus')+'Новый урок</button></div></div>'+
+  '<div class="cls-kpis">'+kpi(st.studentsCount,'Учеников')+kpi(st.lessonsCount,'Уроков')+kpi(round2(st.avgGrade),'Средняя оценка')+
+   kpi(attendanceShort(st.attendance),'На уроке в среднем'+(st.attendance?' · '+Math.round(st.attendance.pct)+'%':''))+'</div>'+
+  (statuses.length?'<div class="cls-ready"><div class="cls-ready-bar">'+statuses.map(x=>'<i class="'+x[0]+'" style="flex:'+x[2]+'"></i>').join('')+'</div>'+
+   '<div class="cls-ready-legend">'+statuses.map(x=>'<span><i class="dot '+x[0]+'"></i>'+x[1]+' <b>'+x[2]+'</b></span>').join('')+'</div></div>':'')+
+ '</div>';
+ let tabs=[['lessons','Уроки'],['students','Ученики'],['grades','Оценки'],['seating','Рассадка'],['timetable','Расписание класса'],['charts','Статистика'],['info','Карточка класса']];
+ return hero+
+  '<div class="tabs">'+tabs.map(x=>'<button class="'+(S.tab===x[0]?'active':'')+'" onclick="S.tab=\''+x[0]+'\';render()">'+x[1]+'</button>').join('')+'</div>'+
+  (S.tab==='lessons'?classLessonsTab(ls):S.tab==='students'?classStudentsTab(c,ps):S.tab==='grades'?classGradesTab(c,ps,ls):S.tab==='seating'?classSeatingTab(c):S.tab==='timetable'?classTimetableTab(c):S.tab==='charts'?classChartsCard(c.id,ls):classInfoTab(c,cf));
 }
 function classTimetableTab(c){
  c.timetable=c.timetable||{};
@@ -339,24 +349,28 @@ function classChartsCard(classId,_ls){
  let range=chartPeriodRange('class');
  let ls=groupLessons(classId).filter(l=>!l.cancelled&&l.date>=range.from&&l.date<=range.to).sort((a,b)=>a.date.localeCompare(b.date));
  let distVals=[];ls.forEach(l=>Object.values(l.grades||{}).forEach(g=>{if(g.value)distVals.push(g.value)}));
- let attPct=avgAttendancePctPerLesson(ls);
  let trendPoints=ls.filter(l=>Object.values(l.grades||{}).some(g=>gradeNumericValue(g.value)!==null)).map(l=>({y:avg(Object.values(l.grades).map(g=>gradeNumericValue(g.value)).filter(n=>n!==null)),label:fmtDateShort(l.date)}));
  return periodPickerHtml('class')+
   '<div class="card"><h3 style="margin-top:0">Динамика средней оценки по урокам</h3>'+svgLineChart(trendPoints,{width:680,height:190})+'</div>'+
   '<div class="card"><h3 style="margin-top:0">Распределение оценок <span class="muted small">(нажмите на столбец, чтобы увидеть кому и когда)</span></h3>'+svgBarChart(gradeDistData(distVals,'class',classId,range.from,range.to),{width:900,height:260})+'</div>'+
-  '<div class="card"><h3 style="margin-top:0">Посещаемость <span class="muted small">(нажмите, чтобы увидеть кто и когда пропускал)</span></h3>'+donutChartPct(attPct,140,"showAttendanceBreakdown('class','"+classId+"','"+range.from+"','"+range.to+"')")+'</div>';
+  '<div class="card"><h3 style="margin-top:0">Посещаемость <span class="muted small">(нажмите, чтобы увидеть кто и когда пропускал)</span></h3>'+attendancePanel(avgAttendance(ls),"showAttendanceBreakdown('class','"+classId+"','"+range.from+"','"+range.to+"')")+'</div>';
 }
-function classFieldSectionHtml(f,val){
- if(f.type==='colleagueLink'){
-  if(!val)return'';
-  let col=D.colleagues.find(x=>x.id===val);
-  if(!col)return'';
-  return '<h3>'+e(f.label)+'</h3><div class="val"><span class="click" onclick="openColleagueCard(\''+col.id+'\')">'+colleagueFio(col)+(colleagueField(col,'position')?' · '+e(colleagueField(col,'position')):'')+' →</span></div>';
- }
- return section(e(f.label),customFieldView(f,val));
-}
+/* Карточка класса: классный руководитель и пользовательские поля отдельными плитками. */
 function classInfoTab(c,cf){
- return '<div class="card field-view"><h2>Карточка класса</h2><div class="grid"><div><b>Название</b><br>'+e(c.name)+'</div><div><b>Предмет</b><br>'+e(c.subject)+'</div><div><b>Учебный год</b><br>'+e(c.academicYear)+'</div></div>'+
-  cf.map(f=>classFieldSectionHtml(f,c.customFields[f.key])).join('')+'</div>';
+ let edit='openEditClass(\''+c.id+'\')';
+ let empty='<button type="button" class="cls-fill" onclick="'+edit+'">'+icon('plus')+'Заполнить</button>';
+ let tile=(ic,title,body,wide)=>'<section class="card cls-tile'+(wide?' wide':'')+'"><h3>'+icon(ic)+'<span>'+title+'</span></h3>'+body+'</section>';
+ let tiles=cf.map(f=>{
+  let val=c.customFields[f.key];
+  if(f.type==='colleagueLink'){
+   let col=val&&D.colleagues.find(x=>x.id===val);
+   if(!col)return tile('user',e(f.label),empty);
+   let pos=colleagueField(col,'position');
+   let initials=String(col.lastName||'').charAt(0)+String(col.firstName||'').charAt(0);
+   return tile('user',e(f.label),'<button type="button" class="cls-person" onclick="openColleagueCard(\''+col.id+'\')"><span class="cls-avatar">'+e(initials)+'</span><span><b>'+colleagueFio(col)+'</b>'+(pos?'<small>'+e(pos)+'</small>':'')+'</span>'+icon('right')+'</button>');
+  }
+  let body=section(e(f.label),customFieldView(f,val));
+  return tile(f.key==='features'?'spark':f.key==='observations'?'eye':'doc',e(f.label),body?'<div class="field-view cls-val">'+body+'</div>':empty);
+ }).join('');
+ return '<div class="cls-grid">'+(tiles||'<div class="card empty">Поля карточки класса отключены в настройках.</div>')+'</div>';
 }
-

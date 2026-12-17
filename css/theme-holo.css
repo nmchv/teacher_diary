@@ -206,9 +206,9 @@ html.holo .sched-cell,html.holo .ws-cell{transition:transform .45s var(--hl-ease
 html.holo .sched-cell:hover,html.holo .ws-cell.click:hover{background:rgb(255 255 255 / .85)!important;border-color:var(--hl-violet);transform:translateY(-2px);box-shadow:var(--shadow-card)}
 html.holo .sched-cell.sched-today-cell,html.holo .ws-cell.ws-today-cell{border-color:rgb(86 54 214 / .4);background:rgb(185 168 255 / .16)}
 html.holo .sched-cell.sched-empty,html.holo .ws-cell.ws-empty{background:transparent;border-style:dashed}
-html.holo .sched-st-blue,html.holo .ws-st-blue{background:rgb(106 74 232 / .13)}
-html.holo .sched-st-green,html.holo .ws-st-green{background:rgb(0 200 150 / .15)}
-html.holo .sched-st-red,html.holo .ws-st-red{background:rgb(235 40 100 / .12)}
+html.holo .sched-st-blue{background:rgb(106 74 232 / .13)}
+html.holo .sched-st-green{background:rgb(0 200 150 / .15)}
+html.holo .sched-st-red{background:rgb(235 40 100 / .12)}
 html.holo .sched-st-yellow{background:rgb(235 175 0 / .15)}
 
 /* ---- Прочее ---- */

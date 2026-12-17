@@ -15,15 +15,15 @@ if(!full&&matchMedia('(pointer:coarse)').matches&&Math.min(screen.width,screen.h
 
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="preconnect" href="https://api.open-meteo.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&amp;display=swap" media="print" onload="this.media='all'">
-<link rel="stylesheet" href="css/styles.css?v=20">
+<link rel="stylesheet" href="css/styles.css?v=21">
 <script>
 /* Подключаем стили и шрифты только выбранной темы — остальные загружаются при переключении. */
 (function(){
 var T=window.THEME_ASSETS={
  cyber:{css:'css/theme-cyber.css?v=5',font:'https://fonts.googleapis.com/css2?family=Exo+2:wght@400;500;600;700&family=Russo+One&family=JetBrains+Mono:wght@400;600&display=swap'},
  web3:{css:'css/theme-web3.css?v=4',font:'https://fonts.googleapis.com/css2?family=Unbounded:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap'},
- korean:{css:'css/theme-korean.css?v=2',font:'https://fonts.googleapis.com/css2?family=Noto+Serif:wght@400;500;600;700&family=Manrope:wght@400;500;600;700&display=swap'},
- holo:{css:'css/theme-holo.css?v=2',font:'https://fonts.googleapis.com/css2?family=Tektur:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap'}
+ korean:{css:'css/theme-korean.css?v=3',font:'https://fonts.googleapis.com/css2?family=Noto+Serif:wght@400;500;600;700&family=Manrope:wght@400;500;600;700&display=swap'},
+ holo:{css:'css/theme-holo.css?v=3',font:'https://fonts.googleapis.com/css2?family=Tektur:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap'}
 };
 var t=null;try{t=localStorage.getItem('teacher-diary-theme')}catch(e){}
 if(!/^(light|dark|korean|holo|cyber|web3)$/.test(t))t='dark';
@@ -35,11 +35,11 @@ if(T[t]){r.classList.add(t);document.write('<link rel="stylesheet" href="'+T[t].
 <link rel="stylesheet" href="css/tutor.css?v=1" id="tutor-css">
 <link rel="stylesheet" href="css/cursors.css?v=2">
 <link rel="stylesheet" href="css/print-editor.css?v=1">
-<link rel="stylesheet" href="css/stats.css?v=3">
-<link rel="stylesheet" href="css/library.css?v=8">
+<link rel="stylesheet" href="css/stats.css?v=4">
+<link rel="stylesheet" href="css/library.css?v=9">
 <link rel="stylesheet" href="css/file-viewer.css?v=1">
 <link rel="stylesheet" href="css/settings.css?v=1">
-<link rel="stylesheet" href="css/ui.css?v=2">
+<link rel="stylesheet" href="css/ui.css?v=2"><link rel="stylesheet" href="css/pages.css?v=1">
 <style>
   .boot-screen{position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;padding:24px;background:var(--color-surface,#111318);color:var(--color-text-primary,#f2f4f7);font-family:Manrope,system-ui,sans-serif;text-align:center;transition:opacity .25s ease,visibility .25s}
   .boot-hidden{opacity:0;visibility:hidden;pointer-events:none}
@@ -76,16 +76,16 @@ window.bootWatchdog=setTimeout(function(){
 <script defer src="js/02-storage.js?v=8"></script>
 <script defer src="js/03-indexeddb.js?v=5"></script>
 <script defer src="js/04-utils.js?v=6"></script>
-<script defer src="js/05-charts.js?v=5"></script>
+<script defer src="js/05-charts.js?v=6"></script>
 <script defer src="js/06-lesson-status.js?v=5"></script>
 <script defer src="js/07-state.js?v=6"></script>
-<script defer src="js/08-theme.js?v=11"></script>
+<script defer src="js/08-theme.js?v=12"></script>
 <script defer src="js/08b-theme-fx.js?v=2"></script>
 <script defer src="js/09-assistant-backup-reminder.js?v=5"></script>
 <script defer src="js/09a-icons.js?v=9"></script>
 <script defer src="js/09b-overlays.js?v=4"></script>
-<script defer src="js/10-shell-navigation.js?v=8"></script>
-<script defer src="js/11-home-schedule.js?v=7"></script>
+<script defer src="js/10-shell-navigation.js?v=9"></script>
+<script defer src="js/11-home-schedule.js?v=8"></script>
 <script defer src="js/11a-weather.js?v=5"></script>
 <script defer src="js/11b-school-year.js?v=4"></script>
 <script defer src="js/12-lesson-modal.js?v=9"></script>
@@ -95,17 +95,17 @@ window.bootWatchdog=setTimeout(function(){
 <script defer src="js/13b-print-editor.js?v=2"></script>
 <script defer src="js/14-reports.js?v=8"></script>
 <script defer src="js/15-custom-fields.js?v=6"></script>
-<script defer src="js/16-classes.js?v=8"></script>
+<script defer src="js/16-classes.js?v=9"></script>
 <script defer src="js/17-seating.js?v=6"></script>
 <script defer src="js/18-lesson-present.js?v=6"></script>
 <script defer src="js/19-announcements.js?v=6"></script>
-<script defer src="js/20-students.js?v=8"></script>
+<script defer src="js/20-students.js?v=9"></script>
 <script defer src="js/21-materials.js?v=9"></script>
 <script defer src="js/22-work.js?v=9"></script>
 <script defer src="js/23-search.js?v=5"></script>
-<script defer src="js/24-stats.js?v=9"></script>
-<script defer src="js/25-settings.js?v=23"></script>
-<script defer src="js/26-backup.js?v=7"></script>
+<script defer src="js/24-stats.js?v=10"></script>
+<script defer src="js/25-settings.js?v=24"></script>
+<script defer src="js/26-backup.js?v=8"></script>
 <script defer src="js/28-planning.js?v=11"></script>
 <script defer src="js/29-tutor-core.js?v=2"></script>
 <script defer src="js/30-tutor-home.js?v=2"></script>

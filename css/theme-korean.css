@@ -175,9 +175,9 @@ html.korean .sched-today-badge{background:var(--kr-accent);color:#fff}
 html.korean .sched-cell:hover,html.korean .ws-cell.click:hover,html.korean .ws-extra-item:hover,html.korean .ws-meeting-item:hover,html.korean .sched-club-cell:hover{background:#ffe9f1!important;border-color:#d9a21b}
 html.korean .ws-cell.ws-empty,html.korean .sched-cell.sched-empty{background:rgb(251 247 234 / 0.45)}
 html.korean .sched-cell.sched-today-cell,html.korean .ws-cell.ws-today-cell{border-color:#d9a21b;background:#fdf3f6}
-html.korean .sched-st-blue,html.korean .ws-st-blue{background:rgb(47 95 147 / 0.15)}
-html.korean .sched-st-green,html.korean .ws-st-green{background:rgb(111 160 90 / 0.15)}
-html.korean .sched-st-red,html.korean .ws-st-red{background:#fde4dc}
+html.korean .sched-st-blue{background:rgb(47 95 147 / 0.15)}
+html.korean .sched-st-green{background:rgb(111 160 90 / 0.15)}
+html.korean .sched-st-red{background:#fde4dc}
 html.korean .sched-st-yellow{background:rgb(232 185 60 / 0.18)}
 html.korean th.today-col,html.korean td.today-col{background:#fdf3f6}
 

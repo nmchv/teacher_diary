@@ -139,16 +139,15 @@ function studentPage(){
 function studentChartsCard(sid,lsDesc){
  let range=chartPeriodRange('student');
  let ls=[...lsDesc].filter(l=>!l.cancelled&&l.date>=range.from&&l.date<=range.to).sort((a,b)=>a.date.localeCompare(b.date));
- let distVals=[];let attPresent=0,attTotal=0;
+ let distVals=[];
  let trendPoints=[];
  ls.forEach(l=>{
   let g=(l.grades||{})[sid];if(g&&g.value){distVals.push(g.value);let n=gradeNumericValue(g.value);if(n!==null)trendPoints.push({y:n,label:fmtDateShort(l.date)})}
-  let a=(l.attendance||{})[sid];if(a){attTotal++;if(a!=='н')attPresent++}
  });
  return periodPickerHtml('student')+
   '<div class="card"><h3 style="margin-top:0">Динамика оценок</h3>'+svgLineChart(trendPoints,{width:680,height:190})+'</div>'+
   '<div class="card"><h3 style="margin-top:0">Распределение оценок <span class="muted small">(нажмите на столбец, чтобы увидеть когда)</span></h3>'+svgBarChart(gradeDistData(distVals,'student',sid,range.from,range.to),{width:900,height:260})+'</div>'+
-  '<div class="card"><h3 style="margin-top:0">Посещаемость <span class="muted small">(нажмите, чтобы увидеть какие уроки пропущены)</span></h3>'+donutChart(attPresent,attTotal-attPresent,140,"showAttendanceBreakdown('student','"+sid+"','"+range.from+"','"+range.to+"')")+'</div>';
+  '<div class="card"><h3 style="margin-top:0">Посещаемость <span class="muted small">(нажмите, чтобы увидеть какие уроки пропущены)</span></h3>'+attendancePanel(avgAttendance(ls.map(l=>{let a=(l.attendance||{})[sid];return {attendance:a?{[sid]:a}:{}}})),"showAttendanceBreakdown('student','"+sid+"','"+range.from+"','"+range.to+"')",true)+'</div>';
 }
 function studentFormFields(s){
  let sf=D.settings.fields.student.filter(f=>f.visible);

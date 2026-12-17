@@ -1,12 +1,26 @@
 /* ===================== РЕЗЕРВНАЯ КОПИЯ ===================== */
 function backupPage(){
- return '<div class="top"><div><h1>Резервное копирование</h1><div class="muted">Полный экспорт и импорт всех данных, включая файлы материалов</div></div></div>'+
-  '<div class="card"><h2>Экспорт</h2><p class="muted">Создаёт файл со всеми классами, учениками (включая архив), уроками, оценками, посещаемостью, пользовательскими полями, настройками, расписанием/блокировками, шаблонами и библиотекой материалов.</p>'+
-   '<p class="small muted">'+(D.settings.lastBackupAt?'Последняя копия: '+fmtDate(D.settings.lastBackupAt):'Резервная копия ещё не создавалась.')+'</p>'+
-   '<button class="primary" onclick="doBackup()">'+icon('download')+'Скачать резервную копию</button></div>'+
-  '<div class="card"><h2>Импорт</h2><div class="notice">Импорт полностью заменит текущие данные приложения.</div><button onclick="document.getElementById(\'restore-input\').click()">'+icon('upload')+'Восстановить из файла</button><input id="restore-input" type="file" accept=".json" hidden onchange="doRestore(this)"></div>'+
-   '<div class="card"><h2>Демонстрационные данные</h2><p class="muted">Загружает демонстрационный набор данных (классы, ученики, уроки, материалы) из файла <code>demo-data.json</code> в корне приложения.</p><button onclick="loadDemoData()">'+icon('refresh')+'Загрузить демонстрационные данные</button></div>'+
-   '<div class="card"><h2>Очистка данных</h2><p class="muted">Полностью удаляет все данные пользователя: классы, ученики, уроки, оценки, посещаемость, материалы, настройки и всё прочее. Действие необратимо.</p><div class="notice">Это удалит все данные. Рекомендуется вручную сделать резервную копию перед очисткой.</div><button class="danger" onclick="clearAllData()">'+icon('trash')+'Очистить все данные</button></div>';
+ let last=D.settings.lastBackupAt;
+ let days=last?Math.max(0,daysBetween(last,toISO(new Date()))):null;
+ let fresh=days!==null&&days<=14;
+ let ago=days===0?'сегодня':days===1?'вчера':days+' '+libPlural(days,'день','дня','дней')+' назад';
+ let row=(ic,title,note,action,cls)=>'<button type="button" class="bk-row'+(cls?' '+cls:'')+'" onclick="'+action+'">'+icon(ic)+
+  '<span class="bk-row-main"><b>'+title+'</b><span>'+note+'</span></span>'+icon('right')+'</button>';
+ return '<div class="bk">'+
+  '<h1>Резервная копия</h1>'+
+  '<div class="card bk-main">'+
+   '<div class="bk-state '+(fresh?'ok':'old')+'">'+icon(fresh?'check':'clock')+'</div>'+
+   '<div class="bk-title">'+(last?'Копия сделана '+ago:'Копии ещё нет')+'</div>'+
+   '<div class="bk-sub">'+(last?fmtDate(last)+' · ':'')+'Все данные и файлы материалов в одном файле</div>'+
+   '<button type="button" class="primary bk-save" onclick="doBackup()">'+icon('download')+'Скачать копию</button>'+
+  '</div>'+
+  '<div class="card bk-list">'+
+   row('upload','Восстановить из файла','Заменит все текущие данные',"document.getElementById('restore-input').click()")+
+   row('refresh','Демонстрационные данные','Пример классов и уроков вместо ваших','loadDemoData()')+
+   row('trash','Очистить всё','Удалить все данные без возможности вернуть','clearAllData()','bk-danger')+
+  '</div>'+
+  '<input id="restore-input" type="file" accept=".json" hidden onchange="doRestore(this)">'+
+ '</div>';
 }
 async function doBackup(){
  let files=await fileStoreAll();

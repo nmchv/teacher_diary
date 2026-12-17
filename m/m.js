@@ -395,10 +395,10 @@ function classScreen(c){
  const ls=groupLessons(c.id).sort((a,b)=>b.date.localeCompare(a.date)||byTime(b,a));
  const counted=ls.filter(l=>!l.cancelled);
  const grades=[];counted.forEach(l=>Object.values(l.grades).forEach(g=>{const n=gradeNumericValue(g.value);if(n!==null)grades.push(n)}));
- const att=avgAttendancePctPerLesson(counted);
+ const att=avgAttendance(counted);
  return {back:'classes',title:e(c.name),sub:e([c.subject,c.academicYear].filter(Boolean).join(' · ')),
   action:'<button class="small-btn" onclick="classForm(\''+e(c.id)+'\')">Изменить</button>',
-  body:'<div class="stats">'+stat(ps.length,'учеников')+stat(round2(avg(grades)),'средняя')+stat(att===null?'—':Math.round(att)+'%','посещаемость')+'</div>'+
+  body:'<div class="stats">'+stat(ps.length,'учеников')+stat(round2(avg(grades)),'средняя')+stat(attendanceShort(att),'на уроке в среднем')+'</div>'+
    '<button class="wide primary" onclick="newLesson(\''+toISO(new Date())+'\',0,\''+e(c.id)+'\')">'+icon('plus')+'Новый урок</button>'+
    '<button class="wide" onclick="go(\'full/class/'+e(c.id)+'\')">Полная страница класса: рассадка, таблицы, статистика</button>'+
    '<h3>Ученики</h3>'+(ps.length?'<div class="list">'+ps.map(studentRow).join('')+'</div>':'<p class="empty">Учеников пока нет.</p>')+

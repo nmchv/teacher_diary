@@ -34,6 +34,13 @@ button.lib-leg.on{border-color:var(--c);background:color-mix(in srgb,var(--c) 10
 .lib-leg-track i{display:block;height:100%;border-radius:999px;background:var(--c)}
 .lib-leg-pct{font-size:11.5px;color:var(--color-text-secondary)}
 
+/* ---- Переключатель «Уроки / Кружки» и плитки кружков ---- */
+.lib-kind{margin-bottom:14px}
+.lib-kind .st-seg b{margin-left:4px;font-weight:600;opacity:.65;font-variant-numeric:tabular-nums}
+.lib-pars:has(.club){grid-template-columns:repeat(auto-fill,minmax(210px,1fr))}
+@media(max-width:600px){.lib-pars:has(.club){grid-template-columns:minmax(0,1fr)}}
+.lib-leg.club .lib-leg-grade{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;font-size:17px;line-height:1.25;letter-spacing:0;min-height:38px;overflow-wrap:anywhere}
+
 /* ---- Сортировка (карточка над списком параллелей) ---- */
 .lib-sort-card{margin-bottom:var(--st-gap)}
 .lib-sort-head{margin-bottom:0!important}
