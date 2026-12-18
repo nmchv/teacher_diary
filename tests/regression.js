@@ -299,6 +299,19 @@ const tests={
   await page.waitForSelector('#boot-slow',{state:'visible',timeout:9000});
   assert.equal(await page.locator('#boot-slow a').count(),2);
  },
+ async 'обратная связь: форма открывается внутри дневника, в том числе из подвала'(){
+  const {ctx,page,errors}=await open();
+  const src=()=>page.getAttribute('#modal iframe','src');
+  await page.evaluate(()=>openFeedbackForm());
+  assert.equal(await src(),'https://www.forms.nmchv.ru/form/TERRA12Q');
+  await page.mouse.click(5,300);
+  assert.equal(await page.locator('#modal iframe').count(),1);
+  await page.evaluate(()=>closeModal());
+  await page.evaluate(()=>document.querySelector('nmchv-footer').shadowRoot.querySelector('a[href*="TERRA12Q"]').click());
+  assert.equal(await src(),'https://www.forms.nmchv.ru/form/TERRA12Q');
+  assert.equal(ctx.pages().length,1);
+  assert.deepEqual(errors,[]);
+ },
  async 'все разделы открываются без ошибок в обоих режимах'(){
   const {page,errors}=await open();await demo(page);
   await page.evaluate(()=>{for(let i=0;i<2;i++){for(const [v] of navItems())goto(v);toggleTutorMode()}});

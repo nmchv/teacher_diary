@@ -371,19 +371,23 @@ function moveGradeLevel(i,dir){let arr=D.settings.libraryGradeLevels;let j=i+dir
 function setTeacherName(v){D.settings.teacherName=v.trim();save()}
 function setPointsThreshold(v){D.settings.pointsThreshold=Math.max(1,+v||5);save()}
 function setWeatherCity(v){D.settings.weatherCity=v;save();initWeather();render()}
+/* Настоящая форма обратной связи (сервис «Формы»), встроенная прямо в дневник. */
+const FEEDBACK_FORM_URL='https://www.forms.nmchv.ru/form/TERRA12Q';
 function openFeedbackForm(){
   setModalHtml('Обратная связь',
-    '<p class="muted small">Опишите проблему или предложение. Сообщение отправится разработчику.</p>'+
-    '<textarea id="feedback-text" rows="6" style="margin-top:8px" placeholder="Напишите здесь…"></textarea>'+
-    '<div class="toolbar" style="margin-top:14px"><button class="primary" onclick="sendFeedback()">Отправить</button><button onclick="closeModal()">Отмена</button></div>');
+    '<div class="feedback-frame"><span>Загружаем форму…</span><iframe src="'+FEEDBACK_FORM_URL+'" title="Форма обратной связи"></iframe></div>'+
+    '<p class="muted small feedback-alt">Форма не открылась? <a href="'+FEEDBACK_FORM_URL+'" target="_blank" rel="noopener noreferrer">Открыть в новой вкладке</a> или напишите в <a href="https://t.me/a_nemichev" target="_blank" rel="noopener noreferrer">Telegram</a>.</p>',true);
+  /* щелчок мимо окна не закрывает его: иначе пропадёт уже набранное в форме */
+  document.querySelector('#modal .modalbg').onclick=null;
 }
-function sendFeedback(){
-  let text=document.getElementById('feedback-text').value.trim();
-  if(!text){uiAlert('Напишите сообщение.');return}
-  closeModal();
-  uiAlert('Сообщение отправлено. Спасибо!');
-}
-
+/* Ссылка на форму в подвале тоже открывает её внутри дневника (с Ctrl/⌘ — как обычно, в новой вкладке). */
+document.addEventListener('click',ev=>{
+  if(ev.defaultPrevented||ev.button||ev.ctrlKey||ev.metaKey||ev.shiftKey||!document.documentElement.dataset.ready)return;
+  const a=ev.composedPath().find(n=>n.tagName==='A');
+  if(!a||a.href!==FEEDBACK_FORM_URL||a.closest('#modal'))return;
+  ev.preventDefault();
+  openFeedbackForm();
+});
 function gradeOptionsHtml(selected){
  let levels=(D.settings.libraryGradeLevels&&D.settings.libraryGradeLevels.length)?D.settings.libraryGradeLevels:LIBRARY_GRADE_LEVELS_DEFAULT;
  return levels.map(n=>'<option value="'+e(n)+'"'+(String(selected)===String(n)?' selected':'')+'>'+e(n)+'</option>').join('');
