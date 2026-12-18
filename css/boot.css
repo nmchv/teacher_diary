@@ -5,8 +5,11 @@
 .boot-screen::before{content:"";position:fixed;inset:0;opacity:.35;pointer-events:none;background-image:linear-gradient(#252A34 1px,transparent 1px),linear-gradient(90deg,#252A34 1px,transparent 1px);background-size:56px 56px;-webkit-mask-image:radial-gradient(ellipse at center,#000 10%,transparent 70%);mask-image:radial-gradient(ellipse at center,#000 10%,transparent 70%)}
 .boot-hidden{opacity:0;visibility:hidden;pointer-events:none}
 .boot-box{position:relative;margin:auto;width:min(480px,100%);display:flex;flex-direction:column;align-items:center}
-.boot-art{width:132px;height:132px;margin-bottom:28px}
-.boot-art .gear{transform-origin:66px 66px;animation:boot-spin 8s linear infinite}
+.boot-art{position:relative;width:132px;height:132px;margin-bottom:28px}
+.boot-art svg{position:absolute;inset:0;width:100%;height:100%}
+/* Солнышко — отдельный слой, который вращается целиком: так браузер крутит его в стороне от основного потока
+   и оно не замирает, пока грузятся тяжёлые скрипты (вращение внутри SVG на это время зависало). */
+.boot-art .boot-sun{transform-origin:50% 50%;will-change:transform;animation:boot-spin 3s linear infinite}
 @keyframes boot-spin{to{transform:rotate(360deg)}}
 .boot-tag{margin:0 0 14px;font-size:12px;font-weight:700;letter-spacing:.32em;color:#5B8DEF}
 .boot-title{margin:0 0 14px;font-size:clamp(26px,5vw,38px);font-weight:800;letter-spacing:-.02em;line-height:1.2}
@@ -22,14 +25,22 @@
 .boot-slow span{display:block;margin-top:4px;font-size:14px;line-height:1.55;color:#9299A7}
 .boot-slow span:empty{display:none}
 .boot-links{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:12px}
-.boot-screen .boot-links a,.boot-screen .boot-actions button{display:inline-block;margin:0;padding:10px 18px;border:1px solid #252A34;border-radius:12px;background:#111318;color:#F4F5F7;text-decoration:none;font:600 14px/1.4 Manrope,"Segoe UI",system-ui,sans-serif;cursor:pointer}
+.boot-screen .boot-links a,.boot-screen .boot-actions button{display:inline-flex;align-items:center;justify-content:center;gap:8px;margin:0;padding:10px 18px;border:1px solid #252A34;border-radius:12px;background:#111318;color:#F4F5F7;text-decoration:none;font:600 14px/1.4 Manrope,"Segoe UI",system-ui,sans-serif;cursor:pointer}
 .boot-screen .boot-actions button.primary{border-color:#5B8DEF;background:#5B8DEF;color:#08090B}
 .boot-screen .boot-links a:hover,.boot-screen .boot-actions button:hover{border-color:#5B8DEF}
+/* Значок Телеграма на кнопке */
+.boot-screen .boot-tg svg{flex:0 0 auto;width:18px;height:18px;color:#2AABEE}
+/* Кнопки здесь без «волны» и сжатия из общих стилей дневника: на тёмном экране они выглядели как сбой.
+   Остаётся только спокойная смена цвета рамки и фона. */
+.boot-screen .boot-actions button{position:static;overflow:visible;transition:border-color .2s ease,background-color .2s ease}
+.boot-screen .boot-actions button::after{content:none}
+.boot-screen .boot-actions button:active{transform:none}
+.boot-screen .boot-actions button.primary:hover{background:#7aa3f3;border-color:#7aa3f3}
 .boot-screen a:focus-visible,.boot-screen button:focus-visible{outline:2px solid #5B8DEF;outline-offset:2px}
 .boot-brand{position:fixed;bottom:28px;left:0;right:0;font-size:13px;font-weight:800;letter-spacing:.04em;color:#9299A7;pointer-events:none}
 .boot-brand span{color:#5B8DEF}
-.boot-failed .boot-track,.boot-failed .gear{animation:none}
+.boot-failed .boot-track,.boot-failed .boot-sun{animation:none}
 .boot-failed .boot-track{display:none}
 .boot-failed .boot-status{color:#F4F5F7;font-weight:700}
 @media (max-height:620px){.boot-art{width:80px;height:80px;margin-bottom:16px}.boot-brand{position:static;margin-top:24px}.boot-screen{padding-bottom:24px}}
-@media (prefers-reduced-motion:reduce){.boot-bar,.boot-art .gear{animation:none}}
+@media (prefers-reduced-motion:reduce){.boot-bar{animation:none}.boot-art .boot-sun{animation-duration:12s}}
