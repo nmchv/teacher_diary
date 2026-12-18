@@ -385,7 +385,7 @@ function toggleHomeWidget(key){let w=D.settings.homeWidgets.find(x=>x.key===key)
 
 function homePage(){
  return '<div class="top"><div><h1>Главная</h1><div class="muted">Личный рабочий кабинет учителя</div></div>'+
-  '<div class="toolbar"><button onclick="openHomeConfig()">'+icon('settings')+'Настроить главную</button><button class="primary" onclick="openNewLesson()">'+icon('plus')+'Новый урок</button></div></div>'+
+  '<div class="toolbar"><button data-home-launch onclick="launchDiary()">'+icon('spark')+'Запустить дневник</button><button onclick="openHomeConfig()">'+icon('settings')+'Настроить главную</button><button class="primary" onclick="openNewLesson()">'+icon('plus')+'Новый урок</button></div></div>'+
   backupReminderBanner()+
   (D.settings.homeWidgets||[]).filter(w=>w.visible&&HOME_WIDGETS[w.key]).map(w=>HOME_WIDGETS[w.key].render()).join('');
 }

@@ -84,13 +84,16 @@ function checkBackup(payload){
  if(payload.files!==undefined&&!(Array.isArray(payload.files)&&payload.files.every(f=>isObj(f)&&typeof f.id==='string'&&!unsafe(f.id)&&/^data:/i.test(f.data))))bad('вложенные файлы повреждены');
  return JSON.parse(JSON.stringify(src));
 }
+/* Подставляет демонстрационные данные из demo-data.json. Ошибки уходят вызывающему, текущие данные при этом целы. */
+async function restoreDemoData(){
+  let resp=await fetch('demo-data.json?'+new Date().getTime());
+  if(!resp.ok)throw new Error('HTTP '+resp.status);
+  await restoreFromPayload(await resp.json());
+}
 async function loadDemoData(){
   if(!await uiConfirm('Загрузка демонстрационных данных заменит все текущие данные приложения. Продолжить?'))return;
   try{
-   let resp=await fetch('demo-data.json?'+new Date().getTime());
-   if(!resp.ok)throw new Error('HTTP '+resp.status);
-   let payload=await resp.json();
-   await restoreFromPayload(payload);
+   await restoreDemoData();
    uiAlert('Демонстрационные данные успешно загружены.');
    S.view='home';render();
    }catch(err){uiAlert('Не удалось загрузить демонстрационные данные.');console.warn(err)}

@@ -397,6 +397,37 @@ const tests={
   while(await page.locator('#tour').count()){await page.click('.tour-next');await page.waitForTimeout(80)}
   assert.equal(await page.evaluate(()=>S.tutorMode),true);
   assert.deepEqual(errors,[]);
+ },
+ async 'кнопка «Запустить дневник»: левее «Настроить главную», экран загрузки, демо-данные и сразу тур'(){
+  const {page,errors}=await open();
+  const names=await page.evaluate(()=>[...document.querySelectorAll('.main .top .toolbar button')].map(b=>b.textContent.trim()));
+  assert.deepEqual(names.slice(0,2),['Запустить дневник','Настроить главную']);
+  assert.equal(await page.evaluate(()=>D.classes.length),0);
+  await page.click('[data-home-launch]');
+  await page.waitForSelector('.boot-screen');
+  await page.waitForSelector('#tour',{timeout:8000});
+  await page.waitForFunction(()=>!document.querySelector('.boot-screen'));
+  const r=await page.evaluate(()=>({classes:D.classes.length,lessons:D.lessons.length,view:S.view,
+   titles:tour.steps.map(x=>x.title),backup:tour.steps.find(x=>x.view==='backup').text,inert:!!document.querySelector('#app').inert}));
+  assert.ok(r.classes>0&&r.lessons>0,'демо-данные не загрузились');
+  assert.equal(r.view,'home');
+  assert.equal(r.inert,false);
+  assert.match(r.backup,/Очистить всё/);
+  assert.match(r.backup,/демонстрационные данные/);
+  assert.ok(r.titles.indexOf('Резервная копия')>r.titles.indexOf('Работа')&&r.titles.indexOf('Резервная копия')<r.titles.indexOf('Настройки'),'шаг про копию не на своём месте');
+  assert.deepEqual(errors,[]);
+ },
+ async 'кнопка «Запустить дневник»: при своих данных спрашивает и по отказу ничего не меняет'(){
+  const before=()=>localStorage.setItem('teacherDiaryV3',JSON.stringify({version:3,classes:[{id:'c1',name:'5А',type:'class'}]}));
+  const {page,errors}=await open({before});
+  await page.click('[data-home-launch]');
+  await page.waitForSelector('dialog.ui-dialog[open]');
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(500);
+  assert.equal(await page.locator('.boot-screen').count(),0);
+  assert.equal(await page.locator('#tour').count(),0);
+  assert.equal(await page.evaluate(()=>D.classes.length),1);
+  assert.deepEqual(errors,[]);
  }
 };
 
