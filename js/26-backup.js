@@ -88,7 +88,10 @@ function checkBackup(payload){
 async function restoreDemoData(){
   let resp=await fetch('demo-data.json?'+new Date().getTime());
   if(!resp.ok)throw new Error('HTTP '+resp.status);
+  /* город для погоды у каждого свой: демо-данные его не меняют */
+  let city=D.settings.weatherCity,place=D.settings.weatherPlace;
   await restoreFromPayload(await resp.json());
+  if(city!==undefined){D.settings.weatherCity=city;if(place)D.settings.weatherPlace=place;else delete D.settings.weatherPlace;save();initWeather()}
 }
 async function loadDemoData(){
   if(!await uiConfirm('Загрузка демонстрационных данных заменит все текущие данные приложения. Продолжить?'))return;

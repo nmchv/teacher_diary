@@ -6,7 +6,7 @@ const TYPES={'.js':'application/javascript','.css':'text/css','.html':'text/html
 
 let browser;
 /* Свежий профиль на каждую проверку. Внешние запросы блокируются. */
-async function open({before,ready=true,block,tour}={}){
+async function open({before,ready=true,block,tour,api}={}){
  const ctx=await browser.newContext({timezoneId:'Europe/Moscow',acceptDownloads:true});
  await ctx.route('**/*',route=>{
   const u=new URL(route.request().url());
@@ -16,6 +16,8 @@ async function open({before,ready=true,block,tour}={}){
   const file=path.join(ROOT,p);
   return fs.existsSync(file)?route.fulfill({body:fs.readFileSync(file),contentType:TYPES[path.extname(file)]||'application/octet-stream'}):route.fulfill({status:404,body:''});
  });
+ /* внешние сервисы (прогноз и поиск городов) по умолчанию недоступны; тест может подставить свои ответы */
+ if(api)await ctx.route(/open-meteo\.com/,api);
  /* приветственный тур перекрывает страницу, поэтому в обычных проверках он «уже показан» */
  if(!tour)await ctx.addInitScript(()=>{try{localStorage.setItem('teacher-diary-tour','seen')}catch(e){}});
  if(before)await ctx.addInitScript(before);
@@ -427,6 +429,74 @@ const tests={
   assert.equal(await page.locator('.boot-screen').count(),0);
   assert.equal(await page.locator('#tour').count(),0);
   assert.equal(await page.evaluate(()=>D.classes.length),1);
+  assert.deepEqual(errors,[]);
+ },
+ async 'город для погоды: поиск по слову, выбор из подсказок и погода по координатам найденного места'(){
+  const seen={geo:[],forecast:[]};
+  const api=route=>{
+   const u=new URL(route.request().url());
+   if(u.host.startsWith('geocoding-api')){
+    const q=u.searchParams.get('name');seen.geo.push(q);
+    const all=[{name:'Томск',admin1:'Томская область',country:'Россия',latitude:56.4977,longitude:84.9744},
+     {name:'Томск',admin1:'Томская область',country:'Россия',latitude:56.4977,longitude:84.9744},
+     {name:'Томское',admin1:'Алтайский край',country:'Россия',latitude:52.1,longitude:83.2}];
+    return route.fulfill({contentType:'application/json',body:JSON.stringify(/^том/i.test(q)?{results:all}:{})});
+   }
+   seen.forecast.push(u.searchParams.get('latitude')+','+u.searchParams.get('longitude'));
+   return route.fulfill({contentType:'application/json',body:JSON.stringify({current:{time:'2026-12-18T12:00',temperature_2m:-7.4,apparent_temperature:-12,weather_code:3,is_day:1},hourly:{},daily:{}})});
+  };
+  const {page,errors}=await open({api});
+  await page.evaluate(()=>{S.view='settings';S.settingsTab='appearance';S.settingsOpen={'Городдляпогоды':true};render()});
+  const input=page.locator('#weather-city');
+  await input.waitFor();
+  assert.equal(await page.locator('select#weather-city').count(),0,'остался выпадающий список');
+  /* слишком короткий запрос не уходит в сеть */
+  await input.fill('т');await page.waitForTimeout(450);
+  assert.equal(seen.geo.length,0);
+  await input.fill('');
+  await input.pressSequentially('томс');
+  await page.waitForSelector('#weather-city-list li');
+  const items=await page.locator('#weather-city-list li').allTextContents();
+  assert.equal(items.length,2,'дубли не схлопнулись: '+items);
+  assert.match(items[0],/Томск.*Томская область, Россия/);
+  assert.equal(seen.geo.length,1,'запросы не объединились: '+seen.geo);
+  /* выбор с клавиатуры */
+  await input.press('ArrowDown');await input.press('Enter');
+  await page.waitForFunction(()=>D.settings.weatherCity==='Томск');
+  const r=await page.evaluate(()=>({place:D.settings.weatherPlace,cur:document.querySelector('.city-current').textContent,key:weatherKey()}));
+  assert.deepEqual([r.place.lat,r.place.lon],[56.4977,84.9744]);
+  assert.match(r.cur,/Томск/);
+  await page.waitForFunction(()=>S.weather&&S.weather.key==='56.498,84.974');
+  assert.ok(seen.forecast.includes('56.4977,84.9744'),'прогноз запрошен не по координатам города: '+seen.forecast);
+  /* на главной видна температура этого города */
+  await page.evaluate(()=>{S.view='home';render()});
+  const home=await page.locator('.home-weather').textContent();
+  assert.match(home,/−7°|-7°/);assert.match(home,/Томск/);
+  /* ничего не найдено */
+  await page.evaluate(()=>{S.view='settings';S.settingsTab='appearance';S.settingsOpen={'Городдляпогоды':true};render()});
+  await page.locator('#weather-city').fill('ъъъъ');
+  await page.waitForFunction(()=>/Ничего не найдено/.test(document.getElementById('weather-city-hint').textContent));
+  assert.equal(await page.locator('#weather-city-list li').count(),0);
+  assert.deepEqual(errors,[]);
+ },
+ async 'город для погоды: без связи поиск идёт по встроенному списку, старые данные не ломаются'(){
+  const before=()=>localStorage.setItem('teacherDiaryV3',JSON.stringify({version:3,settings:{weatherCity:'Казань'}}));
+  const {page,errors}=await open({before});
+  assert.equal(await page.evaluate(()=>weatherPlace().lat),55.7887,'город из старых данных должен находиться по названию');
+  await page.evaluate(()=>{S.view='settings';S.settingsTab='appearance';S.settingsOpen={'Городдляпогоды':true};render()});
+  await page.locator('#weather-city').fill('сама');
+  await page.waitForSelector('#weather-city-list li');
+  assert.match(await page.locator('#weather-city-list li').first().textContent(),/Самара/);
+  assert.match(await page.locator('#weather-city-hint').textContent(),/Нет связи/);
+  await page.locator('#weather-city-list li').first().click();
+  await page.waitForFunction(()=>D.settings.weatherCity==='Самара');
+  /* демо-данные не сбрасывают выбранный город */
+  await page.evaluate(async()=>{await restoreDemoData()});
+  assert.equal(await page.evaluate(()=>D.settings.weatherCity),'Самара');
+  assert.equal(await page.evaluate(()=>weatherPlace().lat),53.1959);
+  /* испорченные координаты в копии не ломают погоду */
+  await page.evaluate(()=>{D.settings.weatherPlace={name:'Самара',lat:'x',lon:999}});
+  assert.equal(await page.evaluate(()=>weatherPlace().lat),53.1959);
   assert.deepEqual(errors,[]);
  }
 };

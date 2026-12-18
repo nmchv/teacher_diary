@@ -3,11 +3,19 @@ let weatherTimer=null;
 let weatherError=false;
 
 function weatherCityName(){return D.settings.weatherCity||WEATHER_DEFAULT_CITY}
-function currentWeather(){let c=weatherCityName();return S.weather&&S.weather.city===c?S.weather:null}
+/* Место для погоды: название и координаты. Найденный поиском город хранится вместе с координатами
+   (D.settings.weatherPlace), города из старого списка и данные из старых копий берутся по названию. */
+function weatherPlace(){
+ let name=weatherCityName(),p=D.settings.weatherPlace;
+ if(p&&p.name===name&&typeof p.lat==='number'&&typeof p.lon==='number'&&Math.abs(p.lat)<=90&&Math.abs(p.lon)<=180)return p;
+ let c=WEATHER_CITY_COORDS[name]||WEATHER_CITY_COORDS[WEATHER_DEFAULT_CITY];
+ return {name:name,lat:c.lat,lon:c.lon};
+}
+function weatherKey(){let p=weatherPlace();return p.lat.toFixed(3)+','+p.lon.toFixed(3)}
+function currentWeather(){return S.weather&&S.weather.key===weatherKey()?S.weather:null}
 
 function fetchWeather(){
- let city=weatherCityName();
- let coords=WEATHER_CITY_COORDS[city]||WEATHER_CITY_COORDS[WEATHER_DEFAULT_CITY];
+ let place=weatherPlace(),city=place.name,key=weatherKey(),coords=place;
  let url='https://api.open-meteo.com/v1/forecast?latitude='+coords.lat+'&longitude='+coords.lon+
   '&current=temperature_2m,apparent_temperature,relative_humidity_2m,surface_pressure,weather_code,wind_speed_10m,wind_direction_10m,wind_gusts_10m,is_day,precipitation,cloud_cover'+
   '&hourly=temperature_2m,weather_code,precipitation_probability,is_day,dew_point_2m,visibility,surface_pressure,uv_index'+
@@ -16,8 +24,8 @@ function fetchWeather(){
  return fetch(url).then(r=>{if(!r.ok)throw new Error('HTTP '+r.status);return r.json()}).then(json=>{
   if(!json||!json.current)throw new Error('Пустой ответ');
   weatherError=false;
-  if(city!==weatherCityName())return;
-  S.weather={city:city,data:json.current,hourly:json.hourly||{},daily:json.daily||{},fetchedAt:new Date()};
+  if(key!==weatherKey())return;
+  S.weather={city:city,key:key,data:json.current,hourly:json.hourly||{},daily:json.daily||{},fetchedAt:new Date()};
   if(S.view==='home')render();
   if(document.querySelector('.sheet-weather'))openWeatherDetail(true);
  }).catch(err=>{
@@ -301,4 +309,94 @@ function startWeatherScene(canvas,o){
   requestAnimationFrame(frame);
  }
  requestAnimationFrame(frame);
+}
+
+/* ---- Выбор города поиском ---- */
+/* Пока человек печатает, названия подсказывает сервис геокодинга Open-Meteo (тот же, что даёт погоду).
+   Если сервис недоступен, ищем среди нескольких городов, заложенных в дневник. */
+const CITY_SEARCH_URL='https://geocoding-api.open-meteo.com/v1/search';
+let citySearch={timer:null,seq:0,ctrl:null,items:[],active:-1};
+
+function cityLocalMatches(q){
+ q=q.toLowerCase();
+ return Object.keys(WEATHER_CITY_COORDS).filter(c=>c.toLowerCase().includes(q)).map(c=>({name:c,lat:WEATHER_CITY_COORDS[c].lat,lon:WEATHER_CITY_COORDS[c].lon,region:'Россия'}));
+}
+function citySearchHtml(){
+ let p=weatherPlace();
+ return '<div class="city-search">'+
+  '<p class="city-current">Сейчас показывается погода города <b>'+e(p.name)+'</b>.</p>'+
+  '<label for="weather-city">Найти другой город</label>'+
+  '<input id="weather-city" type="search" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="weather-city-list" autocomplete="off" spellcheck="false" placeholder="Начните вводить название, например «Томск»" oninput="citySearchInput(this)" onkeydown="citySearchKey(event)">'+
+  '<ul id="weather-city-list" class="city-list" role="listbox" aria-label="Найденные города" hidden></ul>'+
+  '<p id="weather-city-hint" class="city-hint muted small" role="status" aria-live="polite">Подойдёт любой город мира: можно писать по-русски или по-английски.</p>'+
+ '</div>';
+}
+function cityShow(items,hint){
+ citySearch.items=items;citySearch.active=-1;
+ let list=document.getElementById('weather-city-list'),inp=document.getElementById('weather-city'),h=document.getElementById('weather-city-hint');
+ if(!list||!inp)return;
+ list.innerHTML=items.map((it,i)=>'<li id="weather-city-opt-'+i+'" role="option" aria-selected="false" data-i="'+i+'" onclick="citySelect('+i+')"><b>'+e(it.name)+'</b>'+(it.region?'<span>'+e(it.region)+'</span>':'')+'</li>').join('');
+ list.hidden=!items.length;
+ inp.setAttribute('aria-expanded',items.length?'true':'false');
+ inp.removeAttribute('aria-activedescendant');
+ if(h&&hint!==undefined)h.textContent=hint;
+}
+function citySearchInput(inp){
+ clearTimeout(citySearch.timer);
+ let q=inp.value.trim();
+ citySearch.seq++;
+ if(citySearch.ctrl)citySearch.ctrl.abort();
+ if(q.length<2){cityShow([],'Введите хотя бы две буквы названия.');return}
+ cityShow([],'Ищем…');
+ citySearch.timer=setTimeout(()=>cityLookup(q),300);
+}
+async function cityLookup(q){
+ let seq=++citySearch.seq;
+ let ctrl=citySearch.ctrl=new AbortController();
+ let items=[],failed=false;
+ try{
+  let r=await fetch(CITY_SEARCH_URL+'?name='+encodeURIComponent(q)+'&count=8&language=ru&format=json',{signal:ctrl.signal});
+  if(!r.ok)throw new Error('HTTP '+r.status);
+  let j=await r.json(),seen={};
+  items=(j.results||[]).filter(x=>x&&x.name&&isNum(x.latitude)&&isNum(x.longitude)&&Math.abs(x.latitude)<=90&&Math.abs(x.longitude)<=180).filter(x=>{let k=x.latitude.toFixed(2)+','+x.longitude.toFixed(2);if(seen[k])return false;seen[k]=1;return true})
+   .map(x=>({name:String(x.name),lat:x.latitude,lon:x.longitude,region:[x.admin1,x.country].filter(v=>v&&v!==x.name).join(', ')}));
+ }catch(err){
+  if(err&&err.name==='AbortError')return;
+  failed=true;console.warn('City search failed:',err);
+ }
+ if(seq!==citySearch.seq)return;
+ if(failed){
+  items=cityLocalMatches(q);
+  cityShow(items,items.length?'Нет связи с сервисом поиска: показаны только города из встроенного списка.':'Не удалось выполнить поиск. Проверьте подключение к интернету.');
+ }else{
+  cityShow(items,items.length?'Выберите город из списка.':'Ничего не найдено. Проверьте написание или попробуйте другое название.');
+ }
+}
+function cityMove(d){
+ let n=citySearch.items.length,inp=document.getElementById('weather-city');
+ if(!n||!inp)return;
+ let a=(citySearch.active+d+n)%n;citySearch.active=a;
+ document.querySelectorAll('#weather-city-list li').forEach((li,i)=>{li.classList.toggle('active',i===a);li.setAttribute('aria-selected',i===a?'true':'false')});
+ inp.setAttribute('aria-activedescendant','weather-city-opt-'+a);
+ let li=document.getElementById('weather-city-opt-'+a);if(li)li.scrollIntoView({block:'nearest'});
+}
+function citySearchKey(ev){
+ if(ev.key==='ArrowDown'){ev.preventDefault();cityMove(1)}
+ else if(ev.key==='ArrowUp'){ev.preventDefault();cityMove(-1)}
+ else if(ev.key==='Enter'){
+  if(!citySearch.items.length)return;
+  ev.preventDefault();citySelect(citySearch.active>=0?citySearch.active:0);
+ }
+ else if(ev.key==='Escape'&&citySearch.items.length){ev.preventDefault();ev.stopPropagation();cityShow([])}
+}
+function citySelect(i){
+ let it=citySearch.items[i];
+ if(!it)return;
+ clearTimeout(citySearch.timer);citySearch.seq++;
+ setWeatherPlace(it);
+}
+function setWeatherPlace(p){
+ D.settings.weatherCity=p.name;
+ D.settings.weatherPlace={name:p.name,lat:p.lat,lon:p.lon,region:p.region||''};
+ save();initWeather();render();
 }

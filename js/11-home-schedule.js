@@ -70,9 +70,8 @@ function schoolYearProgress(){
   return Math.round((now-start)/(end-start)*100);
 }
 function widgetClock(){
-  let city=D.settings.weatherCity||WEATHER_DEFAULT_CITY;
-  let coords=WEATHER_CITY_COORDS[city]||WEATHER_CITY_COORDS[WEATHER_DEFAULT_CITY];
-  let w=S.weather&&S.weather.city===city?S.weather.data:null;
+  let city=weatherCityName();
+  let cw=currentWeather(),w=cw?cw.data:null;
   let temp=w?Math.round(w.temperature_2m):'–';
   let condition=w?weatherCondition(w.weather_code):'cloudy';
   let progress=schoolYearProgress();

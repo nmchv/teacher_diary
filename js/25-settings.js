@@ -166,10 +166,8 @@ function settingsAppearanceTab(){
    TeacherDiaryTheme.list.map(t=>'<button type="button" class="'+(D.settings.colorMode===t.id?'primary':'')+'" aria-pressed="'+(D.settings.colorMode===t.id)+'" onclick="TeacherDiaryTheme.choose(\''+t.id+'\')">'+t.name+'</button>').join('')+
    '</div><p class="muted small">Тему можно выбрать и из списка в шапке.</p>')+
    settingsBlock('Город для погоды',
-   '<label for="weather-city">Город, по которому показывать погоду на главной</label>'+
-   '<select id="weather-city" onchange="setWeatherCity(this.value)">'+
-   Object.keys(WEATHER_CITY_COORDS).map(c=>'<option value="'+e(c)+'"'+(D.settings.weatherCity===c?' selected':'')+'>'+e(c)+'</option>').join('')+
-   '</select><p class="muted small">Погода обновляется каждые 10 минут через сервис Open-Meteo.</p>');
+   citySearchHtml()+
+   '<p class="muted small">Погода и поиск городов работают через сервис Open-Meteo, прогноз обновляется каждые 10 минут.</p>');
 }
 function settingsAssistantTab(){
  let as=assistantSettings();
@@ -375,7 +373,6 @@ function removeGradeLevel(i){D.settings.libraryGradeLevels.splice(i,1);save();re
 function moveGradeLevel(i,dir){let arr=D.settings.libraryGradeLevels;let j=i+dir;if(j<0||j>=arr.length)return;[arr[i],arr[j]]=[arr[j],arr[i]];settingsMoved('grade',j);save();render()}
 function setTeacherName(v){D.settings.teacherName=v.trim();save()}
 function setPointsThreshold(v){D.settings.pointsThreshold=Math.max(1,+v||5);save()}
-function setWeatherCity(v){D.settings.weatherCity=v;save();initWeather();render()}
 /* Настоящая форма обратной связи (сервис «Формы»), встроенная прямо в дневник. */
 const FEEDBACK_FORM_URL='https://www.forms.nmchv.ru/form/TERRA12Q';
 function openFeedbackForm(){
