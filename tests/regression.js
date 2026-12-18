@@ -6,7 +6,7 @@ const TYPES={'.js':'application/javascript','.css':'text/css','.html':'text/html
 
 let browser;
 /* Свежий профиль на каждую проверку. Внешние запросы блокируются. */
-async function open({before,ready=true,block}={}){
+async function open({before,ready=true,block,tour}={}){
  const ctx=await browser.newContext({timezoneId:'Europe/Moscow',acceptDownloads:true});
  await ctx.route('**/*',route=>{
   const u=new URL(route.request().url());
@@ -16,6 +16,8 @@ async function open({before,ready=true,block}={}){
   const file=path.join(ROOT,p);
   return fs.existsSync(file)?route.fulfill({body:fs.readFileSync(file),contentType:TYPES[path.extname(file)]||'application/octet-stream'}):route.fulfill({status:404,body:''});
  });
+ /* приветственный тур перекрывает страницу, поэтому в обычных проверках он «уже показан» */
+ if(!tour)await ctx.addInitScript(()=>{try{localStorage.setItem('teacher-diary-tour','seen')}catch(e){}});
  if(before)await ctx.addInitScript(before);
  const page=await ctx.newPage();
  const errors=[],dialogs=[];
@@ -315,6 +317,85 @@ const tests={
  async 'все разделы открываются без ошибок в обоих режимах'(){
   const {page,errors}=await open();await demo(page);
   await page.evaluate(()=>{for(let i=0;i<2;i++){for(const [v] of navItems())goto(v);toggleTutorMode()}});
+  assert.deepEqual(errors,[]);
+ },
+ async 'журнал версий: текущая только версия 6.1, и в ней описан приветственный тур'(){
+  const {page,errors}=await open();
+  const r=await page.evaluate(()=>({cur:APP_CHANGELOG.filter(x=>x.current).map(x=>x.v),ver:APP_VERSION,tour:APP_CHANGELOG[0].items.some(i=>i[0]==='new'&&/тур/i.test(i[1]))}));
+  assert.deepEqual(r.cur,['6.1']);
+  assert.equal(r.ver,'6.1');
+  assert.equal(r.tour,true);
+  await page.evaluate(()=>{S.view='settings';S.settingsTab='versions';render()});
+  assert.equal(await page.locator('.ver-current').count(),1);
+  assert.deepEqual(errors,[]);
+ },
+ async 'тур: сам запускается при первом заходе, проходит все шаги и возвращает на место'(){
+  const {page,errors}=await open({tour:true});
+  await page.waitForSelector('#tour',{timeout:5000});
+  const total=await page.evaluate(()=>tour.steps.length);
+  assert.ok(total>=15,'шагов мало: '+total);
+  const views=new Set();
+  for(let i=0;i<total;i++){
+   await page.waitForTimeout(650);
+   const info=await page.evaluate(()=>{
+    const g=tour.guide.getBoundingClientRect();
+    return {i:tour.i,title:tour.layer.querySelector('.tour-title').textContent,view:S.view,
+     inside:g.left>=0&&g.top>=0&&g.right<=innerWidth+1&&g.bottom<=innerHeight+1,
+     text:tour.layer.querySelector('.tour-text').textContent.length};
+   });
+   assert.equal(info.i,i);
+   assert.ok(info.title&&info.text>20,'пустой шаг '+i);
+   assert.ok(info.inside,'подсказка вылезла за экран на шаге '+i+' «'+info.title+'»');
+   views.add(info.view);
+   await page.click('.tour-next');
+  }
+  assert.equal(await page.locator('#tour').count(),0);
+  assert.equal(await page.evaluate(()=>S.view),'home');
+  assert.equal(await page.evaluate(()=>localStorage.getItem('teacher-diary-tour')),'seen');
+  assert.equal(await page.evaluate(()=>document.body.classList.contains('tour-open')),false);
+  for(const v of ['home','students','stats','settings'])assert.ok(views.has(v),'тур не заходил в раздел '+v);
+  assert.deepEqual(errors,[]);
+ },
+ async 'тур: Esc закрывает его, и после перезагрузки он сам больше не появляется'(){
+  const {page,errors}=await open({tour:true});
+  await page.waitForSelector('#tour',{timeout:5000});
+  await page.keyboard.press('ArrowRight');
+  assert.equal(await page.evaluate(()=>tour.i),1);
+  await page.keyboard.press('Escape');
+  assert.equal(await page.locator('#tour').count(),0);
+  await page.reload();await page.waitForSelector('html[data-ready]');
+  await page.waitForTimeout(2200);
+  assert.equal(await page.locator('#tour').count(),0);
+  assert.deepEqual(errors,[]);
+ },
+ async 'тур: у пользователя с данными сам не запускается, но включается кнопкой в Настройки → Другое'(){
+  const before=()=>localStorage.setItem('teacherDiaryV3',JSON.stringify({version:3,classes:[{id:'c1',name:'5А',type:'class'}]}));
+  const {page,errors}=await open({before,tour:true});
+  await page.waitForTimeout(2200);
+  assert.equal(await page.locator('#tour').count(),0);
+  await page.evaluate(()=>{S.view='settings';S.settingsTab='other';render()});
+  await page.click('text=Показать, как пользоваться');
+  await page.waitForSelector('#tour');
+  assert.equal(await page.evaluate(()=>S.view),'home');
+  while(await page.locator('#tour').count()){
+   if(await page.evaluate(()=>tour.i===tour.steps.length-1)){
+    assert.equal(await page.evaluate(()=>S.view+'/'+S.settingsTab),'settings/other');
+    assert.ok(await page.locator('.tour-anchor').count());
+   }
+   await page.click('.tour-next');await page.waitForTimeout(80);
+  }
+  assert.equal(await page.evaluate(()=>S.view+'/'+S.settingsTab),'settings/other');
+  assert.deepEqual(errors,[]);
+ },
+ async 'тур: в режиме репетитора идёт по его разделам'(){
+  const before=()=>localStorage.setItem('teacherDiaryV3',JSON.stringify({version:3,settings:{tutorMode:true}}));
+  const {page,errors}=await open({before,tour:true});
+  await page.waitForSelector('#tour',{timeout:5000});
+  const titles=await page.evaluate(()=>tour.steps.map(s=>s.title));
+  assert.ok(titles.includes('Оплаты'));
+  assert.ok(!titles.includes('Объявления'));
+  while(await page.locator('#tour').count()){await page.click('.tour-next');await page.waitForTimeout(80)}
+  assert.equal(await page.evaluate(()=>S.tutorMode),true);
   assert.deepEqual(errors,[]);
  }
 };

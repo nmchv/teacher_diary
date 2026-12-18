@@ -118,6 +118,7 @@ function assistantHideBubble(){
 function assistantAutoTip(){
  let a=assistantSettings();
  if(!a.enabled||a.peeked)return;
+ if(typeof tourActive==='function'&&tourActive())return;
  assistantSpeak();
 }
 function assistantHide(){D.settings.assistant.enabled=false;save();initAssistant()}

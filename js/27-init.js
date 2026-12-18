@@ -1,5 +1,5 @@
 /* ===================== ЗАПУСК ===================== */
-console.log('Дневник учителя — версия 4.2.0');
+console.log('Дневник учителя — версия '+APP_VERSION);
 
 /* Место для подключения к БД. Сейчас данные лежат в этом браузере, ждать нечего.
    Функция может быть асинхронной: экран загрузки дождётся её. Ошибка покажет экран сбоя. */
@@ -31,6 +31,7 @@ function showDiary(){
  if(EMBED)return;
  initWeather();
  initAssistant();
+ if(typeof tourAutoStart==='function')tourAutoStart();
 }
 
 function downloadRawData(){
