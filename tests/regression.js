@@ -498,6 +498,95 @@ const tests={
   await page.evaluate(()=>{D.settings.weatherPlace={name:'Самара',lat:'x',lon:999}});
   assert.equal(await page.evaluate(()=>weatherPlace().lat),53.1959);
   assert.deepEqual(errors,[]);
+ },
+ async 'часовой пояс: «сегодня» и «идёт урок» считаются по выбранному поясу'(){
+  const {page,errors}=await open();
+  await page.clock.setFixedTime(new Date('2026-12-14T01:30:00+03:00'));
+  const r=await page.evaluate(()=>{
+   const lesson={id:'t1',date:'2026-12-14',startTime:'08:00',endTime:'09:00',classId:'c',attendance:{},grades:{},customFields:{},materialIds:[]};
+   const out={};
+   D.settings.timezone='Asia/Vladivostok'; /* UTC+10: уже 08:30 14 декабря */
+   out.vlad=[toISO(appNow()),fmtClockTime(appNow()),lessonHasOccurred(lesson)];
+   D.settings.timezone='America/New_York'; /* UTC−5: ещё 17:30 13 декабря */
+   out.ny=[toISO(appNow()),fmtClockTime(appNow()),lessonHasOccurred(lesson)];
+   D.settings.timezone='Не/Пояс'; /* испорченное значение — как на устройстве */
+   out.bad=[appTz(),toISO(appNow())];
+   D.settings.timezone='';
+   out.dev=toISO(appNow());
+   return out;
+  });
+  assert.deepEqual(r,{vlad:[ '2026-12-14','08:30',false ],ny:[ '2026-12-13','17:30',false ],bad:['', '2026-12-14'],dev:'2026-12-14'});
+  assert.deepEqual(errors,[]);
+ },
+ async 'часовой пояс: пересчёт времени между поясами и переход через полночь'(){
+  const {page}=await open();
+  const r=await page.evaluate(()=>[
+   convertWall('2026-12-14','18:00','Europe/Moscow','Asia/Novosibirsk'),
+   convertWall('2026-12-14','18:00','Europe/Moscow','Asia/Vladivostok'),
+   convertWall('2026-12-14','01:00','Europe/Moscow','America/New_York'),
+   convertWall('2026-07-01','12:00','Europe/London','Asia/Kolkata')
+  ]);
+  assert.deepEqual(r,[
+   {date:'2026-12-14',time:'22:00',dayShift:0},
+   {date:'2026-12-15',time:'01:00',dayShift:1},
+   {date:'2026-12-13',time:'17:00',dayShift:-1},
+   {date:'2026-07-01',time:'16:30',dayShift:0}
+  ]);
+ },
+ async 'часовой пояс: настройка, время ученика у репетитора и текст для родителей'(){
+  const {page,errors}=await open();
+  await page.evaluate(()=>{
+   S.tutorMode=true;D.settings.tutorMode=true;
+   D.students.push({id:'st',tutor:true,lastName:'Петров',firstName:'Пётр',classIds:[],status:'active',customFields:{},tutorInfo:{tz:'Asia/Novosibirsk'}});
+   D.lessons.push({id:'tl',tutor:true,classId:'st',date:'2999-03-02',startTime:'18:00',endTime:'19:00',topic:'',attendance:{},grades:{},customFields:{},materialIds:[]});
+   save();goto('settings');
+  });
+  await page.click('.settings-head:has-text("Часовой пояс")');
+  await page.waitForSelector('#app-tz',{state:'visible'});
+  await page.selectOption('#app-tz','Europe/Moscow');
+  assert.equal(await page.evaluate(()=>D.settings.timezone),'Europe/Moscow');
+  const r=await page.evaluate(()=>{
+   const l=L('tl'),i=lessonStudentTime(l);
+   openLessonModal('tl');
+   const modal=document.getElementById('modal').textContent;
+   closeModal();
+   S.studentId='st';S.view='student';render();
+   const card=document.querySelector('.tu-shead').textContent;
+   D.students[0].tutorInfo.tz='Europe/Moscow'; /* тот же пояс — ничего лишнего */
+   save();
+   return {time:i.time,end:i.end,city:i.city,modal:/у ученика 22:00–23:00/.test(modal),card:/Новосибирск/.test(card),same:lessonStudentTime(l)};
+  });
+  assert.deepEqual(r,{time:'22:00',end:'23:00',city:'Новосибирск',modal:true,card:true,same:null});
+  assert.deepEqual(errors,[]);
+ },
+ async 'большой список учеников: строки выводятся порциями, расчёт быстрый, выбор не тормозит'(){
+  const {page,errors}=await open();
+  const r=await page.evaluate(()=>{
+   D.classes.push({id:'big',type:'class',name:'11А',customFields:{}});
+   for(let i=0;i<1500;i++)D.students.push({id:'s'+i,lastName:'Ф'+String(i).padStart(4,'0'),firstName:'И',classIds:['big'],status:'active',customFields:{}});
+   for(let n=0;n<300;n++){
+    const att={};for(let i=0;i<1500;i+=7)att['s'+((i+n)%1500)]='н';
+    const grades={};for(let i=0;i<30;i++)grades['s'+((i*50+n)%1500)]={value:String(3+(i%3))};
+    D.lessons.push({id:'l'+n,date:'2020-01-'+String(1+n%28).padStart(2,'0'),startTime:'09:00',endTime:'09:40',classId:'big',attendance:att,grades,customFields:{},materialIds:[]});
+   }
+   S.view='students';
+   const t0=performance.now();render();const ms=performance.now()-t0;
+   const rows=document.querySelectorAll('#student-table .student-select').length;
+   const more=!!document.querySelector('#student-table~.toolbar button');
+   return {ms,rows,more,ids:S.stIds['student-table'].length,att:studentStats('s5').attendancePct,absences:studentStats('s5').absences};
+  });
+  assert.ok(r.ms<4000,'список учеников рисуется слишком долго: '+Math.round(r.ms)+' мс');
+  assert.deepEqual([r.rows,r.more,r.ids],[100,true,1500]);
+  assert.ok(r.absences>0&&r.att<100);
+  /* «выбрать всех» отмечает всех 1500, а не только показанные; кнопка обновляется без перерисовки */
+  await page.click('#student-table-all');
+  assert.deepEqual(await page.evaluate(()=>[S.selectedStudentIds.size,document.querySelector('button[onclick="deleteSelectedStudents()"]').textContent]),[1500,'Удалить выбранных (1500)']);
+  /* «показать ещё» добавляет порцию; поиск сужает список и возвращает первую страницу */
+  await page.click('button:has-text("Показать ещё")');
+  assert.equal(await page.evaluate(()=>document.querySelectorAll('#student-table .student-select').length),200);
+  await page.fill('input[placeholder="Поиск по ФИО"]','Ф0042');
+  await page.waitForFunction(()=>document.querySelectorAll('#student-table .student-select').length===1);
+  assert.deepEqual(errors,[]);
  }
 };
 

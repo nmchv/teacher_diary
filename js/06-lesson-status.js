@@ -1,11 +1,11 @@
 /* ===================== СТАТУС УРОКА / БЛОКИРОВКИ ===================== */
 function lessonHasOccurred(l){
- let todayStr=toISO(new Date());
+ let todayStr=toISO(appNow());
  if(l.date<todayStr)return true;
  if(l.date>todayStr)return false;
  let endMin=timeToMin(l.endTime);
  if(endMin===null)return true;
- let now=new Date();
+ let now=appNow();
  return (now.getHours()*60+now.getMinutes())>=endMin;
 }
 function lessonStatus(l){

@@ -3,7 +3,7 @@ const NOTE_ICONS={'💤':'clock','📊':'stats','📉':'stats','⚠️':'warning
 /* ===================== СТАТИСТИКА ===================== */
 function periodRange(){
  let f=S.statsFilter;
- let now=new Date();
+ let now=appNow();
  if(f.period==='month'){let from=new Date(now.getFullYear(),now.getMonth(),1);return{from:toISO(from),to:toISO(now)}}
  if(f.period==='year'){let y=now.getMonth()>=7?now.getFullYear():now.getFullYear()-1;return{from:y+'-09-01',to:toISO(now)}}
  if(f.period==='custom')return{from:f.from||'0000-01-01',to:f.to||'9999-12-31'};

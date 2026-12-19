@@ -31,6 +31,7 @@ function setSettingsTab(t){if((S.settingsTab||(S.tutorMode?'tutor':'main'))===t)
 function settingsKey(title){return String(title).replace(/[^0-9a-zа-яё]/gi,'')}
 /* Значки и подписи блоков по их названиям (ключ — settingsKey(title)) */
 const SETTINGS_BLOCK_META={
+ 'Часовойпояс':['clock','От него зависит «сегодня» и «сейчас идёт урок»; у учеников можно указать свой пояс'],
  'Профиль':['user','ФИО и название школы — подставляются в печатные документы'],
  'Параллеливбиблиотекеуроковиматериалах':['layers','Папки для группировки в библиотеке уроков и материалах'],
  'Поля':['grid','Дополнительные поля учеников, классов, уроков и коллег'],
@@ -96,11 +97,17 @@ function settingsAddRow(inputId,placeholder,onclick,label){
 }
 function settingsMoved(list,j){S._setFlash=list+':'+j}
 
+function settingsTimezoneBlock(){
+ let cur=appTz();
+ return settingsBlock('Часовой пояс',
+  '<label for="app-tz">Ваш часовой пояс</label>'+tzSelectHtml('app-tz',cur,'Как на устройстве ('+tzName(deviceTz()||'UTC')+')','setAppTimezone(this.value)')+
+  '<p class="muted small">По нему считаются «сегодня», «сейчас идёт урок», проведённые и предстоящие уроки, а время уроков в расписании — это время по этим часам. Сейчас у вас: <b>'+fmtClockTime(appNow())+'</b>. Если ученик репетитора живёт в другом поясе, укажите его в карточке ученика — рядом с уроками появится его время.</p>');
+}
 function settingsMainTab(){
  let sub=S.fieldsSub||'student';
  let entering=S._fieldsSubShown!==sub;S._fieldsSubShown=sub;
  let levels=D.settings.libraryGradeLevels||[];
- return settingsBlock('Профиль',
+ return settingsTimezoneBlock()+settingsBlock('Профиль',
    '<label for="teacher-name">Ваше ФИО</label>'+
    '<input id="teacher-name" value="'+e(D.settings.teacherName||'')+'" placeholder="Иванова Мария Петровна" onchange="setTeacherName(this.value)">'+
    '<p class="muted small">ФИО подставляется в шапки печатных отчётов и ведомостей.</p>'+
@@ -787,7 +794,7 @@ function applyTemplateToDraft(tid){
 /* ---- Размещение урока из библиотеки сразу на несколько классов ---- */
 function openPlaceTemplateInSchedule(templateId){
  let t=D.lessonTemplates.find(x=>x.id===templateId);if(!t)return;
- let today=toISO(new Date());
+ let today=toISO(appNow());
  let key=libClubKey(t);
  if(key&&!S.tutorMode&&D.classes.some(c=>c.type==='club')){
   let clubs=sortedClasses(D.classes.filter(c=>c.type==='club'));

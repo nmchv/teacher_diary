@@ -55,6 +55,10 @@ function tutorFormRefresh(p){
   box.innerHTML=blk?'<div class="tu-warn">Этот день заблокирован: «'+e(blk.reason)+'».</div>':
     c.length?'<div class="tu-warn">Пересекается с уроком: '+c.map(l=>tutorShortName(P(l.classId))+' '+e(l.startTime)+'–'+e(l.endTime)).join(', ')+'</div>':
     (dur?'<div class="tu-ok">Длительность: '+fmtHours(dur)+'</div>':'');
+  let sidEl=document.getElementById(p+'-student');
+  let sid=sidEl?sidEl.value:(S.lessonModal&&S.lessonModal.draft?S.lessonModal.draft.classId:'');
+  let si=d&&a?studentTimeFor(sid,d,a,b):null;
+  if(si)box.innerHTML+='<div class="tu-ok">У ученика (<b>'+e(si.city)+'</b>, '+tzOffsetLabel(si.tz)+') это будет <b>'+studentTimeText(si,true)+'</b>'+(si.date!==d?', '+fmtDate(si.date):'')+'</div>';
 }
 function tutorFormStudentChanged(p){
   let s=P(document.getElementById(p+'-student').value);if(!s)return;
@@ -73,7 +77,7 @@ async function tutorLessonForm(presetId,o){
   if(!list.length){if(await uiConfirm('Сначала добавьте ученика. Открыть форму нового ученика?'))openNewStudent();return}
   let sid=presetId||o.studentId||(S.view==='student'&&S.studentId&&P(S.studentId)&&P(S.studentId).tutor?S.studentId:list[0].id);
   let s=P(sid),i=tInfo(s);
-  let date=o.date||toISO(new Date());
+  let date=o.date||toISO(appNow());
   let start=o.start||'';
   if(!start){let slot=(i.slots||[]).find(x=>+x.day===dayIndexOfDate(date));start=slot?slot.start:'16:00'}
   let dur=+i.duration||tutorSettings().duration;
@@ -126,7 +130,7 @@ function tutorRenderLesson(l){
   let dur=lessonMinutes(l);
   let head='<div class="tu-lhead" style="--c:'+tutorColor(s)+'">'+
     '<div class="tu-lhead-main">'+tutorAvatar(s,44)+'<div style="min-width:0"><h2>'+(edit?'Редактирование урока':e(l.topic||'Урок без темы'))+'</h2>'+
-    '<div class="muted small"><a href="#" class="click" onclick="event.preventDefault();closeModal();openStudentPage(\''+(s?s.id:'')+'\')">'+(s?e(studentFioPlain(s)):'—')+'</a> · '+TUTOR_DAY_FULL[dayIndexOfDate(l.date)]+', '+fmtDate(l.date)+' · '+e(l.startTime||'')+(l.endTime?'–'+e(l.endTime):'')+' ('+fmtHours(dur)+')</div></div></div>'+
+    '<div class="muted small"><a href="#" class="click" onclick="event.preventDefault();closeModal();openStudentPage(\''+(s?s.id:'')+'\')">'+(s?e(studentFioPlain(s)):'—')+'</a> · '+TUTOR_DAY_FULL[dayIndexOfDate(l.date)]+', '+fmtDate(l.date)+' · '+e(l.startTime||'')+(l.endTime?'–'+e(l.endTime):'')+' ('+fmtHours(dur)+')'+(lessonStudentTime(l)?' · <span title="Время по часам ученика">у ученика '+e(studentTimeText(lessonStudentTime(l)))+'</span>':'')+'</div></div></div>'+
     '<button class="closebtn" onclick="closeModal()" aria-label="Закрыть">'+icon('close')+'</button></div>';
   document.getElementById('modal').innerHTML='<div class="modalbg" onclick="if(event.target===this)closeModal()"><div class="modal wide tu-lmodal">'+head+(edit?tutorLessonEditBody(l):tutorLessonViewBody(l))+'</div></div>';
   initAutosize();
@@ -318,7 +322,8 @@ copyLessonResultsText=function(id){
   let l=L(id);
   if(!S.tutorMode||!l||!l.tutor)return _school.copyLessonResultsText(id);
   let s=P(l.classId),g=(l.grades||{})[l.classId],lines=[];
-  lines.push('Урок '+fmtDate(l.date)+(l.startTime?' в '+l.startTime:'')+(s?' — '+s.firstName:''));
+  let sti=lessonStudentTime(l);
+  lines.push('Урок '+fmtDate(sti?sti.date:l.date)+(l.startTime?' в '+(sti?sti.time+' по вашему времени':l.startTime):'')+(s?' — '+s.firstName:''));
   if(l.cancelled)lines.push('Урок отменён'+(l.cancelReason?': '+l.cancelReason:'')+'.');
   if((l.attendance||{})[l.classId]==='н')lines.push('Ученик пропустил урок.');
   if(l.topic)lines.push('Тема: '+l.topic);
@@ -329,7 +334,7 @@ copyLessonResultsText=function(id){
   else if(g&&g.comment)lines.push('Комментарий: '+g.comment);
   if(lessonField(l,'homework'))lines.push('Домашнее задание: '+strip(lessonField(l,'homework')));
   let n=tutorUpcoming(l.classId).find(x=>x.id!==l.id&&x.date>=l.date);
-  if(n)lines.push('Следующий урок: '+TUTOR_DAY_FULL[dayIndexOfDate(n.date)].toLowerCase()+', '+fmtDate(n.date)+' в '+n.startTime+'.');
+  if(n){let ni=lessonStudentTime(n),nd=ni?ni.date:n.date;lines.push('Следующий урок: '+TUTOR_DAY_FULL[dayIndexOfDate(nd)].toLowerCase()+', '+fmtDate(nd)+' в '+(ni?ni.time+' по вашему времени':n.startTime)+'.')}
   copyTextToClipboard(lines.join('\n'));
 };
 

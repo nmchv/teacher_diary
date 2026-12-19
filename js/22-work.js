@@ -6,11 +6,11 @@ function workPage(){
   (tab==='meetings'?workMeetingsTab():tab==='tasks'?workTasksTab():tab==='colleagues'?workColleaguesTab():tab==='documents'?workDocumentsTab():'')+'</div>';
 }
 /* сколько дней от сегодня до даты (отрицательное — в прошлом) */
-function workDaysTo(date){return Math.round((new Date(date+'T12:00:00')-new Date(toISO(new Date())+'T12:00:00'))/864e5)}
+function workDaysTo(date){return Math.round((new Date(date+'T12:00:00')-new Date(toISO(appNow())+'T12:00:00'))/864e5)}
 function workInDays(n){return n===0?'сегодня':n===1?'завтра':'через '+n+' '+plural(n,'день','дня','дней')}
 /* Крупные плитки вместо вкладок: сразу видно, где что требует внимания */
 function workTilesHtml(keys,tab){
- let today=toISO(new Date());
+ let today=toISO(appNow());
  let tile={
   meetings:()=>{
    let up=D.meetings.filter(m=>m.date>=today).sort((a,b)=>a.date.localeCompare(b.date));
@@ -105,7 +105,7 @@ async function deleteDocumentConfirm(id){
 /* ---- Совещания ---- */
 function workMeetingsTab(){
  let ms=[...D.meetings].sort((a,b)=>(a.date+(a.time||'')).localeCompare(b.date+(b.time||'')));
- let today=toISO(new Date());
+ let today=toISO(appNow());
  let upcoming=ms.filter(m=>m.date>=today),past=ms.filter(m=>m.date<today).reverse();
  let next=upcoming[0],rest=upcoming.slice(1);
  let add='<button class="primary" onclick="openNewMeeting()">'+icon('plus')+'Новое совещание</button>';
@@ -137,7 +137,7 @@ function workMeetingRow(m){
 function openNewMeeting(){
  setModalHtml('Новое совещание',
   '<label>Тема</label><input id="mt-title" placeholder="Педсовет">'+
-  '<label>Дата</label><input id="mt-date" type="date" value="'+e(toISO(new Date()))+'">'+
+  '<label>Дата</label><input id="mt-date" type="date" value="'+e(toISO(appNow()))+'">'+
   '<label>Время</label><input id="mt-time" placeholder="15:30">'+
   '<label>Место / формат</label><input id="mt-loc" placeholder="Каб. 204 / Zoom">'+
   '<label>Участники</label><input id="mt-part" placeholder="Завуч, кл. руководители 5-х классов">'+
@@ -178,7 +178,7 @@ async function deleteMeeting(id){if(!await uiConfirm('Удалить совещ�
 function priorityLabel(p){return {low:'Низкий',high:'Высокий'}[p]||'Средний'}
 function priorityBadgeClass(p){return p==='high'?'red':p==='low'?'':'blue'}
 function workTasksTab(){
- let today=toISO(new Date());
+ let today=toISO(appNow());
  let ts=[...D.workTasks].sort((a,b)=>(a.dueDate||'9999-99-99').localeCompare(b.dueDate||'9999-99-99'));
  let open=ts.filter(t=>t.status!=='done'),done=ts.filter(t=>t.status==='done');
  let groups=[

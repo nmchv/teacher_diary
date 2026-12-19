@@ -21,7 +21,7 @@ function studentSortSelect(onchangeFn){
  return '<label style="margin:0;flex:0"><span class="small muted">Сортировка:</span><select onchange="'+onchangeFn+'(this.value)">'+
   STUDENT_SORT_OPTIONS.map(o=>'<option value="'+o[0]+'"'+(key===o[0]?' selected':'')+'>'+o[1]+'</option>').join('')+'</select></label>';
 }
-function setStudentSort(key){S.studentSort=key;if(S.view==='students')renderStudentsList();else render()}
+function setStudentSort(key){S.studentSort=key;S.stLimit={};if(S.view==='students')renderStudentsList();else render()}
 
 /* Отметки 🏆 / ❗ рядом с учеником: сравнение со средней по списку, пропуски и замечания */
 function studentBadgeInfo(metrics,baseline){
@@ -43,30 +43,47 @@ function studentBadgeHtml(metrics,baseline){
  return out;
 }
 
+const STUDENT_PAGE_SIZE=100;
+/* ids всех учеников в таблице (не только показанных строк) — для «выбрать всех» и «удалить всех» */
+S.stIds={};S.stLimit={};
 function studentTable(a,tableId){
  tableId=tableId||'student-table';
+ S.stIds[tableId]=a.map(s=>s.id);
  if(!a.length)return '<div class="empty">Ученики не найдены.</div>';
+ let limit=S.stLimit[tableId]||STUDENT_PAGE_SIZE;
+ let shown=a.slice(0,limit);
  let statsMap=new Map(a.map(s=>[s.id,studentStats(s.id)]));
  let baseline=avg([...statsMap.values()].map(st=>st.avgGrade).filter(x=>x!==null));
- return '<table class="table" id="'+tableId+'"><tr><th style="width:26px"><input type="checkbox" style="width:auto" onchange="toggleSelectAllStudents(\''+tableId+'\',this.checked)" title="Выбрать всех"></th><th>ФИО</th><th>Класс</th><th>Возраст</th><th>Средняя</th><th>Посещаемость</th><th>Статус</th><th></th></tr>'+
-  a.map(s=>{let st=statsMap.get(s.id);let info=studentBadgeInfo(st,baseline);let rowClass='click'+(info.top?' row-top':'')+(info.attention?' row-attention':'');
-   return '<tr class="'+rowClass+'" onclick="openStudentPage(\''+s.id+'\')"><td onclick="event.stopPropagation()"><input type="checkbox" class="student-select" data-sid="'+s.id+'" style="width:auto" '+(S.selectedStudentIds.has(s.id)?'checked':'')+' onchange="toggleStudentSelect(\''+s.id+'\')"></td><td><b>'+studentFio(s)+'</b>'+studentBadgeHtml(st,baseline)+'</td><td>'+e(studentClassNames(s))+'</td><td>'+age(s.customFields.birthDate)+'</td><td>'+round2(st.avgGrade)+'</td><td>'+(st.attendancePct===null?'—':st.attendancePct+'%')+'</td><td><span class="badge '+(s.status==='archived'?'red':'green')+'">'+(s.status==='archived'?'Архив':'Активен')+'</span></td><td>'+editBtn('event.stopPropagation();openEditStudent(\''+s.id+'\')','Изменить ученика')+'</td></tr>';
-  }).join('')+
-  '</table>'+
+ let sel=S.selectedStudentIds;
+ let rows=shown.map(s=>{let st=statsMap.get(s.id);let info=studentBadgeInfo(st,baseline);let rowClass='click'+(info.top?' row-top':'')+(info.attention?' row-attention':'');
+   return '<tr class="'+rowClass+'" onclick="openStudentPage(\''+s.id+'\')"><td onclick="event.stopPropagation()"><input type="checkbox" class="student-select" data-sid="'+s.id+'" style="width:auto" '+(sel.has(s.id)?'checked':'')+' onchange="toggleStudentSelect(\''+s.id+'\')"></td><td><b>'+studentFio(s)+'</b>'+studentBadgeHtml(st,baseline)+'</td><td>'+e(studentClassNames(s))+'</td><td>'+age(s.customFields.birthDate)+'</td><td>'+round2(st.avgGrade)+'</td><td>'+(st.attendancePct===null?'—':st.attendancePct+'%')+'</td><td><span class="badge '+(s.status==='archived'?'red':'green')+'">'+(s.status==='archived'?'Архив':'Активен')+'</span></td><td>'+editBtn('event.stopPropagation();openEditStudent(\''+s.id+'\')','Изменить ученика')+'</td></tr>';
+  }).join('');
+ let more=a.length>shown.length?'<div class="toolbar" style="margin:10px 0 0;align-items:center"><span class="muted small">Показано '+shown.length+' из '+a.length+'</span><button onclick="studentShowMore(\''+tableId+'\')">Показать ещё '+Math.min(STUDENT_PAGE_SIZE,a.length-shown.length)+'</button><button onclick="studentShowMore(\''+tableId+'\',true)">Показать всех</button></div>':'';
+ return '<table class="table" id="'+tableId+'"><tr><th style="width:26px"><input type="checkbox" id="'+tableId+'-all" style="width:auto" onchange="toggleSelectAllStudents(\''+tableId+'\',this.checked)" title="Выбрать всех"'+(a.length&&a.every(s=>sel.has(s.id))?' checked':'')+'></th><th>ФИО</th><th>Класс</th><th>Возраст</th><th>Средняя</th><th>Посещаемость</th><th>Статус</th><th></th></tr>'+rows+'</table>'+more+
   '<div class="badge-legend"><span>'+icon('trophy')+'— средняя заметно выше остальных в этом списке</span><span>'+icon('alert')+'— стоит обратить внимание: низкая средняя, много пропусков или замечаний о поведении</span></div>';
+}
+function studentShowMore(tableId,all){
+ S.stLimit[tableId]=all?1e9:(S.stLimit[tableId]||STUDENT_PAGE_SIZE)+STUDENT_PAGE_SIZE;
+ if(tableId==='student-table'&&S.view==='students')renderStudentsList();else render();
+}
+/* Обновить счётчик на кнопках «Удалить выбранных» без перерисовки всей страницы. */
+function updateStudentSelectionUi(){
+ let n=S.selectedStudentIds.size;
+ document.querySelectorAll('button[onclick="deleteSelectedStudents()"]').forEach(b=>{b.disabled=!n;b.textContent='Удалить выбранных ('+n+')'});
+ Object.keys(S.stIds).forEach(tid=>{
+  let all=document.getElementById(tid+'-all');
+  if(all){let ids=S.stIds[tid];all.checked=!!ids.length&&ids.every(id=>S.selectedStudentIds.has(id))}
+ });
 }
 function toggleStudentSelect(sid){
  if(S.selectedStudentIds.has(sid))S.selectedStudentIds.delete(sid);else S.selectedStudentIds.add(sid);
- render();
+ updateStudentSelectionUi();
 }
 function toggleSelectAllStudents(tableId,checked){
  let table=document.getElementById(tableId);
- if(!table)return;
- table.querySelectorAll('.student-select').forEach(cb=>{
-  let sid=cb.dataset.sid;
-  if(checked)S.selectedStudentIds.add(sid);else S.selectedStudentIds.delete(sid);
- });
- render();
+ (S.stIds[tableId]||[]).forEach(id=>{if(checked)S.selectedStudentIds.add(id);else S.selectedStudentIds.delete(id)});
+ if(table)table.querySelectorAll('.student-select').forEach(cb=>{cb.checked=checked});
+ updateStudentSelectionUi();
 }
 async function removeStudentsBulk(ids,label){
  if(!ids.length){uiAlert('Список пуст.');return}
@@ -81,10 +98,14 @@ function deleteSelectedStudents(){
  removeStudentsBulk([...S.selectedStudentIds],'выбранных учеников');
 }
 function deleteAllStudentsInTable(tableId){
- let table=document.getElementById(tableId);
- if(!table)return;
- let ids=[...table.querySelectorAll('.student-select')].map(cb=>cb.dataset.sid);
- removeStudentsBulk(ids,'ВСЕХ учеников из этого списка');
+ removeStudentsBulk((S.stIds[tableId]||[]).slice(),'ВСЕХ учеников из этого списка');
+}
+/* Поиск: перерисовываем список не на каждую букву, а когда ввод на мгновение остановился. */
+let _studentSearchTimer=0;
+function studentSearchInput(v){
+ S.q=v;S.stLimit['student-table']=STUDENT_PAGE_SIZE;
+ clearTimeout(_studentSearchTimer);
+ _studentSearchTimer=setTimeout(renderStudentsList,150);
 }
 function studentsPage(){
  let q=(S.q||'').toLowerCase();
@@ -93,7 +114,7 @@ function studentsPage(){
  let filtered=sortStudentsList(all.filter(s=>(s.lastName+' '+s.firstName+' '+s.middleName).toLowerCase().includes(q)),S.studentSort);
  return '<div class="top"><div><h1>Ученики</h1><div class="muted">Единый список и персональные карточки</div></div>'+
   '<div class="toolbar"><button onclick="openMassAdd()">'+icon('plus')+'Массовое добавление</button><button class="primary" onclick="openNewStudent()">'+icon('plus')+'Новый ученик</button></div></div>'+
-  '<div class="card"><div class="row"><input placeholder="Поиск по ФИО" value="'+e(S.q)+'" oninput="S.q=this.value;renderStudentsList()">'+
+  '<div class="card"><div class="row"><input placeholder="Поиск по ФИО" value="'+e(S.q)+'" oninput="studentSearchInput(this.value)">'+
    studentSortSelect('setStudentSort')+
    '<label style="display:flex;align-items:center;gap:6px;margin:0;flex:0"><input type="checkbox" style="width:auto" '+(showArchived?'checked':'')+' onchange="S.showArchived=this.checked;render()"> показать архив</label></div></div>'+
   '<div class="card"><div class="toolbar"><button class="danger" onclick="deleteSelectedStudents()" '+(S.selectedStudentIds.size?'':'disabled')+'>Удалить выбранных ('+S.selectedStudentIds.size+')</button><button class="danger" onclick="deleteAllStudentsInTable(\'student-table\')">Удалить всех в списке</button></div></div>'+
@@ -108,12 +129,17 @@ function renderStudentsList(){
 }
 function openStudentPage(id){S.view='student';S.studentId=id;render()}
 function studentStats(sid){
-  let s=P(sid);
-  let ls=S.tutorMode?tutorLessons(sid):activeLessons().filter(l=>(s.classIds||[]).includes(l.classId)&&!l.cancelled);
+ let cache=calc().stats,hit=cache.get(sid);
+ if(hit)return hit;
+ let s=P(sid),byClass=lessonsByClass(),ls;
+ if(S.tutorMode)ls=byClass.get(sid)||[];
+ else{ls=[];new Set(s.classIds||[]).forEach(cid=>{(byClass.get(cid)||[]).forEach(l=>{if(!l.cancelled)ls.push(l)})})}
  let gradeVals=[];ls.forEach(l=>{let g=(l.grades||{})[sid];if(g){let n=gradeNumericValue(g.value);if(n!==null)gradeVals.push(n)}});
  let att=studentAttendance(sid,ls);
  let behaviorCount=0;ls.forEach(l=>{if((l.behaviorNotes||{})[sid])behaviorCount++});
- return {lessonsCount:ls.length,gradesCount:gradeVals.length,avgGrade:avg(gradeVals),attTotal:att.total,absences:att.absences,attendancePct:att.pct===null?null:Math.round(att.pct),gradeVals,behaviorCount};
+ hit={lessonsCount:ls.length,gradesCount:gradeVals.length,avgGrade:avg(gradeVals),attTotal:att.total,absences:att.absences,attendancePct:att.pct===null?null:Math.round(att.pct),gradeVals,behaviorCount};
+ cache.set(sid,hit);
+ return hit;
 }
 function studentPage(){
   let s=P(S.studentId);

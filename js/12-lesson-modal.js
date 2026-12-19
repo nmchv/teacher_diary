@@ -49,7 +49,7 @@ function openNewLesson(presetClassId){
   if(S.tutorMode){
     let students=tutorStudentsList();
     if(!students.length){uiAlert('Сначала создайте ученика.');return}
-    let today=toISO(new Date());
+    let today=toISO(appNow());
     let selStudent=students[0];
     setModalHtml('Новый урок',
       '<label>Дата</label><input id="nl-date" type="date" value="'+today+'">'+
@@ -65,7 +65,7 @@ function openNewLesson(presetClassId){
     return;
   }
   if(!D.classes.length){uiAlert('Сначала создайте класс.');return}
-  let today=toISO(new Date());
+  let today=toISO(appNow());
   let selClass=presetClassId?C(presetClassId):(sortedClasses(D.classes.filter(c=>c.type!=='club'))[0]||sortedClasses(D.classes)[0]);
   let isClub=selClass&&selClass.type==='club';
   setModalHtml('Новый урок',

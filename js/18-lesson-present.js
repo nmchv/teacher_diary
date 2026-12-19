@@ -38,7 +38,7 @@ function widgetWhoToAsk(cls,lessonId){
  if(!randomPick&&rest.length){randomPick=rest[Math.floor(Math.random()*rest.length)];S.askRandom[lessonId]=randomPick.s.id}
  if(!randomPick)delete S.askRandom[lessonId];
  function statsHtml(sid){
-  let qs=D.settings.quarters||[],today=toISO(new Date());
+  let qs=D.settings.quarters||[],today=toISO(appNow());
   let q=qs.find(x=>x.startDate<=today&&today<=x.endDate);
   let lessons=studentGradedLessonsForClass(sid,cls.id);
   if(q)lessons=lessons.filter(l=>l.date>=q.startDate&&l.date<=q.endDate);
@@ -68,17 +68,17 @@ function saveWhoGrade(sid,lessonId){
  if(!val){uiAlert('Выберите или впишите оценку.');return}
  l.grades=l.grades||{};
  l.grades[sid]=buildGrade(val,comment,'','');
- let st=P(sid);if(st)st.lastAskedAt=toISO(new Date());
+ let st=P(sid);if(st)st.lastAskedAt=toISO(appNow());
  save();renderPresentMode();
 }
 function markWhoAsked(sid,lessonId){
  let l=L(lessonId);if(!l)return;
  l.asked=l.asked||{};l.asked[sid]=true;
- let st=P(sid);if(st)st.lastAskedAt=toISO(new Date());
+ let st=P(sid);if(st)st.lastAskedAt=toISO(appNow());
  save();renderPresentMode();
 }
 function markAsked(sid){
- let s=P(sid);if(s){s.lastAskedAt=toISO(new Date());save();renderPresentMode()}
+ let s=P(sid);if(s){s.lastAskedAt=toISO(appNow());save();renderPresentMode()}
 }
 function openQuickGradePopup(sid,lessonId){
  let s=P(sid);if(!s)return;
@@ -112,13 +112,13 @@ function saveQuickGrade(sid,lessonId){
  l.grades=l.grades||{};
  l.grades[sid]=buildGrade(val,comment,pts,mx);
  if(!l.gradeMax&&parsePts(mx)&&parsePts(pts)!==null)l.gradeMax=parsePts(mx);
- let s=P(sid);if(s)s.lastAskedAt=toISO(new Date());
+ let s=P(sid);if(s)s.lastAskedAt=toISO(appNow());
  save();
  closeQuickGradePopup();
  renderPresentMode();
 }
 function markAskedFromPopup(sid){
- let s=P(sid);if(s){s.lastAskedAt=toISO(new Date())}
+ let s=P(sid);if(s){s.lastAskedAt=toISO(appNow())}
  if(S.lessonPresentId){let l=L(S.lessonPresentId);if(l){l.asked=l.asked||{};l.asked[sid]=true}}
  save();
  closeQuickGradePopup();
@@ -219,7 +219,7 @@ function savePresentGrade(lessonId){
  l.grades=l.grades||{};
  l.grades[sid]=buildGrade(val,comment,pts,mx);
  if(!l.gradeMax&&parsePts(mx)&&parsePts(pts)!==null)l.gradeMax=parsePts(mx);
- let s=P(sid);if(s)s.lastAskedAt=toISO(new Date());
+ let s=P(sid);if(s)s.lastAskedAt=toISO(appNow());
  save();
  renderPresentMode();
 }
@@ -234,7 +234,7 @@ function lessonTimeInfo(l,now){
 function fmtMinutes(n){return Math.max(0,Math.round(n))}
 function minToTimeStr(m){return String(Math.floor(m/60)).padStart(2,'0')+':'+String(Math.round(m%60)).padStart(2,'0')}
 function presentTimeInfoText(l){
- let info=lessonTimeInfo(l,new Date());
+ let info=lessonTimeInfo(l,appNow());
  if(!info)return 'Время урока не задано';
  let range=minToTimeStr(info.startMin)+'–'+minToTimeStr(info.endMin);
  if(info.elapsed<0)return range+' · до начала: '+fmtMinutes(-info.elapsed)+' мин';
@@ -365,7 +365,7 @@ function movePresentBlockSide(kind,side,i){
  save();openPresentLayoutConfig(kind);
 }
 function presentReminderHtml(l){
- let info=lessonTimeInfo(l,new Date());
+ let info=lessonTimeInfo(l,appNow());
  if(info&&info.remaining>0&&info.remaining<=5){
   let cls=C(l.classId);
   let ps=attendablePeople(cls.id);

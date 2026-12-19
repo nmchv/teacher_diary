@@ -52,9 +52,9 @@ const TUTOR_HOME_WIDGETS={
 };
 function tutorHomePage(){
   let name=(D.settings.teacherName||'').trim().split(/\s+/)[1]||'';
-  let h=new Date().getHours();
+  let h=appNow().getHours();
   let hello=h<5?'Доброй ночи':h<12?'Доброе утро':h<18?'Добрый день':'Добрый вечер';
-  return '<div class="top"><div><h1>'+hello+(name?', '+e(name):'')+'</h1><div class="muted">'+fmtClockDate(new Date())+'</div></div>'+
+  return '<div class="top"><div><h1>'+hello+(name?', '+e(name):'')+'</h1><div class="muted">'+fmtClockDate(appNow())+'</div></div>'+
     '<div class="toolbar"><button onclick="openTutorHomeConfig()">'+icon('settings')+'Настроить главную</button>'+addBtn('openNewLesson()','Новый урок','primary')+'</div></div>'+
     backupReminderBanner()+
     (D.settings.tutorHomeWidgets||[]).filter(w=>w.visible&&TUTOR_HOME_WIDGETS[w.key]).map(w=>TUTOR_HOME_WIDGETS[w.key].render()).join('');
@@ -70,7 +70,7 @@ function moveTutorWidget(i,d){let a=D.settings.tutorHomeWidgets,j=i+d;if(j<0||j>
 function toggleTutorWidget(k){let w=D.settings.tutorHomeWidgets.find(x=>x.key===k);w.visible=!w.visible;save();openTutorHomeConfig()}
 
 function tutorWidgetToday(){
-  let now=new Date(),today=toISO(now),nm=now.getHours()*60+now.getMinutes();
+  let now=appNow(),today=toISO(now),nm=now.getHours()*60+now.getMinutes();
   let ls=tutorLessonsOn(today);
   let monday=mondayOf(today),sunday=addDays(monday,6);
   let weekLs=tutorAllLessons().filter(l=>!l.cancelled&&l.date>=monday&&l.date<=sunday);
@@ -91,7 +91,7 @@ function tutorWidgetToday(){
     return '<button type="button" class="tu-agenda-row tu-st-'+st.key+'" style="--c:'+tutorColor(s)+'" onclick="openLessonModal(\''+l.id+'\')">'+
       '<span class="tu-agenda-time">'+e(l.startTime||'—')+'<small>'+e(l.endTime||'')+'</small></span>'+
       '<span class="tu-agenda-bar"></span>'+
-      '<span class="tu-agenda-body"><b>'+tutorShortName(s)+'</b><span class="muted small">'+(l.topic?e(l.topic):'Тема не указана')+'</span></span>'+
+      '<span class="tu-agenda-body"><b>'+tutorShortName(s)+'</b><span class="muted small">'+(l.topic?e(l.topic):'Тема не указана')+(lessonStudentTime(l)?' · у ученика '+e(studentTimeText(lessonStudentTime(l),true)):'')+'</span></span>'+
       '<span class="badge '+st.cls+'">'+st.label+'</span></button>';
   }).join('')+'</div>':'<div class="tu-empty-day">'+(tutorStudentsList().length?'Свободный день. Можно назначить урок — кнопка «Новый урок» или клик по календарю.':'')+'</div>';
   return '<div class="card tu-today">'+
@@ -132,7 +132,7 @@ function tutorLayoutDay(ls){
 function tutorCalendarCard(){
   let students=tutorStudentsList();
   let dates=tutorWeekDates(S.weekStart);
-  let now=new Date(),today=toISO(now),nm=now.getHours()*60+now.getMinutes();
+  let now=appNow(),today=toISO(now),nm=now.getHours()*60+now.getMinutes();
   let r=tutorCalRange(dates),H=TU_HOUR_PX,height=(r.end-r.start)/60*H;
   let weekLs=tutorAllLessons().filter(l=>l.date>=dates[0]&&l.date<=dates[dates.length-1]&&!l.cancelled);
   let weekMin=weekLs.reduce((a,l)=>a+lessonMinutes(l),0);

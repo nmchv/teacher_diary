@@ -22,7 +22,7 @@ function assistantWithOpener(text){
  return o[Math.floor(Math.random()*o.length)]+' '+text;
 }
 function assistantGreeting(){
- let h=new Date().getHours();
+ let h=appNow().getHours();
  let part=h>=5&&h<11?'morning':h>=11&&h<17?'day':h>=17&&h<23?'evening':'night';
  let g=assistantPickFrom(ASSISTANT_GREETINGS[part]);
  let c=assistantContextLine();
@@ -31,7 +31,7 @@ function assistantGreeting(){
 /* Реплика по данным дневника: пока только число уроков на сегодня. Если данных нет — null */
 function assistantContextLine(){
  try{
-  let today=toISO(new Date());
+  let today=toISO(appNow());
   let n=activeLessons().filter(l=>!l.cancelled&&l.date===today).length;
   if(!n)return null;
   let w=S.tutorMode?plural(n,'занятие','занятия','занятий'):plural(n,'урок','урока','уроков');
@@ -39,7 +39,7 @@ function assistantContextLine(){
  }catch(err){return null}
 }
 function assistantCalendarLine(){
- let d=new Date();
+ let d=appNow();
  return assistantPickFrom([].concat(ASSISTANT_WEEKDAY[d.getDay()]||[],ASSISTANT_MONTH[d.getMonth()]||[]));
 }
 function initAssistant(){
@@ -96,7 +96,7 @@ function assistantSpeak(forcedText,forcedKind){
   '<div class="abtn-row"><button onclick="assistantPeek()">'+icon('eyeoff')+'Спрятать частично</button><button onclick="assistantHide()">Отключить</button><button onclick="assistantShowSettings()">'+icon('settings')+'</button></div></div>'+
   '<div class="assistant-char talk" id="assistant-char" title="Нажмите за советом" onclick="assistantPoke()">'+ch.emoji+'</div>';
  makeAssistantDraggable();
- a.lastTipAt=toISO(new Date());save();
+ a.lastTipAt=toISO(appNow());save();
 }
 function assistantMotivate(){assistantSpeak(assistantPickFrom(ASSISTANT_MOTIVATION),'motivation')}
 /* Частые клики по персонажу: после пятого за восемь секунд он просит не торопиться */
@@ -147,7 +147,7 @@ function makeAssistantDraggable(){
 }
 function daysBetween(a,b){return Math.round((new Date(b+'T12:00:00')-new Date(a+'T12:00:00'))/86400000)}
 function shouldShowBackupReminder(){
- let today=toISO(new Date());
+ let today=toISO(appNow());
  let last=D.settings.lastBackupAt;
  let daysSinceBackup=last?daysBetween(last,today):Infinity;
  if(daysSinceBackup<7)return false;
@@ -155,7 +155,7 @@ function shouldShowBackupReminder(){
  let daysSinceShown=lastShown?daysBetween(lastShown,today):Infinity;
  return daysSinceShown>=7;
 }
-function dismissBackupReminder(){D.settings.backupReminder={lastShown:toISO(new Date())};save();render()}
+function dismissBackupReminder(){D.settings.backupReminder={lastShown:toISO(appNow())};save();render()}
 function backupReminderBanner(){
  if(!shouldShowBackupReminder())return'';
  let last=D.settings.lastBackupAt;

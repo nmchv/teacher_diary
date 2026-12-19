@@ -38,7 +38,7 @@ async function deleteAnnouncement(id){
 }
 function openPlaceAnnouncement(id){
  let a=D.announcements.find(x=>x.id===id);if(!a)return;
- let today=toISO(new Date());
+ let today=toISO(appNow());
  let end=addDays(today,14);
  let ls=activeLessons().filter(l=>l.date>=today&&l.date<=end).sort((x,y)=>x.date.localeCompare(y.date)||(+x.lessonNumber||0)-(+y.lessonNumber||0));
  if(!ls.length){setModalHtml('Расставить объявление','<div class="empty">В ближайшие 2 недели уроков не найдено.</div><div class="toolbar" style="margin-top:14px"><button onclick="closeModal()">Закрыть</button></div>');return}
@@ -77,7 +77,7 @@ function nearestUpcomingLessonForClass(classId,fromDate){
 }
 function openPlaceAnnouncementNearest(id){
  let a=D.announcements.find(x=>x.id===id);if(!a)return;
- let today=toISO(new Date());
+ let today=toISO(appNow());
  if(!D.classes.length){setModalHtml('Разместить на ближайшие уроки','<div class="empty">Сначала добавьте классы.</div><div class="toolbar" style="margin-top:14px"><button onclick="closeModal()">Закрыть</button></div>');return}
  let rows=D.classes.map(c=>{
   let l=nearestUpcomingLessonForClass(c.id,today);
@@ -96,7 +96,7 @@ function toggleAnnouncementNearestAll(val){
 }
 function confirmPlaceAnnouncementNearest(id){
  let a=D.announcements.find(x=>x.id===id);if(!a)return;
- let today=toISO(new Date());
+ let today=toISO(appNow());
  let cbs=[...document.querySelectorAll('.an-nearest-cb')].filter(cb=>cb.checked);
  if(!cbs.length){closeModal();return}
  let count=0;
@@ -125,7 +125,7 @@ function renderPresentMode(){
   let displayName=S.tutorMode?(student?studentFio(student):'—'):(cls?cls.name:'—');
   box.innerHTML='<div class="present-overlay"><div class="present-top">'+
      '<div style="flex:1;min-width:0"><h1 style="margin-bottom:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+e(l.topic||'Урок без темы')+'</h1><div class="muted" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+e(displayName)+' · '+fmtDate(l.date)+(l.lessonNumber?' · '+l.lessonNumber+'-й урок':'')+'</div></div>'+
-     '<div style="display:flex;align-items:center;gap:16px;margin-left:auto"><div><div id="present-clock" class="present-clock">'+fmtPresentClock(new Date())+'</div><div class="muted small present-time-info">'+fmtClockDate(new Date())+'</div><div class="muted small present-time-info">'+presentTimeInfoText(l)+'</div></div><button onclick="openPresentVisualEditor()" title="Настроить расположение блоков">'+icon('settings')+'</button><button class="danger" onclick="closeLessonPresent()">Завершить</button></div>'+
+     '<div style="display:flex;align-items:center;gap:16px;margin-left:auto"><div><div id="present-clock" class="present-clock">'+fmtPresentClock(appNow())+'</div><div class="muted small present-time-info">'+fmtClockDate(appNow())+'</div><div class="muted small present-time-info">'+presentTimeInfoText(l)+'</div></div><button onclick="openPresentVisualEditor()" title="Настроить расположение блоков">'+icon('settings')+'</button><button class="danger" onclick="closeLessonPresent()">Завершить</button></div>'+
     '</div>'+
    (l.announcementText?'<div class="present-reminder-wrap"><div class="notice" style="background:#eef2ff;border-color:#5b6fe6;color:#2a3499;font-weight:600">'+icon('megaphone')+''+richTextView(l.announcementText)+'</div></div>':'')+
    '<div class="present-reminder-wrap"><div id="present-reminder" class="notice" style="background:transparent;border:none;color:#d6404a;font-weight:700;text-align:center;padding:4px 0;'+(reminderText?'':'display:none')+'">'+reminderText+'</div></div>'+
@@ -145,7 +145,7 @@ function startPresentClockTicker(){
  window._presentInterval=setInterval(()=>{
   let clockEl=document.getElementById('present-clock');
   if(!clockEl){clearInterval(window._presentInterval);window._presentInterval=null;return}
-  clockEl.textContent=fmtPresentClock(new Date());
+  clockEl.textContent=fmtPresentClock(appNow());
   let l=S.lessonPresentId?L(S.lessonPresentId):null;
   if(!l)return;
   let infoEl=document.getElementById('present-time-info');

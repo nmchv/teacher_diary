@@ -1,5 +1,120 @@
 /* ===================== УТИЛИТЫ ===================== */
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+
+/* ---- кэш расчётов ----
+   Статистика учеников, посещаемость и списки «ученики класса» считаются много раз за один показ страницы
+   (сортировка, таблица, отметки 🏆/❗). Результаты держатся, пока данные не менялись: save() и render()
+   сбрасывают кэш, а ключ дополнительно учитывает режим, число записей, минуту и часовой пояс. */
+let _dataRev=0,_calc=null;
+function bumpDataRev(){_dataRev++;_calc=null}
+const RU_COLLATOR=new Intl.Collator('ru');
+function calc(){
+ let tutor=typeof S!=='undefined'&&S&&S.tutorMode?1:0;
+ let k=_dataRev+'|'+tutor+'|'+(typeof D!=='undefined'&&D?D.students.length+':'+D.lessons.length:'')+'|'+Math.floor(Date.now()/60000)+'|'+appTz();
+ if(!_calc||_calc.key!==k)_calc={key:k,people:null,att:new Map(),attPeople:new Map(),stats:new Map(),byClass:null,tutorBy:null,sById:null};
+ return _calc;
+}
+function studentsByClass(){
+ let c=calc();
+ if(!c.people){
+  let m=new Map();
+  D.students.forEach(s=>{if(s.status==='archived')return;new Set(s.classIds||[]).forEach(id=>{let a=m.get(id);if(!a)m.set(id,a=[]);a.push(s)})});
+  m.forEach(a=>{let keys=new Map(a.map(s=>[s,s.lastName+s.firstName]));a.sort((x,y)=>RU_COLLATOR.compare(keys.get(x),keys.get(y)))});
+  c.people=m;
+ }
+ return c.people;
+}
+/* Уроки текущего режима по классу (у репетитора — по ученику). Порядок как в D.lessons. */
+function lessonsByClass(){
+ let c=calc();
+ if(!c.byClass){let m=new Map();activeLessons().forEach(l=>{let a=m.get(l.classId);if(!a)m.set(l.classId,a=[]);a.push(l)});c.byClass=m}
+ return c.byClass;
+}
+
+/* ---- часовой пояс ----
+   Дата и время урока хранятся «как на часах» в часовом поясе преподавателя (D.settings.timezone;
+   пусто — пояс устройства). У ученика репетитора может быть свой пояс (tutorInfo.tz): время для него
+   только пересчитывается и показывается, в данных урока ничего не меняется. */
+let _deviceTz;
+function deviceTz(){if(_deviceTz===undefined){try{_deviceTz=Intl.DateTimeFormat().resolvedOptions().timeZone||''}catch(err){_deviceTz=''}}return _deviceTz}
+const _tzOk={};
+function validTz(tz){
+ if(!tz||typeof tz!=='string')return false;
+ if(_tzOk[tz]===undefined){try{new Intl.DateTimeFormat('en-US',{timeZone:tz});_tzOk[tz]=true}catch(err){_tzOk[tz]=false}}
+ return _tzOk[tz];
+}
+function appTz(){let tz=typeof D!=='undefined'&&D&&D.settings&&D.settings.timezone;return validTz(tz)?tz:''}
+function effTz(tz){return validTz(tz)?tz:(deviceTz()||'UTC')}
+const _tzFmts={};
+function tzWall(ms,tz){
+ let f=_tzFmts[tz]||(_tzFmts[tz]=new Intl.DateTimeFormat('en-US',{timeZone:tz,hourCycle:'h23',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit'}));
+ let p={};f.formatToParts(ms).forEach(x=>{if(x.type!=='literal')p[x.type]=+x.value});
+ return Date.UTC(p.year,p.month-1,p.day,p.hour%24,p.minute,p.second);
+}
+function tzOffsetMin(ms,tz){return Math.round((tzWall(ms,tz)-Math.floor(ms/1000)*1000)/60000)}
+function wallToInstant(date,time,tz){
+ let d=String(date).split('-').map(Number),t=String(time).split(':').map(Number);
+ let guess=Date.UTC(d[0],d[1]-1,d[2],t[0]||0,t[1]||0);
+ let o1=tzOffsetMin(guess,tz),inst=guess-o1*60000,o2=tzOffsetMin(inst,tz);
+ return o2===o1?inst:guess-o2*60000;
+}
+/* Время «date time» из пояса fromTz в поясе toTz: {date,time,dayShift}. */
+function convertWall(date,time,fromTz,toTz){
+ fromTz=effTz(fromTz);toTz=effTz(toTz);
+ let w=new Date(tzWall(wallToInstant(date,time,fromTz),toTz));
+ let p=n=>String(n).padStart(2,'0');
+ let nd=w.getUTCFullYear()+'-'+p(w.getUTCMonth()+1)+'-'+p(w.getUTCDate());
+ let shift=Math.round((Date.UTC(w.getUTCFullYear(),w.getUTCMonth(),w.getUTCDate())-Date.UTC(+date.slice(0,4),+date.slice(5,7)-1,+date.slice(8,10)))/864e5);
+ return {date:nd,time:p(w.getUTCHours())+':'+p(w.getUTCMinutes()),dayShift:shift};
+}
+/* «Сейчас» по часам выбранного пояса: Date, у которого getHours()/getDate()… дают местное время этого пояса.
+   Для времени «сейчас» везде используется он, а не new Date(). */
+let _nowC={at:0,ms:0,tz:''};
+function appNow(){
+ let tz=appTz();
+ if(!tz||tz===deviceTz())return new Date();
+ let t=Date.now();
+ if(_nowC.tz!==tz||t-_nowC.at>1000){
+  let w=new Date(tzWall(t,tz));
+  _nowC={at:t,tz,ms:new Date(w.getUTCFullYear(),w.getUTCMonth(),w.getUTCDate(),w.getUTCHours(),w.getUTCMinutes(),w.getUTCSeconds()).getTime()};
+ }
+ return new Date(_nowC.ms+(t-_nowC.at));
+}
+const TZ_PRESETS=[['Europe/Kaliningrad','Калининград'],['Europe/Moscow','Москва'],['Europe/Samara','Самара'],['Asia/Yekaterinburg','Екатеринбург'],['Asia/Omsk','Омск'],['Asia/Novosibirsk','Новосибирск'],['Asia/Krasnoyarsk','Красноярск'],['Asia/Irkutsk','Иркутск'],['Asia/Yakutsk','Якутск'],['Asia/Vladivostok','Владивосток'],['Asia/Magadan','Магадан'],['Asia/Kamchatka','Камчатка'],
+ ['Europe/Minsk','Минск'],['Europe/Kyiv','Киев'],['Europe/Chisinau','Кишинёв'],['Asia/Tbilisi','Тбилиси'],['Asia/Yerevan','Ереван'],['Asia/Baku','Баку'],['Asia/Almaty','Алматы'],['Asia/Tashkent','Ташкент'],['Asia/Bishkek','Бишкек'],
+ ['Europe/Istanbul','Стамбул'],['Asia/Dubai','Дубай'],['Asia/Jerusalem','Иерусалим'],['Europe/London','Лондон'],['Europe/Berlin','Берлин'],['Europe/Paris','Париж'],['Europe/Madrid','Мадрид'],['Europe/Prague','Прага'],['Asia/Bangkok','Бангкок'],['Asia/Shanghai','Шанхай'],['Asia/Tokyo','Токио'],['Australia/Sydney','Сидней'],
+ ['America/New_York','Нью-Йорк'],['America/Chicago','Чикаго'],['America/Denver','Денвер'],['America/Los_Angeles','Лос-Анджелес'],['America/Toronto','Торонто']];
+function tzOffsetLabel(tz,ms){
+ let m=tzOffsetMin(ms||Date.now(),effTz(tz)),a=Math.abs(m);
+ return 'UTC'+(m<0?'−':'+')+Math.floor(a/60)+(a%60?':'+String(a%60).padStart(2,'0'):'');
+}
+function tzCity(tz){
+ if(!tz)return'';
+ let p=TZ_PRESETS.find(x=>x[0]===tz);if(p)return p[1];
+ return String(tz).split('/').pop().replace(/_/g,' ');
+}
+function tzName(tz){return tzCity(tz)+' ('+tzOffsetLabel(tz)+')'}
+function tzAllZones(){
+ try{if(Intl.supportedValuesOf)return Intl.supportedValuesOf('timeZone')}catch(err){}
+ return[];
+}
+/* <select> с часовыми поясами. autoLabel — подпись для пустого значения. */
+function tzSelectHtml(id,value,autoLabel,onchange){
+ let known=new Set(TZ_PRESETS.map(x=>x[0]));
+ let opt=(v,label)=>'<option value="'+e(v)+'"'+(v===value?' selected':'')+'>'+e(label)+'</option>';
+ let rest=tzAllZones().filter(z=>!known.has(z)&&z!=='UTC');
+ let extra=value&&!known.has(value)&&!rest.includes(value)?opt(value,tzName(value)):'';
+ return '<select id="'+id+'"'+(onchange?' onchange="'+onchange+'"':'')+'>'+opt('',autoLabel)+
+  '<optgroup label="Популярные">'+TZ_PRESETS.map(x=>opt(x[0],x[1]+' ('+tzOffsetLabel(x[0])+')')).join('')+'</optgroup>'+
+  (rest.length?'<optgroup label="Все остальные">'+rest.map(z=>opt(z,z.replace(/_/g,' ')+' ('+tzOffsetLabel(z)+')')).join('')+'</optgroup>':'')+extra+'</select>';
+}
+function setAppTimezone(v){
+ if(v&&!validTz(v))v='';
+ D.settings.timezone=v||'';
+ save();
+ S.weekStart=mondayOf(toISO(appNow()));
+ render();
+}
 const e=x=>String(x??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
 const nl2br=x=>e(x).replace(/\n/g,'<br>');
 /* ---- форматированный текст ----
@@ -88,14 +203,18 @@ function classOptionsHtml(selectedId){
  if(clubs.length)html+='<optgroup label="Кружки">'+clubs.map(opt).join('')+'</optgroup>';
  return html;
 }
-const P=i=>D.students.find(x=>x.id===i);
+const P=i=>{
+ let c=calc();
+ if(!c.sById)c.sById=new Map(D.students.map(s=>[s.id,s]));
+ return c.sById.get(i)||D.students.find(x=>x.id===i);
+};
 const L=i=>D.lessons.find(x=>x.id===i);
 /* Уроки и ученики делятся на два пространства: школьное и репетиторское (флаг tutor).
    В каждом режиме видны только «свои» данные. */
 function activeLessons(){let t=!!S.tutorMode;return D.lessons.filter(l=>!l.archived&&!!l.tutor===t)}
 function modeStudents(){let t=!!S.tutorMode;return D.students.filter(s=>!!s.tutor===t)}
 function purgeOldArchivedLessons(){
- let today=toISO(new Date());
+ let today=toISO(appNow());
  D.lessons=D.lessons.filter(l=>{
   if(!l.archived)return true;
   return daysBetween(l.archivedAt||today,today)<30;
@@ -115,12 +234,12 @@ function timeFor(n){let t=LESSON_TIMES.find(x=>x.n===+n);return t?{start:t.start
 function fieldDefs(entity){return D.settings.fields[entity]}
 function visibleFields(entity){return fieldDefs(entity).filter(f=>f.visible).sort((a,b)=>0)}
 function fieldByKey(entity,key){return fieldDefs(entity).find(f=>f.key===key)}
-function people(cid){if(S.tutorMode){let s=P(cid);return s&&s.status!=='archived'?[s]:[]}return D.students.filter(s=>(s.classIds||[]).includes(cid)&&s.status!=='archived').sort((a,b)=>(a.lastName+a.firstName).localeCompare(b.lastName+b.firstName,'ru'))}
+function people(cid){if(S.tutorMode){let s=P(cid);return s&&s.status!=='archived'?[s]:[]}return (studentsByClass().get(cid)||[]).slice()}
 function groupIds(cid){let out=[cid],q=[cid];while(q.length){let par=q.shift();D.classes.forEach(c=>{if(c.parentClubId===par&&!out.includes(c.id)){out.push(c.id);q.push(c.id)}})}return out}
 function hasChildGroups(cid){return groupIds(cid).length>1}
 function groupLessons(cid){if(S.tutorMode){return activeLessons().filter(l=>l.classId===cid&&!l.archived)}let ids=groupIds(cid);return activeLessons().filter(l=>ids.includes(l.classId))}
 function peopleGroup(cid){if(S.tutorMode){let s=P(cid);return s&&s.status!=='archived'?[s]:[]}let ids=groupIds(cid);return D.students.filter(s=>s.status!=='archived'&&(s.classIds||[]).some(i=>ids.includes(i))).sort((a,b)=>(a.lastName+a.firstName).localeCompare(b.lastName+b.firstName,'ru'))}
-function attendablePeople(cid){return people(cid).filter(s=>!s.homeschool)}
+function attendablePeople(cid){let m=calc().attPeople,a=m.get(cid);if(!a)m.set(cid,a=people(cid).filter(s=>!s.homeschool));return a.slice()}
 function studentClassObjs(s){return (s.classIds||[]).map(id=>C(id)).filter(Boolean)}
 function studentClassNames(s){if(s&&s.tutor)return tutorStudentSubline(s)||'Индивидуальные занятия';let cs=studentClassObjs(s);return cs.length?cs.map(c=>c.name+(c.subject?' ('+c.subject+')':'')).join(', '):'Без класса'}
 function studentFio(s){return e(s.lastName)+' '+e(s.firstName)+(s.middleName?' '+e(s.middleName):'')}

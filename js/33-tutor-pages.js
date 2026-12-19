@@ -6,7 +6,7 @@ function shiftMonth(ym,d){let [y,m]=ym.split('-').map(Number);let dt=new Date(y,
 
 /* ---- Оплаты ---- */
 function tutorFinancePage(){
-  let ym=S.tuMonth||toISO(new Date()).slice(0,7),mb=monthBounds(ym);
+  let ym=S.tuMonth||toISO(appNow()).slice(0,7),mb=monthBounds(ym);
   let all=D.students.filter(s=>s.tutor);
   let charged=tutorChargedTotal(null,mb.from,mb.to),paid=tutorPaidTotal(null,mb.from,mb.to);
   let held=tutorAllLessons().filter(l=>tutorLessonHeld(l)&&l.date>=mb.from&&l.date<=mb.to);
@@ -20,7 +20,7 @@ function tutorFinancePage(){
   return '<div class="top"><div><h1>Оплаты</h1><div class="muted">Начисления за уроки, оплаты и долги учеников</div></div>'+
     '<div class="toolbar">'+addBtn('openTutorPayment()','Внести оплату','primary')+'</div></div>'+
     '<div class="tu-monthnav"><button type="button" class="ws-arrow" onclick="S.tuMonth=\''+shiftMonth(ym,-1)+'\';render()" aria-label="Предыдущий месяц">'+icon('left')+'</button><b>'+RU_MONTHS[mb.m-1]+' '+mb.y+'</b><button type="button" class="ws-arrow" onclick="S.tuMonth=\''+shiftMonth(ym,1)+'\';render()" aria-label="Следующий месяц">'+icon('right')+'</button>'+
-    (ym!==toISO(new Date()).slice(0,7)?'<button type="button" class="tu-chip-btn" onclick="S.tuMonth=null;render()">Текущий месяц</button>':'')+'</div>'+
+    (ym!==toISO(appNow()).slice(0,7)?'<button type="button" class="tu-chip-btn" onclick="S.tuMonth=null;render()">Текущий месяц</button>':'')+'</div>'+
     '<div class="tu-kpis tu-kpis-row">'+
       tutorKpi(money(charged),'начислено за месяц',tutorPluralLessons(held.length)+(planned?' · ещё '+money(planned)+' в плане':''))+
       tutorKpi(money(paid),'получено оплат',pays.length?pays.length+' платежей':'')+
@@ -41,10 +41,10 @@ function tutorFinancePage(){
 
 /* ---- Статистика ---- */
 function tutorPeriod(){
-  let p=S.tuStatsPeriod||'month',today=toISO(new Date());
+  let p=S.tuStatsPeriod||'month',today=toISO(appNow());
   if(p==='month')return {from:today.slice(0,8)+'01',to:today,label:'этот месяц'};
   if(p==='3m')return {from:addDays(today,-91),to:today,label:'3 месяца'};
-  if(p==='year'){let y=new Date().getMonth()>=8?new Date().getFullYear():new Date().getFullYear()-1;return {from:y+'-09-01',to:today,label:'учебный год'}}
+  if(p==='year'){let y=appNow().getMonth()>=8?appNow().getFullYear():appNow().getFullYear()-1;return {from:y+'-09-01',to:today,label:'учебный год'}}
   return {from:'0000-01-01',to:today,label:'всё время'};
 }
 function tutorStatsPage(){
@@ -86,7 +86,7 @@ function tutorStatsPage(){
 
 /* ---- Отчёты родителям ---- */
 function tutorReportState(){
-  let today=toISO(new Date());
+  let today=toISO(appNow());
   S.tuReport=S.tuReport||{};
   let r=S.tuReport;
   if(!r.studentId||!P(r.studentId))r.studentId=(tutorStudentsList()[0]||{}).id;
@@ -105,7 +105,7 @@ function tutorReportData(r){
 function tutorReportsPage(){
   if(!tutorStudentsList().length)return '<div class="top"><div><h1>Отчёты родителям</h1></div></div><div class="card empty">Добавьте учеников — и здесь можно будет собрать отчёт за любой период.</div>';
   let r=tutorReportState(),d=tutorReportData(r),s=d.s,o=r.opts;
-  let presets=[['Этот месяц',toISO(new Date()).slice(0,8)+'01',toISO(new Date())],['Прошлый месяц',shiftMonth(toISO(new Date()).slice(0,7),-1)+'-01',monthBounds(shiftMonth(toISO(new Date()).slice(0,7),-1)).to],['Последние 2 недели',addDays(toISO(new Date()),-14),toISO(new Date())]];
+  let presets=[['Этот месяц',toISO(appNow()).slice(0,8)+'01',toISO(appNow())],['Прошлый месяц',shiftMonth(toISO(appNow()).slice(0,7),-1)+'-01',monthBounds(shiftMonth(toISO(appNow()).slice(0,7),-1)).to],['Последние 2 недели',addDays(toISO(appNow()),-14),toISO(appNow())]];
   let opt=(k,l)=>'<label class="tu-check"><input type="checkbox" '+(o[k]?'checked':'')+' onchange="S.tuReport.opts.'+k+'=this.checked;render()"> '+l+'</label>';
   let strip=x=>e(String(x||'').replace(/<[^>]+>/g,' ').trim());
   let cols=['Дата'];if(o.topic)cols.push('Тема');if(o.grade)cols.push('Оценка');if(o.hw)cols.push('Домашнее задание');if(o.results)cols.push('Что разобрали');if(o.pay)cols.push('Сумма');
@@ -217,7 +217,7 @@ function tutorWorkPage(){
 /* ---- Настройки: вкладка «Репетитор» ---- */
 function tutorSettingsTab(){
   let st=tutorSettings();
-  return settingsBlock('Рабочее время',
+  return settingsTimezoneBlock()+settingsBlock('Рабочее время',
       '<p class="muted small">По этим часам строится календарь недели на главной. Уроки вне рабочего времени всё равно будут видны — календарь расширится.</p>'+
       '<div class="tu-form-row"><div><label>Начало дня</label><input type="time" value="'+e(st.workStart)+'" onchange="tutorSetSetting(\'workStart\',this.value)"></div><div><label>Конец дня</label><input type="time" value="'+e(st.workEnd)+'" onchange="tutorSetSetting(\'workEnd\',this.value)"></div>'+
       '<div><label>Шаг при клике по календарю</label><select onchange="tutorSetSetting(\'step\',+this.value)">'+[15,30,60].map(m=>'<option value="'+m+'"'+(st.step===m?' selected':'')+'>'+m+' мин</option>').join('')+'</select></div></div>'+

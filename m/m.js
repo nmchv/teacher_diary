@@ -98,10 +98,10 @@ function screen(){
  if(name==='students')return studentsScreen();
  if(name==='student'&&P(id)&&!P(id).tutor)return studentScreen(P(id));
  if(name==='more')return moreScreen();
- return dayScreen(name==='day'&&/^\d{4}-\d\d-\d\d$/.test(id||'')?id:toISO(new Date()));
+ return dayScreen(name==='day'&&/^\d{4}-\d\d-\d\d$/.test(id||'')?id:toISO(appNow()));
 }
 /* Нужна общей restoreFromPayload: пробная сборка экрана ловит повреждённые данные. */
-function page(){return dayScreen(toISO(new Date())).body}
+function page(){return dayScreen(toISO(appNow())).body}
 
 /* ---------- общие куски ---------- */
 function toast(text){
@@ -123,7 +123,7 @@ const byTime=(a,b)=>(a.startTime||'').localeCompare(b.startTime||'');
 
 /* ---------- расписание дня ---------- */
 function dayScreen(date){
- const today=toISO(new Date()),monday=mondayOf(date);
+ const today=toISO(appNow()),monday=mondayOf(date);
  const week=weekDates(monday);
  if(!week.includes(date))week.push(date); /* воскресенье или выключенная суббота */
  const lessons=activeLessons().filter(l=>l.date===date);
@@ -379,7 +379,7 @@ async function cancelToggle(id){
 async function archiveLesson(id){
  const l=L(id);if(!l)return;
  if(!await uiConfirm('Убрать урок в архив? 30 дней его можно восстановить в полной версии: «Работа → Архив уроков».'))return;
- l.archived=true;l.archivedAt=toISO(new Date());save();closeModal();go('day/'+l.date,true);
+ l.archived=true;l.archivedAt=toISO(appNow());save();closeModal();go('day/'+l.date,true);
 }
 
 /* ---------- классы ---------- */
@@ -400,7 +400,7 @@ function classScreen(c){
  return {back:'classes',title:e(c.name),sub:e([c.subject,c.academicYear].filter(Boolean).join(' · ')),
   action:'<button class="small-btn" onclick="classForm(\''+e(c.id)+'\')">Изменить</button>',
   body:'<div class="stats">'+stat(ps.length,'учеников')+stat(round2(avg(grades)),'средняя')+stat(attendanceShort(att),'посещаемость')+'</div>'+
-   '<button class="wide primary" onclick="newLesson(\''+toISO(new Date())+'\',0,\''+e(c.id)+'\')">'+icon('plus')+'Новый урок</button>'+
+   '<button class="wide primary" onclick="newLesson(\''+toISO(appNow())+'\',0,\''+e(c.id)+'\')">'+icon('plus')+'Новый урок</button>'+
    '<button class="wide" onclick="go(\'full/class/'+e(c.id)+'\')">Полная страница класса: рассадка, таблицы, статистика</button>'+
    '<h3>Ученики</h3>'+(ps.length?'<div class="list">'+ps.map(studentRow).join('')+'</div>':'<p class="empty">Учеников пока нет.</p>')+
    '<button class="wide" onclick="studentForm(\'\',\''+e(c.id)+'\')">'+icon('plus')+'Добавить ученика</button>'+
@@ -431,14 +431,17 @@ function saveClass(id){
 function studentRow(s){
  return '<a class="person" href="#student/'+e(s.id)+'"><span>'+studentFio(s)+'<small>'+e(studentClassNames(s))+(s.homeschool?' · домашнее обучение':'')+(s.status==='archived'?' · архив':'')+'</small></span><span class="muted">›</span></a>';
 }
+let studentLimit=100;
+function studentMore(){studentLimit+=100;document.getElementById('st').innerHTML=studentList()}
+function studentSearch(v){studentQuery=v;studentLimit=100;clearTimeout(studentSearch.t);studentSearch.t=setTimeout(()=>{document.getElementById('st').innerHTML=studentList()},150)}
 function studentList(){
  const q=studentQuery.toLowerCase();
  const list=modeStudents().filter(s=>(showArchivedStudents||s.status!=='archived')&&[s.lastName,s.firstName,s.middleName].join(' ').toLowerCase().includes(q))
-  .sort((a,b)=>(a.lastName+a.firstName).localeCompare(b.lastName+b.firstName,'ru'));
- return list.length?'<div class="list">'+list.map(studentRow).join('')+'</div>':'<p class="empty">Ученики не найдены.</p>';
+  .sort((a,b)=>RU_COLLATOR.compare(a.lastName+a.firstName,b.lastName+b.firstName));
+ return list.length?'<div class="list">'+list.slice(0,studentLimit).map(studentRow).join('')+'</div>'+(list.length>studentLimit?'<button class="wide" onclick="studentMore()">Показать ещё ('+(list.length-studentLimit)+')</button>':''):'<p class="empty">Ученики не найдены.</p>';
 }
 function studentsScreen(){
- return {title:'Ученики',body:'<input type="search" aria-label="Поиск по ФИО" placeholder="Поиск по ФИО" value="'+e(studentQuery)+'" oninput="studentQuery=this.value;document.getElementById(\'st\').innerHTML=studentList()">'+
+ return {title:'Ученики',body:'<input type="search" aria-label="Поиск по ФИО" placeholder="Поиск по ФИО" value="'+e(studentQuery)+'" oninput="studentSearch(this.value)">'+
   '<label class="check"><input type="checkbox" '+(showArchivedStudents?'checked':'')+' onchange="showArchivedStudents=this.checked;render()">Показывать архив</label>'+
   '<div id="st">'+studentList()+'</div><button class="wide primary" onclick="studentForm()">'+icon('plus')+'Новый ученик</button>'};
 }

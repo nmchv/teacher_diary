@@ -88,6 +88,7 @@ function syncSidebar(){
   if(list._html!==html){list.innerHTML=html;list._html=html}
 }
 function render(){
+  bumpDataRev();
   buildShell();
   syncSidebar();
   const main=document.querySelector('.main');

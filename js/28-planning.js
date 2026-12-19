@@ -118,7 +118,7 @@ function planCell(ktpId,classId){
   if(held.length)return Object.assign(base,{state:'done',date:held[held.length-1].date,lesson:held[held.length-1]});
   if(mark&&mark.status==='done')return Object.assign(base,{state:'done',manual:true,date:''});
   let next=lessons[0]||null;
-  if(ktpDate&&ktpDate<toISO(new Date()))return Object.assign(base,{state:'late',date:ktpDate,lesson:next});
+  if(ktpDate&&ktpDate<toISO(appNow()))return Object.assign(base,{state:'late',date:ktpDate,lesson:next});
   if(next)return Object.assign(base,{state:'planned',date:next.date,lesson:next});
   if(mark&&mark.status==='current')return Object.assign(base,{state:'current',manual:true,date:ktpDate});
   return Object.assign(base,{state:'pending',date:ktpDate});
@@ -126,7 +126,7 @@ function planCell(ktpId,classId){
 const PLAN_STATE_LABEL={done:'Пройдено',current:'Текущая тема',planned:'Урок запланирован',late:'Срок по КТП прошёл',pending:'Ещё не пройдено'};
 function planClassStats(themes,c){
   let cells=themes.map(t=>planCell(t.id,c.id));
-  let today=toISO(new Date());
+  let today=toISO(appNow());
   let done=cells.filter(x=>x.state==='done').length;
   return {c,cells,total:themes.length,done,
     pct:themes.length?Math.round(done/themes.length*100):0,

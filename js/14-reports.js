@@ -344,7 +344,7 @@ async function restoreCancelledLesson(id){
 async function archiveLessonConfirm(id){
  if(!await uiConfirm('Архивировать урок? Он исчезнет из расписания и статистики, но не удалится сразу — хранится в архиве 30 дней и потом удаляется автоматически. Восстановить можно в любой момент в разделе «Работа → Архив уроков».'))return;
  let l=L(id);if(!l)return;
- l.archived=true;l.archivedAt=toISO(new Date());
+ l.archived=true;l.archivedAt=toISO(appNow());
  save();closeModal();render();
 }
 function restoreLessonFromArchive(id){

@@ -59,21 +59,52 @@ function lessonPrice(l){
 }
 function tutorLessonHeld(l){return !l.cancelled&&lessonHasOccurred(l)}
 function tutorLessonCharged(l){return l.cancelled?!!l.cancelCharged:lessonHasOccurred(l)}
+/* ---- часовой пояс ученика ----
+   Время урока хранится по часам преподавателя (Настройки → Часовой пояс). Если у ученика указан свой пояс,
+   то по нему время только пересчитывается и показывается — в самом уроке ничего не меняется. */
+function studentTzOf(s){let tz=s&&s.tutorInfo&&s.tutorInfo.tz;return validTz(tz)?tz:''}
+function studentTimeFor(sid,date,start,end){
+  let tz=studentTzOf(P(sid));if(!tz||!date||!start)return null;
+  let my=appTz(),a=convertWall(date,start,my,tz);
+  if(a.date===date&&a.time===start)return null;
+  let b=end?convertWall(date,end,my,tz):null;
+  return {tz,city:tzCity(tz),date:a.date,time:a.time,end:b?b.time:'',dayShift:a.dayShift};
+}
+function lessonStudentTime(l){return studentTimeFor(l.classId,l.date,l.startTime,l.endTime)}
+function studentTimeText(i,short){
+  if(!i)return '';
+  let day=i.dayShift>0?' (на следующий день)':i.dayShift<0?' (накануне)':'';
+  return i.time+(i.end?'–'+i.end:'')+day+(short?'':' · '+i.city+', '+tzOffsetLabel(i.tz));
+}
+/* Какое сейчас время у ученика, например «14:05 (+4 ч к вам)». Пусто, если пояс не задан или совпадает. */
+function studentNowText(s){
+  let tz=studentTzOf(s);if(!tz)return '';
+  let t=Date.now(),mine=tzOffsetMin(t,effTz(appTz())),his=tzOffsetMin(t,tz),d=his-mine;
+  if(!d)return '';
+  let w=new Date(tzWall(t,tz)),p=n=>String(n).padStart(2,'0');
+  let h=Math.abs(d)/60,diff=(d>0?'+':'−')+(Number.isInteger(h)?h:h.toFixed(1))+' ч';
+  return p(w.getUTCHours())+':'+p(w.getUTCMinutes())+' ('+diff+' к вам)';
+}
 function tutorLessonState(l){
   if(l.cancelled)return {key:'cancelled',label:l.cancelCharged?'Отменён · оплачивается':'Отменён',cls:''};
   if(lessonHasOccurred(l)){
     if((l.attendance||{})[l.classId]==='н')return {key:'missed',label:'Пропуск',cls:'red'};
     return {key:'done',label:'Проведён',cls:'green'};
   }
-  let now=new Date(),today=toISO(now),nm=now.getHours()*60+now.getMinutes();
+  let now=appNow(),today=toISO(now),nm=now.getHours()*60+now.getMinutes();
   if(l.date===today&&timeToMin(l.startTime)!==null&&nm>=timeToMin(l.startTime))return {key:'live',label:'Идёт сейчас',cls:'blue'};
   return {key:'planned',label:'Запланирован',cls:'blue'};
 }
 function tutorStateBadge(l){let st=tutorLessonState(l);return '<span class="badge '+st.cls+'">'+st.label+'</span>'}
-function tutorAllLessons(sid){return D.lessons.filter(l=>l.tutor&&!l.archived&&(!sid||l.classId===sid))}
+function tutorAllLessons(sid){
+  if(!sid)return D.lessons.filter(l=>l.tutor&&!l.archived);
+  let c=calc();
+  if(!c.tutorBy){let m=new Map();D.lessons.forEach(l=>{if(!l.tutor||l.archived)return;let a=m.get(l.classId);if(!a)m.set(l.classId,a=[]);a.push(l)});c.tutorBy=m}
+  return (c.tutorBy.get(sid)||[]).slice();
+}
 function tutorLessonsSorted(sid,dir){let d=dir==='asc'?1:-1;return tutorAllLessons(sid).sort((a,b)=>d*((a.date+(a.startTime||'')).localeCompare(b.date+(b.startTime||''))))}
 function tutorUpcoming(sid,limit){
-  let now=new Date(),today=toISO(now),nm=now.getHours()*60+now.getMinutes();
+  let now=appNow(),today=toISO(now),nm=now.getHours()*60+now.getMinutes();
   let ls=tutorLessonsSorted(sid,'asc').filter(l=>!l.cancelled&&(l.date>today||(l.date===today&&(timeToMin(l.endTime)===null||timeToMin(l.endTime)>nm))));
   return limit?ls.slice(0,limit):ls;
 }

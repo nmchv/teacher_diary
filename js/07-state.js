@@ -1,5 +1,5 @@
 /* ===================== СОСТОЯНИЕ ПРИЛОЖЕНИЯ ===================== */
-let S={view:'home',classId:null,studentId:null,tutorMode:false,tab:'lessons',q:'',weekStart:mondayOf(toISO(new Date())),
+let S={view:'home',classId:null,studentId:null,tutorMode:false,tab:'lessons',q:'',weekStart:mondayOf(toISO(appNow())),
  sidebarCollapsed:false,studentSort:'fio',statsFilter:{period:'all',classId:'',studentId:'',from:'',to:'',sortClasses:'name',sortDirClasses:'asc',sortStudents:'fio',sortDirStudents:'asc'},
  lessonModal:null /* {id, mode:'view'|'edit', draft} */, materialsCategory:'',
  chartPeriods:{student:{period:'all',from:'',to:''},class:{period:'all',from:'',to:''}},
@@ -8,7 +8,7 @@ let S={view:'home',classId:null,studentId:null,tutorMode:false,tab:'lessons',q:'
  reportsSelClasses:new Set(),reportsType:'full',reportsLessonDates:{},printPeriods:{},reportsPlanOpts:{num:false,topic:true,hw:true,plan:false,cancelled:false},reportsComment:'',reportsIncludeHomeschool:true,classPrintIncludeHomeschool:true};
 
 function resolvePeriodRange(periodKey,customFrom,customTo){
- let today=toISO(new Date());
+ let today=toISO(appNow());
  if(periodKey==='month')return{from:addDays(today,-30),to:today};
  if(periodKey==='custom')return{from:customFrom||'0000-01-01',to:customTo||'9999-12-31'};
  if(periodKey==='quarter_approx')return{from:addDays(today,-63),to:today};

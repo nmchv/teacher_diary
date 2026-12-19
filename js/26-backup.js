@@ -1,7 +1,7 @@
 /* ===================== РЕЗЕРВНАЯ КОПИЯ ===================== */
 function backupPage(){
  let last=D.settings.lastBackupAt;
- let days=last?Math.max(0,daysBetween(last,toISO(new Date()))):null;
+ let days=last?Math.max(0,daysBetween(last,toISO(appNow()))):null;
  let fresh=days!==null&&days<=14;
  let ago=days===0?'сегодня':days===1?'вчера':days+' '+libPlural(days,'день','дня','дней')+' назад';
  let row=(ic,title,note,action,cls)=>'<button type="button" class="bk-row'+(cls?' '+cls:'')+'" onclick="'+action+'">'+icon(ic)+
@@ -26,8 +26,8 @@ async function doBackup(){
  let files=await fileStoreAll();
  let filesEncoded=[];
  for(let f of files){filesEncoded.push({id:f.id,data:await blobToBase64(f.blob)})}
- D.settings.lastBackupAt=toISO(new Date());
- D.settings.backupReminder={lastShown:toISO(new Date())};
+ D.settings.lastBackupAt=toISO(appNow());
+ D.settings.backupReminder={lastShown:toISO(appNow())};
  save();
  let payload={exportedAt:new Date().toISOString(),app:'teacher-diary',version:3,D,files:filesEncoded};
  let blob=new Blob([JSON.stringify(payload)],{type:'application/json'});

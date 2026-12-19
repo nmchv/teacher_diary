@@ -63,6 +63,11 @@ function svgPrintTrendChart(points,opts){
    Считаются только проведённые, не отменённые уроки, на которых посещаемость отмечена;
    у кого из учеников урока нет отметки «н», тот присутствовал (как в карточке урока). */
 function lessonAttendance(l){
+ let m=calc().att,hit=m.get(l);
+ if(hit!==undefined)return hit;
+ hit=computeLessonAttendance(l);m.set(l,hit);return hit;
+}
+function computeLessonAttendance(l){
  if(l.cancelled||!lessonHasOccurred(l))return null;
  const att=l.attendance||{};
  const marked=Object.keys(att);

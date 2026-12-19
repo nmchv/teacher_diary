@@ -287,7 +287,7 @@ function resolveGradesQuarter(){
  let cur=S.gradesQuarter;
  if(cur==='all')return 'all';
  if(cur&&qs.find(q=>q.id===cur))return cur;
- let today=toISO(new Date());
+ let today=toISO(appNow());
  let q=qs.find(x=>x.startDate<=today&&today<=x.endDate);
  return q?q.id:'all';
 }

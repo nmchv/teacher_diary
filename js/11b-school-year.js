@@ -14,7 +14,7 @@ function openSchoolYearDetail(){
  }
  let startY=+m[0],endY=m.length>1?+m[1]:startY+1;
  let start=new Date(startY,8,1),end=new Date(endY,4,31);
- let now=new Date(),todayStr=localISO(now),today=dayStart(todayStr);
+ let now=appNow(),todayStr=localISO(now),today=dayStart(todayStr);
  const DAY=86400000,WEEK=7*DAY;
  let progress=schoolYearProgress();
  let totalDays=Math.round((end-start)/DAY)+1;

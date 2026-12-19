@@ -36,7 +36,7 @@ function showDiary(){
 
 function downloadRawData(){
  let url=URL.createObjectURL(new Blob([localStorage.getItem(LS_KEY)||''],{type:'application/json'}));
- let a=document.createElement('a');a.href=url;a.download='Дневник-учителя-повреждённые-данные-'+toISO(new Date())+'.json';a.click();
+ let a=document.createElement('a');a.href=url;a.download='Дневник-учителя-повреждённые-данные-'+toISO(appNow())+'.json';a.click();
  setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
 async function startEmpty(){

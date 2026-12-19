@@ -4,7 +4,7 @@ function stripTime(d){return new Date(d.getFullYear(),d.getMonth(),d.getDate())}
 function bdayDiff(dateStr){
  if(!dateStr)return null;
  let b=new Date(dateStr+'T12:00:00');
- let today=stripTime(new Date());
+ let today=stripTime(appNow());
  let y=today.getFullYear();
  let cands=[new Date(y-1,b.getMonth(),b.getDate()),new Date(y,b.getMonth(),b.getDate()),new Date(y+1,b.getMonth(),b.getDate())];
  let diffs=cands.map(c=>Math.round((c-today)/86400000));
@@ -64,7 +64,7 @@ function schoolYearProgress(){
   let start=new Date(startY,8,1); // Sept 1
   let endY=m.length>1?+m[1]:startY+1;
   let end=new Date(endY,4,31); // May 31
-  let now=new Date();
+  let now=appNow();
   if(now<start)return 0;
   if(now>end)return 100;
   return Math.round((now-start)/(end-start)*100);
@@ -83,8 +83,8 @@ function widgetClock(){
     '<div class="progress-track"><div class="progress-fill" style="width:'+progress+'%"></div></div>'+
    '</div>'+
    '<div class="home-clock" style="position:absolute;left:50%;transform:translateX(-50%);text-align:center;z-index:2">'+
-    '<div id="live-clock" style="font-size:44px;font-weight:700;letter-spacing:1px;font-variant-numeric:tabular-nums">'+fmtClockTime(new Date())+'</div>'+
-    '<div class="muted" style="margin-top:4px">'+fmtClockDate(new Date())+'</div>'+
+    '<div id="live-clock" style="font-size:44px;font-weight:700;letter-spacing:1px;font-variant-numeric:tabular-nums">'+fmtClockTime(appNow())+'</div>'+
+    '<div class="muted" style="margin-top:4px">'+fmtClockDate(appNow())+'</div>'+
    '</div>'+
    '<div class="home-weather" role="button" tabindex="0" onkeydown="activateOnKey(event)" aria-label="Подробнее о погоде" onclick="openWeatherDetail()" style="position:relative;z-index:2;flex:1;max-width:260px;text-align:center">'+
     '<div style="font-size:20px;font-weight:700;color:var(--color-text-primary)">'+temp+'°</div>'+
@@ -98,7 +98,7 @@ function startClockTicker(){
  window._clockInterval=setInterval(()=>{
   let el=document.getElementById('live-clock');
   if(!el){clearInterval(window._clockInterval);window._clockInterval=null;return}
-  el.textContent=fmtClockTime(new Date());
+  el.textContent=fmtClockTime(appNow());
  },30000);
 }
 function openFormalScheduleModal(){
@@ -156,7 +156,7 @@ function openFormalScheduleModal(){
 }
 function createWeekLessonsFromFormal(){
   let days=D.settings.showSaturday?6:5;
-  let now=new Date();
+  let now=appNow();
   let todayStr=toISO(now);
   let nowMinutes=now.getHours()*60+now.getMinutes();
   let monday=mondayOf(todayStr);
@@ -183,8 +183,8 @@ function createWeekLessonsFromFormal(){
 }
 function widgetSchedule(){
   let dates=weekDates(S.weekStart);
- let todayStr=toISO(new Date());
- let now=new Date();
+ let todayStr=toISO(appNow());
+ let now=appNow();
  let nowMinutes=now.getHours()*60+now.getMinutes();
  let todayIndex=dates.indexOf(todayStr);
  let head='';
@@ -328,7 +328,7 @@ function widgetTasks(){
    '<button class="primary" onclick="openNewWorkTask()" style="flex:0;height:34px;width:34px;min-width:34px;min-height:34px;display:grid;place-items:center;font-size:18px;padding:0;border-radius:8px;box-shadow:0 2px 8px rgba(0,0,0,.15)">'+icon('plus')+'</button>'+
    '</div>'+
    (items.length?'<div class="checks">'+items.map(t=>{
-    let overdue=t.dueDate&&t.dueDate<toISO(new Date())&&t.status!=='done';
+    let overdue=t.dueDate&&t.dueDate<toISO(appNow())&&t.status!=='done';
     return '<div class="attrow" style="align-items:center;justify-content:space-between">'+
      '<label style="display:flex;align-items:center;gap:10px;cursor:pointer;flex:1;margin:0">'+
       '<input type="checkbox" style="width:auto" '+(t.status==='done'?'checked':'')+' onchange="toggleWorkTaskDone(\''+t.id+'\')">'+
@@ -414,11 +414,11 @@ function recentLessonsCard(){
 }
 function statusBadge(l){let s=lessonStatus(l);return '<span class="badge '+s+'"><span class="dot '+s+'"></span>'+statusLabel(s)+'</span>'}
 function shiftWeek(dir){S.weekStart=addDays(S.weekStart,7*dir);render()}
-function curWeek(){S.weekStart=mondayOf(toISO(new Date()));render()}
+function curWeek(){S.weekStart=mondayOf(toISO(appNow()));render()}
 function timeToMin(t){if(!t)return null;let p=String(t).split(':');let h=+p[0],m=+p[1];if(isNaN(h)||isNaN(m))return null;return h*60+m}
 function scheduleTable(dates){
- let todayStr=toISO(new Date());
- let now=new Date();
+ let todayStr=toISO(appNow());
+ let now=appNow();
  let nowMinutes=now.getHours()*60+now.getMinutes();
  let todayIndex=dates.indexOf(todayStr);
  function nowMarkerRow(){

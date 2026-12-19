@@ -6,7 +6,7 @@ function printQuarters(){
 }
 function printPeriodState(key){
  S.printPeriods=S.printPeriods||{};
- const quarters=printQuarters(),today=toISO(new Date());
+ const quarters=printQuarters(),today=toISO(appNow());
  let st=S.printPeriods[key];
  if(!st){
   const current=quarters.find(q=>q.startDate<=today&&today<=q.endDate);
@@ -15,7 +15,7 @@ function printPeriodState(key){
  st.ids=st.ids.filter(id=>quarters.some(q=>q.id===id));
  return st;
 }
-function schoolYearStart(){const now=new Date();return (now.getMonth()>=7?now.getFullYear():now.getFullYear()-1)+'-09-01'}
+function schoolYearStart(){const now=appNow();return (now.getMonth()>=7?now.getFullYear():now.getFullYear()-1)+'-09-01'}
 function printPeriodInnerHtml(key){
  const st=printPeriodState(key),quarters=printQuarters();
  const short=d=>fmtDate(d).slice(0,5);

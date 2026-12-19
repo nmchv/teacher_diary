@@ -144,6 +144,7 @@ function scrubFixedFormats(){
 let unsavedChanges=false;
 function save(){
  if(!D)return false;
+ if(typeof bumpDataRev==='function')bumpDataRev();
  if(typeof ktpSync==='function')ktpSync();
  if(typeof tutorNormalize==='function')tutorNormalize();
  try{localStorage.setItem(LS_KEY,JSON.stringify(D))}

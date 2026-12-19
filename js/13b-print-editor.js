@@ -192,7 +192,7 @@ function printBuild(){
  let per=Math.max(4,Math.floor(t.cols[land?1:0]*(w-left-m)/(w-90)/fs));
  src.querySelectorAll('table.matrix').forEach(x=>printSplitMatrix(doc,x,per));
 
- let today=fmtDate(toISO(new Date()));
+ let today=fmtDate(toISO(appNow()));
  let org=(D.settings.schoolName||'').trim(),teacher=st.teacher.trim();
  let blocks=printSplitNodes(doc,src);
  let make=html=>{let d=doc.createElement('div');d.innerHTML=html;return d.firstElementChild};
@@ -345,7 +345,7 @@ function printLoadScript(doc,src){
 }
 function printFileName(){
  let n=(PE.title.trim()||PE.name||'Документ').replace(/[^\p{L}\p{N} ._-]+/gu,' ').replace(/\s+/g,' ').trim().slice(0,80);
- return (n||'Документ')+' '+fmtDate(toISO(new Date()))+'.pdf';
+ return (n||'Документ')+' '+fmtDate(toISO(appNow()))+'.pdf';
 }
 /* Где разрезать слишком высокий лист, чтобы не разрубить строку текста */
 function printCutPoints(page,height){
