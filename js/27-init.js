@@ -3,7 +3,10 @@ console.log('Дневник учителя — версия '+APP_VERSION);
 
 /* Место для подключения к БД. Сейчас данные лежат в этом браузере, ждать нечего.
    Функция может быть асинхронной: экран загрузки дождётся её. Ошибка покажет экран сбоя. */
-async function connectStorage(){}
+async function connectStorage(){
+ /* Облако не блокирует запуск: без интернета дневник открывается из этого браузера. */
+ if(typeof cloudInitEarly==='function')cloudInitEarly();
+}
 /* Место для входа в аккаунт: здесь же можно показать форму и дождаться пользователя. */
 async function signIn(){}
 
@@ -27,6 +30,7 @@ function showDiary(){
  purgeOldArchivedLessons();
  repairMissingLessonTimes();
  render();
+ if(typeof cloudStart==='function')cloudStart();
  if(EMBED&&EMBED.view==='lesson'&&L(EMBED.id))openLessonModal(EMBED.id);
  if(EMBED)return;
  initWeather();

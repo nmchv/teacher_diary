@@ -1,0 +1,369 @@
+/* ===================== ОБЛАКО (Supabase): вход, синхронизация, активность =====================
+   Дневник по-прежнему работает на localStorage и без интернета. Облако — копия «как резервная»,
+   которая подтягивается сама: после каждого изменения (с задержкой), при появлении сети и при открытии.
+   Библиотек не нужно: используется обычный fetch к Auth / PostgREST / Storage Supabase.
+   Все записи в БД идут только через функции import_backup / record_activity (см. supabase/migrations). */
+
+const CLOUD_CFG=window.TD_CLOUD||{};
+const CLOUD_ON=!!(CLOUD_CFG.url&&CLOUD_CFG.anonKey);
+const CLOUD_SESSION_KEY='teacher-diary-cloud-session';
+const CLOUD_META_KEY='teacher-diary-cloud-meta';
+const ACTIVITY_KEY='teacher-diary-activity';
+const CLOUD_BUCKET='user-files';
+
+/* state: off — облако не настроено; out — не вошли; idle — всё отправлено; wait — есть неотправленное;
+   sync — идёт обмен; offline — нет сети; conflict — нужно решение; error — сбой */
+const CLOUD={state:CLOUD_ON?'out':'off',error:'',lastSync:null,pendingPull:false,applying:false,recovery:false,stats:null};
+let _cloudTimer=null,_cloudBusy=false;
+
+function cloudLsGet(key){try{return JSON.parse(localStorage.getItem(key))}catch(err){return null}}
+function cloudLsSet(key,val){try{localStorage.setItem(key,JSON.stringify(val));return true}catch(err){return false}}
+function cloudSession(){return cloudLsGet(CLOUD_SESSION_KEY)}
+function cloudUser(){let s=cloudSession();return s&&s.user?s.user:null}
+function cloudMeta(){let m=cloudLsGet(CLOUD_META_KEY);return m&&typeof m==='object'?m:{}}
+function cloudSetMeta(patch){let m=Object.assign(cloudMeta(),patch);cloudLsSet(CLOUD_META_KEY,m);return m}
+function cloudDeviceId(){
+ let m=cloudMeta();
+ if(!m.device){
+  let id=(window.crypto&&crypto.randomUUID)?crypto.randomUUID():'d'+Date.now().toString(36)+Math.random().toString(36).slice(2,10);
+  m=cloudSetMeta({device:id});
+ }
+ return m.device;
+}
+function cloudDeviceLabel(){
+ let ua=navigator.userAgent||'',b=/Edg\//.test(ua)?'Edge':/OPR\//.test(ua)?'Opera':/Firefox\//.test(ua)?'Firefox':/Chrome\//.test(ua)?'Chrome':/Safari\//.test(ua)?'Safari':'Браузер';
+ let o=/Android/.test(ua)?'Android':/iPhone|iPad/.test(ua)?'iOS':/Windows/.test(ua)?'Windows':/Mac/.test(ua)?'macOS':/Linux/.test(ua)?'Linux':'';
+ return b+(o?' · '+o:'');
+}
+
+/* ---------- сеть ---------- */
+class CloudOffline extends Error{}
+class CloudPostponed extends Error{}
+class CloudAuthError extends Error{constructor(m,code){super(m);this.code=code||''}}
+const CLOUD_ERR={
+ invalid_credentials:'Неверная почта или пароль.',user_already_exists:'Такая почта уже зарегистрирована. Войдите.',
+ email_exists:'Такая почта уже зарегистрирована. Войдите.',weak_password:'Пароль слишком простой: нужно не меньше 8 символов.',
+ email_not_confirmed:'Почта не подтверждена. Откройте письмо со ссылкой.',over_request_rate_limit:'Слишком много попыток. Подождите минуту.',
+ over_email_send_rate_limit:'Письмо уже отправляли. Подождите минуту.',validation_failed:'Проверьте адрес почты.',same_password:'Новый пароль совпадает со старым.',
+ signup_disabled:'Регистрация отключена.'
+};
+async function cloudRaw(path,opts,token){
+ opts=opts||{};
+ let headers=Object.assign({apikey:CLOUD_CFG.anonKey,Authorization:'Bearer '+(token||CLOUD_CFG.anonKey)},opts.headers||{});
+ let body=opts.body;
+ if(body!==undefined&&!(body instanceof Blob)&&typeof body!=='string'){body=JSON.stringify(body);headers['Content-Type']='application/json'}
+ let resp;
+ try{resp=await fetch(CLOUD_CFG.url.replace(/\/$/,'')+path,{method:opts.method||'GET',headers,body})}
+ catch(err){throw new CloudOffline('нет связи')}
+ return resp;
+}
+async function cloudErrFrom(resp){
+ let j=null;try{j=await resp.json()}catch(err){}
+ let code=j&&(j.error_code||j.code)||'';
+ let msg=CLOUD_ERR[code]||(j&&(j.msg||j.message||j.error_description||j.error))||('Ошибка '+resp.status);
+ return new CloudAuthError(msg,code||String(resp.status));
+}
+function cloudStoreSession(j){
+ if(!j||!j.access_token)return null;
+ let s={access_token:j.access_token,refresh_token:j.refresh_token,expires_at:j.expires_at||Math.floor(Date.now()/1000)+(j.expires_in||3600),
+  user:{id:j.user&&j.user.id,email:j.user&&j.user.email,name:j.user&&j.user.user_metadata&&j.user.user_metadata.display_name||''}};
+ cloudLsSet(CLOUD_SESSION_KEY,s);return s;
+}
+/* Токен обновляется заранее. Нет сети — работаем со старым, отправка просто отложится. */
+async function cloudToken(){
+ let s=cloudSession();if(!s)throw new CloudAuthError('нужно войти','no_session');
+ if(s.expires_at-60>Date.now()/1000)return s.access_token;
+ let resp=await cloudRaw('/auth/v1/token?grant_type=refresh_token',{method:'POST',body:{refresh_token:s.refresh_token}});
+ if(!resp.ok){
+  if(resp.status>=500)throw new CloudOffline('сервер недоступен');
+  cloudLsSet(CLOUD_SESSION_KEY,null);try{localStorage.removeItem(CLOUD_SESSION_KEY)}catch(e){}
+  cloudSetState('out');
+  throw new CloudAuthError('Сессия истекла. Войдите снова.','session_expired');
+ }
+ let j=await resp.json();let ns=cloudStoreSession(j);
+ if(ns&&!ns.user.name&&s.user)ns.user.name=s.user.name;
+ return j.access_token;
+}
+async function cloudRpc(name,args){
+ let token=await cloudToken();
+ let resp=await cloudRaw('/rest/v1/rpc/'+name,{method:'POST',body:args||{}},token);
+ if(resp.status>=500)throw new CloudOffline('сервер недоступен');
+ if(!resp.ok){let e=await cloudErrFrom(resp);if(resp.status===401){e.code='session_expired'}throw e}
+ let t=await resp.text();return t?JSON.parse(t):null;
+}
+
+/* ---------- вход, регистрация, выход ---------- */
+async function cloudSignUp(email,password,name){
+ let resp=await cloudRaw('/auth/v1/signup',{method:'POST',body:{email,password,data:{display_name:name||''}}});
+ if(!resp.ok)throw await cloudErrFrom(resp);
+ let j=await resp.json();
+ if(j&&j.access_token){cloudStoreSession(j);return{confirmed:true}}
+ return{confirmed:false};
+}
+async function cloudSignIn(email,password){
+ let resp=await cloudRaw('/auth/v1/token?grant_type=password',{method:'POST',body:{email,password}});
+ if(!resp.ok)throw await cloudErrFrom(resp);
+ cloudStoreSession(await resp.json());
+}
+async function cloudRecover(email){
+ let resp=await cloudRaw('/auth/v1/recover',{method:'POST',body:{email,redirect_to:location.origin+location.pathname}});
+ if(!resp.ok)throw await cloudErrFrom(resp);
+}
+async function cloudSetPassword(password){
+ let token=await cloudToken();
+ let resp=await cloudRaw('/auth/v1/user',{method:'PUT',body:{password}},token);
+ if(!resp.ok)throw await cloudErrFrom(resp);
+}
+async function cloudSignOut(){
+ let s=cloudSession();
+ if(s){try{await cloudRaw('/auth/v1/logout',{method:'POST'},s.access_token)}catch(err){}}
+ try{localStorage.removeItem(CLOUD_SESSION_KEY)}catch(err){}
+ CLOUD.stats=null;CLOUD.error='';cloudSetState('out');
+}
+/* Ссылка из письма (подтверждение почты / сброс пароля) приходит в #access_token=… */
+function cloudReadHash(){
+ if(!CLOUD_ON||!/access_token=/.test(location.hash))return;
+ let q=new URLSearchParams(location.hash.slice(1));
+ let at=q.get('access_token');if(!at)return;
+ let user=null;
+ try{user=JSON.parse(atob(at.split('.')[1].replace(/-/g,'+').replace(/_/g,'/')))}catch(err){}
+ cloudLsSet(CLOUD_SESSION_KEY,{access_token:at,refresh_token:q.get('refresh_token'),expires_at:Number(q.get('expires_at'))||Math.floor(Date.now()/1000)+Number(q.get('expires_in')||3600),
+  user:{id:user&&user.sub,email:user&&user.email,name:user&&user.user_metadata&&user.user_metadata.display_name||''}});
+ CLOUD.recovery=q.get('type')==='recovery';
+ history.replaceState(null,'',location.pathname+location.search);
+}
+
+/* ---------- состояние ---------- */
+function cloudSetState(st,err){
+ CLOUD.state=st;CLOUD.error=err||'';
+ let btn=document.getElementById('cloud-btn');
+ if(btn){btn.dataset.state=st;btn.title=cloudStateText()}
+ if(typeof S!=='undefined'&&S&&S.view==='account'&&typeof accRefreshStatus==='function')accRefreshStatus();
+}
+function cloudStateText(){
+ return({off:'Облако не настроено',out:'Вы не вошли — данные хранятся только в этом браузере',idle:'Всё сохранено в облаке',wait:'Есть изменения, отправим при подключении',
+  sync:'Синхронизация…',offline:'Нет сети — отправим, когда появится',conflict:'Нужно выбрать, какую версию оставить',error:'Ошибка синхронизации'})[CLOUD.state]||'';
+}
+
+/* ---------- что считать «данными» ---------- */
+function cloudHasLocalData(){
+ if(typeof D==='undefined'||!D)return false;
+ return D.classes.length+D.students.length+D.lessons.length+(D.materials||[]).length+(D.workTasks||[]).length+(D.announcements||[]).length>0;
+}
+function cloudBuildPayload(){
+ let print=null;try{print=JSON.parse(localStorage.getItem(PRINT_PREFS_KEY))}catch(err){}
+ return{app:'teacher-diary',version:3,exportedAt:new Date().toISOString(),D,extras:{printPrefs:print||{},tourSeen:typeof tourSeen==='function'?tourSeen():false}};
+}
+function cloudMarkDirty(){
+ if(CLOUD.applying)return;
+ let m=cloudMeta();
+ cloudSetMeta({dirty:true,seq:(m.seq||0)+1});
+ if(CLOUD_ON&&cloudSession()){
+  if(CLOUD.state!=='conflict')cloudSetState(navigator.onLine?'wait':'offline');
+  cloudSchedule(4000);
+ }
+}
+function cloudSchedule(ms){clearTimeout(_cloudTimer);_cloudTimer=setTimeout(()=>cloudSync(),ms)}
+
+/* ---------- синхронизация ---------- */
+function cloudSyncLocked(fn){
+ if(navigator.locks&&navigator.locks.request)return navigator.locks.request('teacher-diary-cloud-sync',fn);
+ return fn();
+}
+async function cloudSync(opts){
+ opts=opts||{};
+ if(!CLOUD_ON||!cloudSession()||_cloudBusy)return;
+ if(!navigator.onLine){cloudSetState('offline');return}
+ _cloudBusy=true;clearTimeout(_cloudTimer);
+ if(CLOUD.state!=='conflict'||opts.resolve)cloudSetState('sync');
+ try{
+  await cloudSyncLocked(()=>cloudSyncInner(opts));
+ }catch(err){
+  if(err instanceof CloudPostponed){/* состояние «нужно решение» уже выставлено */}
+  else if(err instanceof CloudOffline)cloudSetState('offline');
+  else if(err instanceof CloudAuthError&&(err.code==='session_expired'||err.code==='no_session'))cloudSetState('out');
+  else{console.warn('Синхронизация:',err);cloudSetState('error',err&&err.message||'сбой')}
+ }finally{_cloudBusy=false}
+ if(CLOUD.pendingPull)cloudSchedule(15000);
+}
+async function cloudSyncInner(opts){
+ let user=cloudUser(),st=await cloudRpc('get_sync_status'),remote=Number(st.revision)||0;
+ let m=cloudMeta(),linked=m.uid===user.id,local=cloudHasLocalData();
+ let action=null; /* 'push' | 'pull' | 'force' | null */
+ if(opts.resolve==='pull')action='pull';
+ else if(opts.resolve==='push')action='force';
+ else if(!linked){
+  if(remote===0)action=local?'push':null;
+  else if(!local)action='pull';
+  else action=await cloudAskConflict(true);
+  if(action===null&&remote===0&&!local)cloudSetMeta({uid:user.id,rev:0,dirty:false});
+ }else if(remote>(m.rev||0)){
+  action=m.dirty?await cloudAskConflict(false):'pull';
+ }else if(m.dirty||opts.force)action='push';
+ if(action==='wait'){cloudSetState('conflict');return}
+ if(action==='pull'){
+  if(S.lessonModal&&S.lessonModal.mode==='edit'){CLOUD.pendingPull=true;cloudSetState('wait');return}
+  CLOUD.pendingPull=false;
+  await cloudPull();
+ }else if(action==='push'||action==='force'){
+  await cloudPush(action==='force');
+ }
+ if(cloudMeta().uid===user.id){await cloudSyncFiles();await cloudSendActivity()}
+ CLOUD.lastSync=new Date().toISOString();
+ cloudSetState(cloudMeta().dirty?'wait':'idle');
+}
+/* Спрашивает, какую версию оставить. 'pull' / 'force' / 'wait' (решить позже). */
+async function cloudAskConflict(firstLink){
+ let intro=firstLink?'В облаке уже есть данные этого аккаунта, и в этом браузере тоже есть записи.':'Данные в облаке изменились на другом устройстве, а здесь есть несохранённые изменения.';
+ let take=await uiDialog({kind:'confirm',okLabel:'Взять облачные',message:intro+' Заменить данные в этом браузере облачными?'});
+ if(take)return 'pull';
+ let keep=await uiDialog({kind:'confirm',okLabel:'Загрузить мои',message:'Тогда загрузить данные из этого браузера в облако? Облачная версия будет заменена.'});
+ return keep?'force':'wait';
+}
+async function cloudPush(force){
+ let m=cloudMeta(),user=cloudUser(),seq=m.seq||0;
+ let res=await cloudRpc('import_backup',{p_payload:cloudBuildPayload(),p_base_revision:force||m.uid!==user.id?null:(m.rev||0),p_force:!!force,p_device:cloudDeviceId()});
+ if(res&&res.conflict){
+  let a=await cloudAskConflict(false);
+  if(a==='pull')return cloudPull();
+  if(a==='force')return cloudPush(true);
+  cloudSetState('conflict');throw new CloudPostponed('postponed');
+ }
+ if(!res||!res.ok)throw new Error('облако отклонило данные');
+ let now=cloudMeta();
+ cloudSetMeta({uid:user.id,rev:res.revision,dirty:(now.seq||0)!==seq});
+ if(res.skipped&&res.skipped.lessons)console.warn('Облако пропустило уроков:',res.skipped.lessons);
+}
+async function cloudPull(){
+ let user=cloudUser(),res=await cloudRpc('export_backup');
+ if(!res||!res.payload){cloudSetMeta({uid:user.id,rev:res?res.revision:0,dirty:false});return}
+ await new Promise(resolve=>uiWhenIdle(resolve));
+ CLOUD.applying=true;
+ try{
+  let view=S.view,cls=S.classId,stu=S.studentId;
+  await restoreFromPayload(res.payload,{keepFiles:true});
+  let x=res.payload.extras||{};
+  if(x.printPrefs&&typeof x.printPrefs==='object'&&Object.keys(x.printPrefs).length)savePrintPrefs(x.printPrefs);
+  if(x.tourSeen){try{localStorage.setItem(TOUR_SEEN_KEY,'seen')}catch(err){}}
+  S.view=view;S.classId=cls;S.studentId=stu;
+  if(S.view==='class'&&!C(S.classId)||S.view==='student'&&!P(S.studentId))S.view='home';
+ }finally{CLOUD.applying=false}
+ cloudSetMeta({uid:user.id,rev:res.revision,dirty:false});
+ if(typeof initWeather==='function')try{initWeather()}catch(err){}
+ render();
+}
+
+/* ---------- файлы материалов: IndexedDB <-> Storage user-files/<uid>/f/<id> ---------- */
+async function cloudSyncFiles(){
+ let user=cloudUser(),token=await cloudToken(),base='/storage/v1/object/';
+ let remote=new Set(),offset=0;
+ for(;;){
+  let resp=await cloudRaw(base+'list/'+CLOUD_BUCKET,{method:'POST',body:{prefix:user.id+'/f',limit:1000,offset,sortBy:{column:'name',order:'asc'}}},token);
+  if(!resp.ok)throw await cloudErrFrom(resp);
+  let rows=await resp.json();rows.forEach(r=>{if(r&&r.name)remote.add(r.name)});
+  if(rows.length<1000)break;offset+=1000;
+ }
+ let localIds=await fileStoreKeys();
+ const path=id=>base+CLOUD_BUCKET+'/'+user.id+'/f/'+encodeURIComponent(id);
+ for(let id of localIds){
+  if(remote.has(id))continue;
+  let blob=await fileStoreGet(id);if(!blob)continue;
+  if(blob.size>50*1024*1024)continue;
+  let resp=await cloudRaw(path(id),{method:'POST',body:blob,headers:{'Content-Type':blob.type||'application/octet-stream','x-upsert':'true'}},token);
+  if(!resp.ok&&resp.status!==409){let e=await cloudErrFrom(resp);console.warn('Файл не загружен',id,e.message)}
+ }
+ let have=new Set(localIds);
+ for(let name of remote){
+  let id=name;try{id=decodeURIComponent(name)}catch(err){}
+  if(have.has(id)||/["'<>\\`&]/.test(id))continue;
+  let resp=await cloudRaw(base+'authenticated/'+CLOUD_BUCKET+'/'+user.id+'/f/'+encodeURIComponent(id),{},token);
+  if(resp.ok)await fileStorePut(id,await resp.blob());
+ }
+}
+async function cloudWipeFiles(){
+ let user=cloudUser(),token=await cloudToken(),names=[];
+ let resp=await cloudRaw('/storage/v1/object/list/'+CLOUD_BUCKET,{method:'POST',body:{prefix:user.id+'/f',limit:1000}},token);
+ if(resp.ok)(await resp.json()).forEach(r=>names.push(user.id+'/f/'+r.name));
+ if(names.length)await cloudRaw('/storage/v1/object/'+CLOUD_BUCKET,{method:'DELETE',body:{prefixes:names}},token);
+}
+
+/* ---------- активность: считаем локально, отправляем абсолютные итоги за день ---------- */
+let _actIdle=Date.now(),_actTimer=null;
+function actLoad(){let a=cloudLsGet(ACTIVITY_KEY);if(!a||typeof a!=='object'||typeof a.days!=='object'||!a.days)a={days:{}};return a}
+function actToday(a){
+ let day=toISO(appNow());
+ if(!a.days[day])a.days[day]={sessions:0,seconds:0,views:{},first:new Date().toISOString(),last:new Date().toISOString(),dirty:true};
+ return a.days[day];
+}
+function actBump(fn){
+ let a=actLoad(),d=actToday(a);fn(d);d.last=new Date().toISOString();d.dirty=true;
+ /* хвост старше 120 дней не нужен */
+ let keys=Object.keys(a.days).sort();while(keys.length>120)delete a.days[keys.shift()];
+ cloudLsSet(ACTIVITY_KEY,a);
+}
+function actCountView(v){if(typeof v==='string'&&/^[\w-]{1,32}$/.test(v))actBump(d=>{d.views[v]=(d.views[v]||0)+1})}
+function actStart(){
+ if(typeof EMBED!=='undefined'&&EMBED)return;
+ actBump(d=>{d.sessions++});
+ actCountView(S.view);
+ ['mousemove','keydown','pointerdown','touchstart','scroll'].forEach(ev=>window.addEventListener(ev,()=>{_actIdle=Date.now()},{passive:true,capture:true}));
+ _actTimer=setInterval(()=>{
+  if(document.visibilityState!=='visible'||Date.now()-_actIdle>60000)return;
+  actBump(d=>{d.seconds=Math.min(86400,d.seconds+10)});
+ },10000);
+ let g=window.goto;
+ if(typeof g==='function')window.goto=function(v){actCountView(v);return g.apply(this,arguments)};
+}
+async function cloudSendActivity(){
+ let a=actLoad(),days=[];
+ Object.keys(a.days).sort().forEach(k=>{let d=a.days[k];if(d.dirty)days.push({day:k,sessions:d.sessions,seconds:d.seconds,views:d.views,first:d.first,last:d.last})});
+ if(!days.length)return;
+ await cloudRpc('record_activity',{p_device:cloudDeviceId(),p_label:cloudDeviceLabel(),p_days:days.slice(-120)});
+ /* помечаем отправленное, если за время запроса ничего не поменялось */
+ let b=actLoad();
+ days.forEach(s=>{let d=b.days[s.day];if(d&&d.sessions===s.sessions&&d.seconds===s.seconds)d.dirty=false});
+ cloudLsSet(ACTIVITY_KEY,b);
+}
+async function cloudFetchStats(days){
+ CLOUD.stats=await cloudRpc('get_account_stats',{p_days:days||90});
+ return CLOUD.stats;
+}
+async function cloudDeleteData(){
+ await cloudRpc('delete_cloud_data');
+ try{await cloudWipeFiles()}catch(err){console.warn(err)}
+ cloudSetMeta({rev:0,dirty:cloudHasLocalData()});
+ CLOUD.stats=null;
+}
+async function cloudDeleteAccount(){
+ try{await cloudWipeFiles()}catch(err){console.warn(err)}
+ await cloudRpc('delete_account');
+ try{localStorage.removeItem(CLOUD_SESSION_KEY);localStorage.removeItem(CLOUD_META_KEY)}catch(err){}
+ CLOUD.stats=null;cloudSetState('out');
+}
+
+/* ---------- запуск ---------- */
+function cloudStart(){
+ if(typeof D==='undefined')return;
+ let g=window.save;
+ if(typeof g==='function'&&!g._cloud){
+  window.save=function(){let r=g.apply(this,arguments);if(r!==false)cloudMarkDirty();return r};window.save._cloud=true;
+ }
+ /* правки из другой вкладки или мобильной версии (там облака нет) */
+ window.addEventListener('storage',ev=>{if(ev.key===LS_KEY&&ev.newValue)cloudMarkDirty()});
+ actStart();
+ if(!CLOUD_ON)return;
+ window.addEventListener('online',()=>{cloudSetState(cloudSession()?'sync':'out');cloudSchedule(300)});
+ window.addEventListener('offline',()=>{if(cloudSession())cloudSetState('offline')});
+ document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&cloudSession())cloudSchedule(1500)});
+ setInterval(()=>{if(cloudSession()&&document.visibilityState==='visible')cloudSync({force:false})},120000);
+ /* вовремя отправить то, что накопилось, когда вкладку закрывают */
+ if(cloudSession()){
+  cloudSetState(cloudMeta().dirty?(navigator.onLine?'wait':'offline'):(navigator.onLine?'idle':'offline'));
+  cloudSchedule(800);
+ }
+ if(CLOUD.recovery&&typeof goto==='function')goto('account');
+}
+function cloudInitEarly(){
+ cloudReadHash();
+ if(CLOUD_ON&&cloudSession())CLOUD.state=navigator.onLine?'idle':'offline';
+}

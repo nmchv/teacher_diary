@@ -7,13 +7,13 @@ let sideTimer=null;
 const NAV_ITEMS=[
  ['home','Главная'],['students','Ученики'],['search','Поиск'],['stats','Статистика'],['reports','Ведомости'],
  ['materials','Материалы'],['library','Библиотека уроков'],['planning','Планирование уроков'],['announcements','Объявления'],['work','Работа'],
- ['settings','Настройки'],['backup','Резервная копия']
+ ['settings','Настройки'],['backup','Резервная копия'],['account','Личный кабинет']
 ];
 /* В режиме репетитора набор разделов свой */
 const TUTOR_NAV_ITEMS=[
  ['home','Главная'],['students','Ученики'],['finance','Оплаты'],['stats','Статистика'],['reports','Отчёты родителям'],
  ['planning','Программы'],['materials','Материалы'],['library','Библиотека уроков'],['search','Поиск'],['work','Задачи и документы'],
- ['settings','Настройки'],['backup','Резервная копия']
+ ['settings','Настройки'],['backup','Резервная копия'],['account','Личный кабинет']
 ];
 function navItems(){return S.tutorMode?TUTOR_NAV_ITEMS:NAV_ITEMS}
 function toggleAltNav(){altNav=!altNav;syncSidebar();}
@@ -139,6 +139,7 @@ function page(){
  if(S.view==='work')return workPage();
  if(S.view==='settings')return settingsPage();
  if(S.view==='backup')return backupPage();
+ if(S.view==='account')return accountPage();
  return homePage();
 }
 function stat(n,t){return '<div class="card"><div class="stat">'+n+'</div><div class="muted small">'+t+'</div></div>'}

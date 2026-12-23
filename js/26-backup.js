@@ -113,7 +113,8 @@ async function clearAllData(){
     S.view='home';render();
   }catch(err){uiAlert('Не удалось очистить данные.');console.error(err)}
 }
-async function restoreFromPayload(payload){
+async function restoreFromPayload(payload,opts){
+  opts=opts||{};
   const next=checkBackup(payload);
   const files=[];
   for(let fe of (payload.files||[]))files.push({id:fe.id,blob:await base64ToBlob(fe.data)});
@@ -125,7 +126,7 @@ async function restoreFromPayload(payload){
     S.selectedStudentIds=new Set();
     page(); /* пробная сборка главной: ловит повреждения, которые не видны по структуре */
     if(!save())throw new Error('quota');
-    await fileStoreReplace(files);
+    if(!opts.keepFiles)await fileStoreReplace(files);
   }catch(err){
     D=prev;S.view=prevView;
     try{if(prevRaw===null)localStorage.removeItem(LS_KEY);else localStorage.setItem(LS_KEY,prevRaw);unsavedChanges=false;hideSaveError()}catch(e2){console.warn(e2)}
