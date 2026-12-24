@@ -37,13 +37,14 @@ async function doBackup(){
 async function doRestore(input){
   let f=input.files[0];if(!f)return;
   input.value='';
-  if(!await uiConfirm('Импорт заменит все текущие данные приложения. Продолжить?'))return;
+  if(!await uiConfirm('Импорт заменит все текущие данные в этом браузере и в облаке данными из файла. Продолжить?'))return;
   let r=new FileReader();
   r.onload=async()=>{
    try{
     let payload;
     try{payload=JSON.parse(r.result)}catch(err){throw new BackupError('это не файл резервной копии')}
     await restoreFromPayload(payload);
+    if(typeof cloudMarkReplace==='function'&&cloudSession())cloudMarkReplace();
     uiAlert('Данные успешно восстановлены.');
     S.view='home';render();
    }catch(err){console.warn(err);uiAlert(restoreErrorText(err))}

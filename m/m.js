@@ -79,7 +79,7 @@ function goBack(fallback){if(visited>0)history.back();else go(fallback,true)}
 /* Разделы полной версии. Они открываются в рамке и работают на тех же данных. Планирования уроков здесь нет. */
 const SECTIONS=[['search','Поиск','Найти урок, ученика или материал'],['stats','Статистика','Оценки и посещаемость по классам'],['reports','Ведомости','Печать ведомостей и планов'],
  ['materials','Материалы','Файлы и ссылки для уроков'],['library','Библиотека уроков','Готовые планы уроков'],['announcements','Объявления','Напоминания на уроки и недели'],
- ['work','Работа','Совещания, задачи, коллеги, документы'],['settings','Настройки','Профиль, вид, оценивание, поля']];
+ ['work','Работа','Совещания, задачи, коллеги, документы'],['account','Личный кабинет','Синхронизация и выход из аккаунта'],['settings','Настройки','Профиль, вид, оценивание, поля']];
 function frameScreen(title,sub,back,url){
  return {back,title,sub,frame:true,body:'<iframe class="frame" title="'+e(title)+'" src="'+e(url)+'"></iframe>'};
 }
@@ -511,9 +511,13 @@ function toggleTheme(){
  save();
 }
 
-start();
-/* Экран загрузки лежит в m/index.html — убираем, когда страница нарисована (или показана ошибка). */
-(function(){
+/* Сначала вход в аккаунт, потом данные. */
+(async function(){
+ cloudInitEarly();
+ await authGate();
+ start();
+ if(loaded)cloudStart();
+ /* Экран загрузки лежит в m/index.html — убираем, когда страница нарисована (или показана ошибка). */
  clearTimeout(window.bootWatchdog);
  const screen=$('boot-screen');
  if(!screen)return;

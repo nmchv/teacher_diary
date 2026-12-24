@@ -1,0 +1,20 @@
+/* Окно обязательного входа (js/37-gate.js). Всегда тёмное, как экран загрузки. */
+.gate{position:fixed;inset:0;width:100%;height:100%;max-width:100%;max-height:100%;margin:0;padding:24px 16px;border:0;overflow:auto;color:#F4F5F7;background:#08090B;font-family:Manrope,"Segoe UI",system-ui,sans-serif}
+.gate[open]{display:flex}
+.gate::backdrop{background:#08090B}
+.gate .gate-card{box-sizing:border-box;margin:auto;width:min(400px,100%);display:flex;flex-direction:column;gap:12px;padding:28px 24px;border:1px solid #252A34;border-radius:18px;background:#111318;text-align:left}
+.gate h1,.gate p{margin:0;text-align:center}
+.gate h1{font-size:26px}
+.gate .gate-brand{font-size:13px;font-weight:800;color:#9299A7}
+.gate .gate-brand span{color:#5B8DEF}
+.gate .gate-lead{color:#9299A7;font-size:14px}
+.gate .gate-tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.gate button{margin:0;min-height:44px;border:1px solid #252A34;border-radius:12px;background:transparent;color:#F4F5F7;font:600 14px/1.4 inherit;font-family:inherit;cursor:pointer}
+.gate button[aria-pressed=true]{border-color:#5B8DEF}
+.gate .gate-go{border-color:#5B8DEF;background:#5B8DEF;color:#08090B}
+.gate .gate-link{border:0;color:#5B8DEF}
+.gate label{display:flex;flex-direction:column;gap:6px;margin:0;font-size:13px;color:#9299A7}
+.gate input{box-sizing:border-box;width:100%;min-height:44px;margin:0;padding:8px 12px;border:1px solid #252A34;border-radius:12px;background:#08090B;color:#F4F5F7;font-size:16px}
+.gate .gate-msg{min-height:1.4em;font-size:13px;color:#9299A7}
+.gate .gate-msg.err{color:#ff7b81}
+.gate .gate-msg.ok{color:#5fd39a}

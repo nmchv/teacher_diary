@@ -6,8 +6,32 @@ const TYPES={'.js':'application/javascript','.css':'text/css','.html':'text/html
 
 let browser;
 /* Свежий профиль на каждую проверку. Внешние запросы блокируются. */
-async function open({before,ready=true,block,tour,api}={}){
- const ctx=await browser.newContext({timezoneId:'Europe/Moscow',acceptDownloads:true});
+/* Сессия «уже вошли»: без входа дневник не открывается. Облако в тестах недоступно, если не задано. */
+const signedIn=()=>{try{if(!localStorage.getItem('teacher-diary-cloud-session'))localStorage.setItem('teacher-diary-cloud-session',JSON.stringify({access_token:'t',refresh_token:'r',expires_at:4e9,user:{id:'test',email:'t@example.com',name:''}}))}catch(e){}};
+/* Имитация Supabase: у каждой почты свой id. */
+function fakeCloud(state={}){
+ Object.assign(state,{revision:0,payload:null,pushes:[],deleted:[],files:[],user:'',...state});
+ return async route=>{
+  const req=route.request(),p=new URL(req.url()).pathname;
+  const json=o=>route.fulfill({contentType:'application/json',headers:{'access-control-allow-origin':'*','access-control-allow-headers':'*','access-control-allow-methods':'*'},body:JSON.stringify(o)});
+  if(req.method()==='OPTIONS')return json({});
+  if(p.endsWith('/token')||p.endsWith('/signup')){const email=req.postDataJSON().email;state.user=email;return json({access_token:'t',refresh_token:'r',expires_in:3600,user:{id:email.split('@')[0],email}})}
+  if(p.endsWith('get_sync_status'))return json({revision:state.revision});
+  if(p.endsWith('export_backup'))return json({revision:state.revision,payload:state.payload});
+  if(p.endsWith('import_backup')){const b=req.postDataJSON();state.payload=b.p_payload;state.pushes.push({user:state.user,force:b.p_force,students:b.p_payload.D.students.length});return json({ok:true,revision:++state.revision})}
+  if(p.includes('/object/list'))return json(state.files.map(name=>({name})));
+  if(req.method()==='DELETE'){state.deleted.push(...req.postDataJSON().prefixes);return json([])}
+  return json({});
+ };
+}
+async function fillGate(page,email,register){
+ if(register)await page.click('#gate [data-mode=up]');
+ await page.fill('#gate [name=email]',email);
+ await page.fill('#gate [name=password]','password1');
+ await page.click('#gate .gate-go');
+}
+async function open({before,ready=true,block,tour,api,auth=true,cloud,url='',device}={}){
+ const ctx=await browser.newContext({...device,timezoneId:'Europe/Moscow',acceptDownloads:true});
  await ctx.route('**/*',route=>{
   const u=new URL(route.request().url());
   if(u.protocol==='data:'||u.protocol==='blob:')return route.continue();
@@ -18,6 +42,8 @@ async function open({before,ready=true,block,tour,api}={}){
  });
  /* внешние сервисы (прогноз и поиск городов) по умолчанию недоступны; тест может подставить свои ответы */
  if(api)await ctx.route(/open-meteo\.com/,api);
+ if(cloud)await ctx.route(/supabase\.co/,cloud);
+ if(auth)await ctx.addInitScript(signedIn);
  /* приветственный тур перекрывает страницу, поэтому в обычных проверках он «уже показан» */
  if(!tour)await ctx.addInitScript(()=>{try{localStorage.setItem('teacher-diary-tour','seen')}catch(e){}});
  if(before)await ctx.addInitScript(before);
@@ -25,7 +51,7 @@ async function open({before,ready=true,block,tour,api}={}){
  const errors=[],dialogs=[];
  page.on('pageerror',err=>errors.push(err.message));
  page.on('dialog',d=>{dialogs.push(d.message());d.accept().catch(()=>{})});
- await page.goto('http://app.test/');
+ await page.goto('http://app.test/'+url);
  if(ready)await page.waitForSelector('html[data-ready]');
  return {ctx,page,errors,dialogs};
 }
@@ -56,6 +82,69 @@ function makePdf(n){
  return Buffer.from(out,'latin1');
 }
 const tests={
+ async 'вход: без аккаунта дневник закрыт, Esc не помогает, регистрация открывает'(){
+  for(const url of ['','m/']){
+   const state={};
+   const {page,errors}=await open({auth:false,ready:false,url,cloud:fakeCloud(state)});
+   await page.waitForSelector('#gate[open]');
+   await page.keyboard.press('Escape');await page.keyboard.press('Escape');
+   await page.waitForTimeout(300);
+   assert.equal(await page.isVisible('#gate'),true);
+   await fillGate(page,'a@example.com',true);
+   await page.waitForSelector('#gate',{state:'detached'});
+   if(!url)await page.waitForSelector('html[data-ready]');
+   assert.equal(state.user,'a@example.com');
+   assert.deepEqual(errors,[]);
+  }
+ },
+ async 'вход: выход закрывает дневник, чужие записи другому аккаунту не уходят'(){
+  const state={};
+  const {page,errors}=await open({auth:false,ready:false,cloud:fakeCloud(state)});
+  await fillGate(page,'a@example.com');
+  await page.waitForSelector('html[data-ready]');
+  await demo(page);
+  await page.evaluate(async()=>{await cloudSync();await cloudSignOut()});
+  await page.waitForSelector('#gate[open]');
+  assert.equal(state.pushes.at(-1).user,'a@example.com');
+  const before=state.pushes.length;
+  Object.assign(state,{revision:0,payload:null}); /* у второго аккаунта облако пустое */
+  /* отказ: остаёмся на входе, записи первого на месте */
+  await fillGate(page,'b@example.com');
+  await page.click('dialog.ui-dialog button:has-text("Отмена")');
+  await page.waitForSelector('#gate .gate-msg.err');
+  assert.ok(await page.evaluate(()=>JSON.parse(localStorage.getItem(LS_KEY)).students.length>0));
+  /* согласие: записи удаляются из браузера, страница начинается заново */
+  await fillGate(page,'b@example.com');
+  await Promise.all([page.waitForEvent('load'),page.click('dialog.ui-dialog button[value=ok]')]);
+  await page.waitForSelector('html[data-ready]');
+  assert.equal(await page.evaluate(()=>D.students.length),0);
+  assert.equal(state.pushes.slice(before).some(p=>p.students>0),false);
+  assert.deepEqual(errors,[]);
+ },
+ async 'облако: телефон получает данные, отправляет правки и не меняет режим репетитора'(){
+  const state={revision:3};
+  state.payload=JSON.parse(fs.readFileSync(path.join(ROOT,'demo-data.json'),'utf8'));
+  state.payload.D.settings.tutorMode=true;
+  const {page,errors}=await open({ready:false,url:'m/',cloud:fakeCloud(state)});
+  await page.waitForFunction(()=>typeof D!=='undefined'&&D&&D.students.length>0&&cloudMeta().rev===3&&CLOUD.state==='idle');
+  assert.equal(await page.evaluate(()=>D.settings.tutorMode),true);
+  await page.evaluate(async()=>{save();await cloudSync()});
+  assert.equal(state.pushes.at(-1).force,false);
+  assert.equal(state.payload.D.settings.tutorMode,true);
+  assert.deepEqual(errors,[]);
+ },
+ async 'облако: восстановленная копия заменяет облачные данные и лишние файлы'(){
+  const state={revision:5,files:['old-file']};
+  const {page,errors}=await open({cloud:fakeCloud(state)});
+  await demo(page);
+  state.pushes.length=0;state.deleted.length=0;state.revision=9;
+  await page.evaluate(()=>{doRestore({files:[new File([JSON.stringify({app:'teacher-diary',version:3,D:{classes:[],students:[],lessons:[]},files:[]})],'b.json')],value:''})});
+  await page.click('dialog.ui-dialog button[value=ok]');
+  await page.waitForFunction(()=>cloudMeta().replace===0);
+  assert.deepEqual(state.pushes.at(-1),{user:'',force:true,students:0});
+  assert.deepEqual(state.deleted,['test/f/old-file']);
+  assert.deepEqual(errors,[]);
+ },
  async 'запуск: экран загрузки виден и затем исчезает'(){
   const {page,errors}=await open({ready:false});
   await page.waitForSelector('#boot-screen',{state:'attached'});

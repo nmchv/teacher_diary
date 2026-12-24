@@ -8,7 +8,7 @@ async function connectStorage(){
  if(typeof cloudInitEarly==='function')cloudInitEarly();
 }
 /* Место для входа в аккаунт: здесь же можно показать форму и дождаться пользователя. */
-async function signIn(){}
+async function signIn(){await authGate()}
 
 /* Внутри мобильной версии (?embed=раздел[&id=…]) — только режим учителя, без планирования уроков. */
 const EMBED=(function(){const q=new URLSearchParams(location.search);return q.has('embed')?{view:q.get('embed'),id:q.get('id')||''}:null})();
@@ -21,6 +21,11 @@ function loadDiary(){
  if(EMBED&&EMBED.view==='class'&&C(EMBED.id)){S.classId=EMBED.id;S.tab='lessons'}
  if(EMBED&&EMBED.view==='student'&&P(EMBED.id))S.studentId=EMBED.id;
  if(EMBED&&EMBED.view==='lesson'&&L(EMBED.id)&&C(L(EMBED.id).classId)){S.view='class';S.classId=L(EMBED.id).classId;S.tab='lessons'}
+}
+/* Новое устройство: сначала забираем записи из облака, но не держим экран дольше 8 секунд. */
+async function firstPull(){
+ if(EMBED||!cloudSession()||cloudHasLocalData()||!navigator.onLine)return;
+ await Promise.race([cloudSync(),new Promise(r=>setTimeout(r,8000))]);
 }
 function showDiary(){
  syncTutorHeader();
@@ -90,5 +95,6 @@ Boot.run([
  {text:'Подключаемся…',run:connectStorage},
  {text:'Проверяем вход…',run:signIn},
  {text:'Загружаем данные…',run:loadDiary},
+ {text:'Получаем данные из облака…',run:firstPull},
  {text:'Открываем дневник…',run:showDiary}
 ]).catch(showBootError);

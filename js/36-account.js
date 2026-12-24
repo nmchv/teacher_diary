@@ -181,7 +181,7 @@ function accAuthCard(){
   '<div id="acc-msg" class="acc-msg '+ACC.msgKind+'" role="status">'+e(ACC.msg)+'</div>'+
   '<button type="submit" class="primary" id="acc-go">'+(up?'Создать аккаунт':'Войти')+'</button>'+
   (up?'':'<button type="button" class="link" onclick="accForgot()">Забыли пароль?</button>')+
-  '</form><div class="muted small">Дневник работает и без входа. Вход нужен, чтобы данные сохранялись в облаке и были на всех устройствах.</div></div>';
+  '</form><div class="muted small">Данные сохраняются в этом браузере и в облаке, поэтому доступны на всех устройствах.</div></div>';
 }
 function accPasswordCard(){
  return '<div class="card acc-card"><h2>'+(CLOUD.recovery?'Задайте новый пароль':'Смена пароля')+'</h2><form onsubmit="accSavePw(event)" novalidate>'+
