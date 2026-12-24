@@ -1,11 +1,25 @@
 /* Service worker: дневник открывается без интернета.
    Оболочка приложения (HTML, CSS, JS) кладётся в кэш и обновляется при каждом заходе с сетью.
    Запросы к Supabase и к чужим сайтам не кэшируются — за данные отвечает js/35-cloud.js. */
-const CACHE='teacher-diary-shell-v1';
-const SHELL=['./','index.html','favicon.svg','demo-data.json'];
+const CACHE='teacher-diary-shell-v2';
+const SHELL=['./','index.html','m/','m/index.html','favicon.svg','demo-data.json'];
+/* Скрипты и стили берём из самих страниц (с теми же ?v=): при первом заходе они
+   грузятся раньше, чем service worker начинает перехватывать запросы. */
+async function assets(cache){
+ const list=new Set();
+ for(const page of ['index.html','m/index.html']){
+  const html=await (await fetch(page,{cache:'no-cache'})).text();
+  const base=new URL(page,self.registration.scope);
+  for(const m of html.matchAll(/(?:src|href)=["']([^"':]+\.(?:js|css)(?:\?v=\d+)?)["']|css:'([^']+)'/g)){
+   const url=new URL(m[1]||m[2],base);
+   if(url.origin===location.origin)list.add(url.href);
+  }
+ }
+ await cache.addAll([...list]);
+}
 
 self.addEventListener('install',ev=>{
- ev.waitUntil(caches.open(CACHE).then(c=>c.addAll(SHELL)).then(()=>self.skipWaiting()));
+ ev.waitUntil(caches.open(CACHE).then(c=>c.addAll(SHELL).then(()=>assets(c))).then(()=>self.skipWaiting()));
 });
 self.addEventListener('activate',ev=>{
  ev.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim()));
