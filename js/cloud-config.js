@@ -2,6 +2,6 @@
    их безопасно хранить в репозитории. Оставьте пустыми — тогда облако отключено, дневник работает как раньше.
    Где взять: Supabase → Project Settings → API. Подробности: supabase/README.md */
 window.TD_CLOUD={
- url:'',      // например: 'https://abcdefghijkl.supabase.co'
- anonKey:''   // ключ «anon public» (или «publishable»)
+ url:'https://lvfsfzqispsfwjldnwsu.supabase.co',
+ anonKey:'sb_publishable_X_CaDv8esndoUf1hMJenow_ZbC5z_PN'
 };
