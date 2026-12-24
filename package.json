@@ -1,0 +1,34 @@
+{
+  "name": "teacher-diary",
+  "version": "1.0.0",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "build:win": "electron-builder --win zip --x64"
+  },
+  "build": {
+    "appId": "com.teacherdiary.app",
+    "productName": "Дневник учителя",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "main.js",
+      "index.html",
+      "css/**/*",
+      "js/**/*",
+      "m/**/*",
+      "assets/**/*",
+      "public/**/*",
+      "favicon.svg",
+      "sw.js"
+    ],
+    "win": {
+      "target": "zip"
+    }
+  },
+  "devDependencies": {
+    "electron": "^33.0.0",
+    "electron-builder": "^25.0.0"
+  }
+}

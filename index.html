@@ -1,4 +1,4 @@
-<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Дневник учителя</title>
+<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Дневник учителя</title><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="m/icon-180.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <script>
 /* ?embed=раздел — полная версия внутри мобильной (m/): без шапки и боковой панели. */
 if(/[?&]embed=/.test(location.search))document.documentElement.classList.add('embed');
@@ -107,4 +107,9 @@ window.bootWatchdog=setTimeout(window.bootContacts,Math.max(0,5000-performance.n
 <script>if('serviceWorker' in navigator&&location.protocol.startsWith('http'))window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){})})</script>
 <nmchv-footer></nmchv-footer>
 <script defer src="/nmchv-footer.js?v=4"></script>
+<script>
+  window.TD_ANALYTICS_ENDPOINT = 'https://analytics.твой-домен.ru';
+  window.TD_ANALYTICS_DEBUG = false;
+</script>
+<script defer src="js/analytics.js?v=1"></script>
 </body></html>
