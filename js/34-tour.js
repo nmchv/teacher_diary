@@ -234,22 +234,3 @@ function tourAutoStart(){
   if(!tour&&D&&!tourSeen()&&!document.body.classList.contains('present-open')&&!document.querySelector('dialog[open]'))startTour();
  },1200);
 }
-
-/* ===== ВРЕМЕННО: кнопка «Запустить дневник» на главной =====
-   Под экраном загрузки подставляет демонстрационные данные и сразу запускает рассказ ассистента.
-   Когда функция станет не нужна, удаляется целиком: этот блок и кнопка в homePage()
-   (js/11-home-schedule.js, ищите launchDiary и data-home-launch). */
-async function launchDiary(){
- if(tour)return;
- if(D.classes.length||D.students.length||D.lessons.length){
-  if(!await uiConfirm('Демонстрационные данные заменят все ваши текущие данные. Продолжить? Если они вам нужны, сначала сделайте резервную копию.'))return;
- }
- try{
-  await Boot.show([
-   {text:'Запускаем дневник…',run:()=>{}},
-   {text:'Загружаем демонстрационные данные…',run:restoreDemoData},
-   {text:'Готовим экскурсию…',run:()=>{S.view='home';render()}}
-  ]);
- }catch(err){console.warn(err);uiAlert('Не удалось загрузить демонстрационные данные. Ваши данные не изменены.');return}
- startTour();
-}

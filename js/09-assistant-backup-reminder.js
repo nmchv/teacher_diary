@@ -83,7 +83,7 @@ function pickTip(){
 function assistantSpeak(forcedText,forcedKind){
  let a=assistantSettings();
  clearTimeout(assistantThanksTimer);
- if(a.peeked){a.peeked=false;save()}
+ if(a.peeked){a.peeked=false;cloudQuietSave()}
  let picked=forcedText?{text:forcedText,kind:forcedKind||'tip'}:pickTip();
  let text=picked.text,kind=picked.kind;
  let ch=ASSISTANT_CHARACTERS[a.character]||ASSISTANT_CHARACTERS.dog;
@@ -96,7 +96,7 @@ function assistantSpeak(forcedText,forcedKind){
   '<div class="abtn-row"><button onclick="assistantPeek()">'+icon('eyeoff')+'Спрятать частично</button><button onclick="assistantHide()">Отключить</button><button onclick="assistantShowSettings()">'+icon('settings')+'</button></div></div>'+
   '<div class="assistant-char talk" id="assistant-char" title="Нажмите за советом" onclick="assistantPoke()">'+ch.emoji+'</div>';
  makeAssistantDraggable();
- a.lastTipAt=toISO(appNow());save();
+ a.lastTipAt=toISO(appNow());cloudQuietSave();
 }
 function assistantMotivate(){assistantSpeak(assistantPickFrom(ASSISTANT_MOTIVATION),'motivation')}
 /* Частые клики по персонажу: после пятого за восемь секунд он просит не торопиться */

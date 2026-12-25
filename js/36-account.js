@@ -1,5 +1,5 @@
 /* ===================== ЛИЧНЫЙ КАБИНЕТ ===================== */
-const ACC={mode:'in',busy:false,msg:'',msgKind:'',days:90,loading:false,loadedAt:0,pwOpen:false};
+const ACC={mode:'in',busy:false,msg:'',msgKind:'',days:30,loading:false,loadedAt:0,more:false};
 function accFmtDur(sec){
  sec=Math.round(Number(sec)||0);
  let h=Math.floor(sec/3600),m=Math.round(sec%3600/60);
@@ -73,53 +73,53 @@ function accHeatmap(daily){
  return '<div class="hm"><div class="hm-months" style="grid-template-columns:repeat('+weeks+',16px)">'+months+'</div><div class="hm-grid">'+cols+'</div>'+
   '<div class="hm-legend"><span>меньше</span><i class="hm-0"></i><i class="hm-1"></i><i class="hm-2"></i><i class="hm-3"></i><i class="hm-4"></i><span>больше</span></div></div>';
 }
-function accTile(value,label,ic,tone){return '<div class="acc-tile acc-t-'+(tone||'a')+'"><span class="acc-tile-ic">'+icon(ic||'stats')+'</span><div class="acc-tile-v">'+value+'</div><div class="acc-tile-l">'+label+'</div></div>'}
+function accFact(value,label){return '<div class="acc-fact"><b>'+value+'</b><span>'+label+'</span></div>'}
 function accStatsHtml(){
  let s=CLOUD.stats;
  if(!s)return '<div class="card acc-card acc-skel"><div class="muted">'+(ACC.loading?'Загружаем статистику…':(navigator.onLine?'Статистика пока не загрузилась.':'Статистика появится, когда вернётся интернет.'))+'</div></div>';
- let per=accPeriod(s);
- let streak=Number(s.streakCurrent)||0,avg=per.days?per.seconds/per.days:0;
- return '<div class="acc-tiles">'+
-   accTile(per.days,accPlural(per.days,'активный день','активных дня','активных дней')+' за период','calendar','a')+
-   accTile(accFmtDur(per.seconds),'в дневнике'+(per.days?' · в среднем '+accFmtDur(avg)+' в день':''),'clock','b')+
-   accTile(per.sessions,accPlural(per.sessions,'заход','захода','заходов')+' за период','door','c')+
-   accTile(streak+' '+accPlural(streak,'день','дня','дней'),'подряд сейчас · рекорд '+(s.streakBest||0),'star','d')+
-  '</div>'+
-  '<div class="card acc-card"><div class="acc-head"><h2>Активность по дням</h2><div class="acc-seg" role="group" aria-label="Период">'+
+ let per=accPeriod(s),streak=Number(s.streakCurrent)||0;
+ return '<div class="card acc-card"><div class="acc-head"><h2>Активность</h2><div class="acc-seg" role="group" aria-label="Период">'+
    [30,90,365].map(n=>'<button type="button" class="'+(ACC.days===n?'on':'')+'" onclick="accSetDays('+n+')">'+(n===365?'Год':n+' дней')+'</button>').join('')+
-  '</div></div>'+accChart(s.daily,ACC.days)+'</div>'+
+  '</div></div><div class="acc-facts">'+
+   accFact(per.days,accPlural(per.days,'активный день','активных дня','активных дней'))+
+   accFact(accFmtDur(per.seconds),'в дневнике')+
+   accFact(per.sessions,accPlural(per.sessions,'заход','захода','заходов'))+
+   accFact(streak,accPlural(streak,'день','дня','дней')+' подряд')+
+  '</div>'+accChart(s.daily,ACC.days)+'</div>'+
+  '<details class="card collapsible"'+(ACC.more?' open':'')+' ontoggle="ACC.more=this.open"><summary><h2>Подробнее<span class="sc-sub">календарь, облако и устройства</span></h2></summary><div class="cbody">'+
   '<div class="acc-cols">'+
-   '<div class="card acc-card"><div class="acc-head"><h2>Календарь заходов</h2><span class="muted small">последние полгода</span></div>'+accHeatmap(s.daily)+'</div>'+
-   '<div class="card acc-card"><h2>Всего за всё время</h2><dl class="acc-dl">'+
+   '<div><h3>Календарь заходов</h3>'+accHeatmap(s.daily)+'</div>'+
+   '<div><h3>Всего за всё время</h3><dl class="acc-dl">'+
     '<dt>Аккаунт создан</dt><dd>'+accFmtDay(s.memberSince)+'</dd>'+
     '<dt>Первый заход</dt><dd>'+accFmtDay(s.firstActiveDay)+'</dd>'+
     '<dt>Последний заход</dt><dd>'+accFmtDateTime(s.lastActiveAt)+'</dd>'+
     '<dt>Активных дней</dt><dd>'+(s.activeDaysTotal||0)+'</dd>'+
+    '<dt>Лучшая серия</dt><dd>'+(s.streakBest||0)+'</dd>'+
     '<dt>Заходов</dt><dd>'+(s.sessionsTotal||0)+'</dd>'+
     '<dt>Время в дневнике</dt><dd>'+accFmtDur(s.secondsTotal)+'</dd></dl></div>'+
-  '</div>'+
-  '<div class="acc-cols">'+accCloudCard(s.cloud)+accDevicesCard(s.devices)+'</div>';
+   accCloudCard(s.cloud)+accDevicesCard(s.devices)+
+  '</div></div></details>';
 }
 function accCloudCard(c){
  c=c||{};
  let L=typeof D!=='undefined'&&D?{classes:D.classes.filter(x=>x.type!=='club').length,clubs:D.classes.filter(x=>x.type==='club').length,students:D.students.length,lessons:D.lessons.length,materials:(D.materials||[]).length}:{};
  let row=(name,loc,cl)=>'<tr><td>'+name+'</td><td>'+(loc===undefined?'—':loc)+'</td><td>'+(cl||0)+'</td></tr>';
- return '<div class="card acc-card"><h2>Браузер и облако</h2><table class="acc-cmp"><thead><tr><th></th><th>Здесь</th><th>В облаке</th></tr></thead><tbody>'+
+ return '<div><h3>Браузер и облако</h3><table class="acc-cmp"><thead><tr><th></th><th>Здесь</th><th>В облаке</th></tr></thead><tbody>'+
   row('Классы',L.classes,c.classes)+row('Кружки',L.clubs,c.clubs)+row('Ученики',L.students,c.students)+row('Уроки',L.lessons,c.lessons)+row('Материалы',L.materials,c.materials)+
   '</tbody></table><div class="muted small">Файлы в облаке: '+accFmtBytes(c.filesBytes)+' · версия данных №'+(c.revision||0)+'. Небольшие расхождения в уроках нормальны: в облаке не считаются отменённые.</div></div>';
 }
 function accDevicesCard(list){
  list=list||[];
  let me=cloudDeviceId();
- return '<div class="card acc-card"><h2>Устройства</h2>'+(list.length?'<ul class="acc-devices">'+list.map(d=>
+ return '<div><h3>Устройства</h3>'+(list.length?'<ul class="acc-devices">'+list.map(d=>
   '<li><b>'+e(d.label||'Устройство')+(d.id===me?' <span class="acc-me">это устройство</span>':'')+'</b><span>последний раз '+accFmtDateTime(d.lastSeen)+'</span></li>').join('')+'</ul>':'<div class="muted">Пока ни одного.</div>')+'</div>';
 }
 
 function accLocalCard(){
  let a=actLoad(),days=Object.keys(a.days),sec=0,ses=0;
  days.forEach(k=>{sec+=a.days[k].seconds||0;ses+=a.days[k].sessions||0});
- return '<div class="card acc-card"><h2>На этом устройстве</h2><div class="acc-tiles acc-tiles-sm">'+
-  accTile(days.length,accPlural(days.length,'день','дня','дней')+' с заходами','calendar','a')+accTile(accFmtDur(sec),'времени в дневнике','clock','b')+accTile(ses,accPlural(ses,'заход','захода','заходов'),'door','c')+
+ return '<div class="card acc-card"><h2>На этом устройстве</h2><div class="acc-facts">'+
+  accFact(days.length,accPlural(days.length,'день','дня','дней')+' с заходами')+accFact(accFmtDur(sec),'времени в дневнике')+accFact(ses,accPlural(ses,'заход','захода','заходов'))+
   '</div><div class="muted small">После входа в аккаунт статистика будет собираться со всех ваших устройств.</div></div>';
 }
 
@@ -135,9 +135,14 @@ function accRefreshStatus(){let el=document.getElementById('acc-status');if(el)e
 
 /* ---------- вкладки «Профиль» и «Данные» ---------- */
 const ACC_TABS=[['overview','Обзор'],['profile','Профиль'],['data','Данные']];
+function accTab(){
+ const t=S.accTab||'overview';
+ return t==='admin'&&!isSuperAdmin()?'overview':t;
+}
 function accTabsHtml(){
- let tab=S.accTab||'overview';
- return '<div class="tabs acc-tabs" role="tablist">'+ACC_TABS.map(t=>'<button type="button" role="tab" aria-selected="'+(tab===t[0])+'" class="'+(tab===t[0]?'active':'')+'" onclick="accSetTab(\''+t[0]+'\')">'+t[1]+'</button>').join('')+'</div>';
+ let tab=accTab();
+ const tabs=isSuperAdmin()?ACC_TABS.concat([['admin','Админ']]):ACC_TABS;
+ return '<div class="tabs acc-tabs" role="tablist">'+tabs.map(t=>'<button type="button" role="tab" aria-selected="'+(tab===t[0])+'" class="'+(tab===t[0]?'active':'')+'" onclick="accSetTab(\''+t[0]+'\')">'+t[1]+'</button>').join('')+'</div>';
 }
 function accSetTab(t){S.accTab=t;render()}
 /* [ключ, подпись, тип, подсказка]; ФИО и школа лежат в общих настройках, остальное — в settings.profile */
@@ -263,21 +268,19 @@ function accountPage(){
   '<li>'+icon('stats')+'<div><b>Ваша статистика</b><span>Сколько дней вы в дневнике, календарь заходов.</span></div></li>'+
   '<li>'+icon('download')+'<div><b>Резервные копии остаются</b><span>Файл с копией можно скачать в любой момент, как раньше.</span></div></li></ul></div>'+accAuthCard()+'</div>'+accLocalCard()+'</div>';
  if(!CLOUD.stats&&!ACC.loading)setTimeout(()=>accLoadStats(),0);
- let name=D.settings.teacherName||u.name,tab=S.accTab||'overview';
- let ini=(name||u.email||'?').trim().charAt(0).toUpperCase();
- let body=tab==='profile'?accProfileHtml():tab==='data'?accDataHtml():
+ setTimeout(adminCheck,0);
+ if(CLOUD.recovery)setTimeout(accPasswordDialog,0);
+ let name=D.settings.teacherName||u.name,tab=accTab();
+ let body=tab==='profile'?accProfileHtml():tab==='data'?accDataHtml():tab==='admin'?adminTabHtml():
   '<div class="card acc-card" id="acc-status">'+accStatusHtml()+'</div>'+
   '<div id="acc-stats">'+accStatsHtml()+'</div>'+
   '<div class="card acc-card"><h2>Аккаунт</h2><div class="acc-actions">'+
-   '<button type="button" onclick="accTogglePw()">Сменить пароль</button>'+
+   '<button type="button" onclick="accPasswordDialog()">Сменить пароль</button>'+
    '<button type="button" class="danger" onclick="accDeleteAccount()">Удалить аккаунт</button></div>'+
    '<div class="muted small">Данные в этом браузере при этом не удаляются.</div></div>';
- return '<div class="acc"><div class="acc-hero"><div class="acc-avatar" aria-hidden="true">'+e(ini)+'</div>'+
-  '<div class="acc-hero-main"><h1>'+e(name||'Личный кабинет')+'</h1><div class="acc-hero-sub">'+e(u.email||'')+'</div></div>'+
-  '<button type="button" class="acc-hero-btn" onclick="accSignOut()">'+icon('door')+'Выйти</button></div>'+
-  accTabsHtml()+
-  (CLOUD.recovery||ACC.pwOpen?accPasswordCard():'')+
-  body+'</div>';
+ return '<div class="acc"><div class="top"><div><h1>Личный кабинет</h1><div class="muted">'+e(name?name+' · ':'')+e(u.email||'')+'</div></div>'+
+  '<div class="toolbar"><button type="button" onclick="accSignOut()">'+icon('door')+'Выйти</button></div></div>'+
+  accTabsHtml()+body+'</div>';
 }
 function accAuthCard(){
  let up=ACC.mode==='up';
@@ -293,13 +296,6 @@ function accAuthCard(){
   (up?'':'<button type="button" class="link" onclick="accForgot()">Забыли пароль?</button>')+
   '</form><div class="muted small">Данные сохраняются в этом браузере и в облаке, поэтому доступны на всех устройствах.</div></div>';
 }
-function accPasswordCard(){
- return '<div class="card acc-card"><h2>'+(CLOUD.recovery?'Задайте новый пароль':'Смена пароля')+'</h2><form onsubmit="accSavePw(event)" novalidate>'+
-  '<label>Новый пароль (от 8 символов)<input id="acc-newpass" type="password" autocomplete="new-password" minlength="8" required></label>'+
-  '<div id="acc-msg" class="acc-msg '+ACC.msgKind+'" role="status">'+e(ACC.msg)+'</div>'+
-  '<button type="submit" class="primary">Сохранить пароль</button></form></div>';
-}
-
 /* ---------- действия ---------- */
 function accSay(msg,kind){
  ACC.msg=msg||'';ACC.msgKind=kind||'';
@@ -331,13 +327,29 @@ async function accForgot(){
  try{await cloudRecover(email);accSay('Если такая почта есть, мы отправили на неё ссылку для нового пароля.','ok')}
  catch(err){accSay(err instanceof CloudOffline?'Нет связи с сервером.':err.message,'err')}
 }
-function accTogglePw(){ACC.pwOpen=!ACC.pwOpen;ACC.msg='';render()}
-async function accSavePw(ev){
- ev.preventDefault();
- let p=document.getElementById('acc-newpass').value||'';
- if(p.length<8)return accSay('Пароль — не меньше 8 символов.','err');
- try{await cloudSetPassword(p);CLOUD.recovery=false;ACC.pwOpen=false;ACC.msg='';render();uiAlert('Пароль изменён.')}
- catch(err){accSay(err instanceof CloudOffline?'Нет связи с сервером.':err.message,'err')}
+/* Новый пароль задаётся в отдельном окне: его можно закрыть кнопкой «Отмена» или Esc. */
+function accPasswordDialog(){
+ if(document.getElementById('pw-dialog'))return;
+ const box=document.createElement('dialog');
+ box.id='pw-dialog';box.className='ui-dialog';box.setAttribute('aria-labelledby','pw-title');
+ const field=(name,label)=>'<label class="pw-field">'+label+'<input name="'+name+'" type="password" autocomplete="new-password" required></label>';
+ box.innerHTML='<form novalidate><h2 id="pw-title">'+(CLOUD.recovery?'Задайте новый пароль':'Смена пароля')+'</h2>'+
+  field('pass','Новый пароль (от 8 символов)')+field('again','Повторите пароль')+
+  '<p class="pw-msg" role="status"></p><div class="ui-dialog-actions"><button type="button" data-cancel>Отмена</button><button type="submit" class="primary">Сохранить</button></div></form>';
+ const form=box.querySelector('form'),msg=box.querySelector('.pw-msg'),go=form.querySelector('[type=submit]');
+ box.querySelector('[data-cancel]').addEventListener('click',()=>box.close());
+ box.addEventListener('close',()=>{CLOUD.recovery=false;box.remove()});
+ form.addEventListener('submit',async ev=>{
+  ev.preventDefault();
+  const p=form.elements.pass.value;
+  if(p.length<8){msg.textContent='Пароль — не меньше 8 символов.';return}
+  if(p!==form.elements.again.value){msg.textContent='Пароли не совпадают.';return}
+  go.disabled=true;msg.textContent='';
+  try{await cloudSetPassword(p);box.close();uiAlert('Пароль изменён.')}
+  catch(err){msg.textContent=err instanceof CloudOffline?'Нет связи с сервером.':err.message;go.disabled=false}
+ });
+ document.body.appendChild(box);
+ box.showModal();
 }
 async function accSignOut(){
  if(CLOUD.state==='wait'||cloudMeta().dirty){

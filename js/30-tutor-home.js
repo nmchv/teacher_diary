@@ -56,6 +56,7 @@ function tutorHomePage(){
   let hello=h<5?'Доброй ночи':h<12?'Доброе утро':h<18?'Добрый день':'Добрый вечер';
   return '<div class="top"><div><h1>'+hello+(name?', '+e(name):'')+'</h1><div class="muted">'+fmtClockDate(appNow())+'</div></div>'+
     '<div class="toolbar"><button onclick="openTutorHomeConfig()">'+icon('settings')+'Настроить главную</button>'+addBtn('openNewLesson()','Новый урок','primary')+'</div></div>'+
+    noticesHtml()+
     backupReminderBanner()+
     (D.settings.tutorHomeWidgets||[]).filter(w=>w.visible&&TUTOR_HOME_WIDGETS[w.key]).map(w=>TUTOR_HOME_WIDGETS[w.key].render()).join('');
 }

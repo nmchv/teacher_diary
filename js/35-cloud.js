@@ -14,7 +14,9 @@ const CLOUD_BUCKET='user-files';
 /* state: off — облако не настроено; out — не вошли; idle — всё отправлено; wait — есть неотправленное;
    sync — идёт обмен; offline — нет сети; conflict — нужно решение; error — сбой */
 const CLOUD={state:CLOUD_ON?'out':'off',error:'',lastSync:null,pendingPull:false,applying:false,recovery:false,stats:null};
-let _cloudTimer=null,_cloudBusy=false;
+let _cloudTimer=null,_cloudBusy=false,_cloudAgain=false;
+/* Свои правки уходят через CLOUD_PUSH_DELAY после сохранения, чужие проверяются раз в CLOUD_POLL_MS. */
+const CLOUD_PUSH_DELAY=800,CLOUD_POLL_MS=5000;
 
 function cloudLsGet(key){try{return JSON.parse(localStorage.getItem(key))}catch(err){return null}}
 function cloudLsSet(key,val){try{localStorage.setItem(key,JSON.stringify(val));return true}catch(err){return false}}
@@ -208,8 +210,13 @@ function cloudMarkDirty(){
  cloudSetMeta({dirty:true,seq:(m.seq||0)+1});
  if(CLOUD_ON&&cloudSession()){
   if(CLOUD.state!=='conflict')cloudSetState(navigator.onLine?'wait':'offline');
-  cloudSchedule(4000);
+  cloudSchedule(CLOUD_PUSH_DELAY);
  }
+}
+/* Служебные отметки (когда ассистент давал совет) — не повод отправлять весь дневник заново. */
+function cloudQuietSave(){
+ const was=CLOUD.applying;CLOUD.applying=true;
+ try{save()}finally{CLOUD.applying=was}
 }
 function cloudSchedule(ms){clearTimeout(_cloudTimer);_cloudTimer=setTimeout(()=>cloudSync(),ms)}
 
@@ -228,7 +235,8 @@ function cloudSyncLocked(fn){
 }
 async function cloudSync(opts){
  opts=opts||{};
- if(!CLOUD_ON||!cloudSession()||_cloudBusy)return;
+ if(!CLOUD_ON||!cloudSession())return;
+ if(_cloudBusy){_cloudAgain=true;return}
  if(!navigator.onLine){cloudSetState('offline');return}
  _cloudBusy=true;clearTimeout(_cloudTimer);
  if(CLOUD.state!=='conflict'||opts.resolve)cloudSetState('sync');
@@ -240,7 +248,34 @@ async function cloudSync(opts){
   else if(err instanceof CloudAuthError&&(err.code==='session_expired'||err.code==='no_session'))cloudSetState('out');
   else{console.warn('Синхронизация:',err);cloudSetState('error',err&&err.message||'сбой')}
  }finally{_cloudBusy=false}
- if(CLOUD.pendingPull)cloudSchedule(15000);
+ /* пока шёл обмен, сохранили что-то ещё — отправляем следом */
+ const again=_cloudAgain;_cloudAgain=false;
+ if(CLOUD.pendingPull)cloudSchedule(3000);
+ else if((again||cloudMeta().dirty)&&(CLOUD.state==='idle'||CLOUD.state==='wait'))cloudSchedule(CLOUD_PUSH_DELAY);
+}
+/* Открыта форма или набирается текст: чужие данные сейчас подставлять нельзя, пропадёт набранное. */
+function cloudUiBusy(){
+ /* раздел, открытый в рамке мобильной версии: там тоже может быть набранный текст */
+ const frame=document.querySelector('iframe.frame');
+ try{if(frame&&frame.contentWindow.cloudUiBusy&&frame.contentWindow.cloudUiBusy())return true}catch(err){}
+ if(typeof S!=='undefined'&&S.lessonModal&&S.lessonModal.mode==='edit')return true;
+ if(['modal','present'].some(id=>{const n=document.getElementById(id);return !!(n&&n.firstElementChild)}))return true;
+ if(document.body.classList.contains('tour-open')||document.querySelector('dialog.ui-dialog[open]'))return true;
+ const a=document.activeElement;
+ if(!a)return false;
+ if(a.isContentEditable)return true;
+ return a.matches('textarea,input:not([type=checkbox]):not([type=radio]):not([type=button]):not([type=file])')&&a.value!==a.defaultValue;
+}
+/* Лёгкая проверка «не появилось ли новое на другом устройстве»: один маленький запрос. */
+async function cloudPoll(){
+ if(!cloudSession()||!navigator.onLine||document.visibilityState!=='visible'||_cloudBusy||CLOUD.state==='conflict')return;
+ const m=cloudMeta(),user=cloudUser();
+ if(m.dirty||m.replace||m.uid!==user.id){cloudSync();return}
+ try{
+  const st=await cloudRpc('get_sync_status');
+  if((Number(st.revision)||0)>(cloudMeta().rev||0)){if(!cloudUiBusy())cloudSync()}
+  else if(CLOUD.state==='offline'||CLOUD.state==='error')cloudSetState('idle');
+ }catch(err){if(err instanceof CloudOffline)cloudSetState('offline')}
 }
 async function cloudSyncInner(opts){
  let user=cloudUser(),st=await cloudRpc('get_sync_status'),remote=Number(st.revision)||0;
@@ -260,7 +295,7 @@ async function cloudSyncInner(opts){
  }else if(m.dirty||opts.force)action='push';
  if(action==='wait'){cloudSetState('conflict');return}
  if(action==='pull'){
-  if(S.lessonModal&&S.lessonModal.mode==='edit'){CLOUD.pendingPull=true;cloudSetState('wait');return}
+  if(!opts.resolve&&cloudUiBusy()){CLOUD.pendingPull=true;cloudSetState('wait');return}
   CLOUD.pendingPull=false;
   await cloudPull();
  }else if(action==='push'||action==='force'){
@@ -297,10 +332,13 @@ async function cloudPush(force){
  if(res.skipped&&res.skipped.lessons)console.warn('Облако пропустило уроков:',res.skipped.lessons);
 }
 async function cloudPull(){
+ const seq=cloudMeta().seq||0;
  let user=cloudUser(),res=await cloudRpc('export_backup');
  if(cloudMeta().replace){cloudSchedule(300);return} /* копию восстановили, пока шёл запрос */
  if(!res||!res.payload){cloudSetMeta({uid:user.id,rev:res?res.revision:0,dirty:false});return}
  await new Promise(resolve=>uiWhenIdle(resolve));
+ /* пока ждали ответ, здесь что-то сохранили: не затираем, следующий обмен разберётся */
+ if((cloudMeta().seq||0)!==seq){cloudSchedule(300);return}
  CLOUD.applying=true;
  try{
   let view=S.view,cls=S.classId,stu=S.studentId;
@@ -316,6 +354,8 @@ async function cloudPull(){
  }finally{CLOUD.applying=false}
  cloudSetMeta({uid:user.id,rev:res.revision,dirty:false});
  if(typeof initWeather==='function')try{initWeather()}catch(err){}
+ /* в мобильной версии раздел в рамке не перерисовываем: рамка загрузилась бы заново */
+ if(typeof wantMobile==='function'&&(route[0]==='section'||route[0]==='full'))return;
  render();
 }
 
@@ -436,15 +476,24 @@ function cloudStart(){
  if(typeof g==='function'&&!g._cloud){
   window.save=function(){let r=g.apply(this,arguments);if(r!==false)cloudMarkDirty();return r};window.save._cloud=true;
  }
- /* правки из другой вкладки или мобильной версии (там облака нет) */
- window.addEventListener('storage',ev=>{if(ev.key===LS_KEY&&ev.newValue)cloudMarkDirty()});
+ /* Другая вкладка сохранила свои правки: отметку «не отправлено» она ставит сама.
+    Здесь только помогаем отправить — иначе вкладки по кругу пересылали бы полученное из облака. */
+ window.addEventListener('storage',ev=>{if(ev.key===LS_KEY&&ev.newValue&&cloudSession()&&cloudMeta().dirty)cloudSchedule(1500)});
  actStart();
  if(!CLOUD_ON)return;
+ if(typeof noticeStart==='function')noticeStart();
+ if(typeof adminCheck==='function')adminCheck();
  window.addEventListener('online',()=>{cloudSetState(cloudSession()?'sync':'out');cloudSchedule(300)});
  window.addEventListener('offline',()=>{if(cloudSession())cloudSetState('offline')});
- document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&cloudSession())cloudSchedule(1500)});
+ /* вернулись на вкладку — сразу берём новое; свернули (телефон, переключение) — сразу отправляем своё */
+ document.addEventListener('visibilitychange',()=>{
+  if(!cloudSession())return;
+  if(document.visibilityState==='visible')cloudSchedule(300);
+  else if(cloudMeta().dirty)cloudSync();
+ });
+ window.addEventListener('pagehide',()=>{if(cloudSession()&&cloudMeta().dirty)cloudSync()});
+ if(typeof EMBED==='undefined'||!EMBED)setInterval(cloudPoll,CLOUD_POLL_MS);
  setInterval(()=>{if(cloudSession()&&document.visibilityState==='visible')cloudSync({force:false})},120000);
- /* вовремя отправить то, что накопилось, когда вкладку закрывают */
  if(cloudSession()){
   cloudSetState(cloudMeta().dirty?(navigator.onLine?'wait':'offline'):(navigator.onLine?'idle':'offline'));
   cloudSchedule(800);

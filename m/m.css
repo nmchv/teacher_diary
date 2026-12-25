@@ -108,3 +108,8 @@ body.framed main{max-width:none;padding:0}
 /* строки-кнопки и дни недели — не «пилюли» */
 .week-days button{border-radius:12px}
 button.person,button.lesson{border-radius:12px}
+/* уведомления администратора */
+#notices .notice-card{display:flex;flex-wrap:wrap;align-items:flex-start;gap:10px;border-color:var(--accent)}
+.notice-ic{color:var(--accent)}
+.notice-main{flex:1;min-width:180px;overflow-wrap:anywhere}
+.notice-main p{margin:4px 0;white-space:pre-line}

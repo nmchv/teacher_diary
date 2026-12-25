@@ -11,3 +11,7 @@
 .ui-dialog-actions button{min-width:130px;min-height:40px;margin:0}
 @keyframes ui-dialog-in{from{opacity:0;transform:translateY(8px) scale(.97)}}
 @media (prefers-reduced-motion:reduce){.ui-dialog[open]{animation:none}}
+.ui-dialog h2{margin:0;font-size:1.05rem}
+.ui-dialog .pw-field{display:flex;flex-direction:column;gap:5px;width:100%;margin:0;text-align:left;font-size:13px}
+.ui-dialog .pw-field input{width:100%;margin:0}
+.ui-dialog .pw-msg{margin:0;min-height:1.2em;font-size:13px;color:var(--color-bad,#e5484d)}

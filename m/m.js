@@ -148,7 +148,7 @@ function dayScreen(date){
   title:date===today?'Сегодня':DAY_FULL[dayIndexOfDate(date)],
   sub:DAY_FULL[dayIndexOfDate(date)]+', '+fmtDate(date),
   action:date===today?'':'<button class="small-btn" onclick="go(\'day/'+today+'\',true)">Сегодня</button>',
-  body:strip+rows+
+  body:noticesHtml()+strip+rows+
    (other.length?'<h3>Кружки и вне сетки</h3>'+other.map(l=>lessonCard(l,'<b>'+e(l.startTime||'—')+'</b><span>'+e(l.endTime||'')+'</span>')).join(''):'')+
    (meetings.length?'<h3>Совещания</h3>'+meetings.map(m=>'<div class="card">'+(m.time?'<b>'+e(m.time)+'</b> ':'')+e(m.title)+(m.location?'<div class="muted">'+e(m.location)+'</div>':'')+'</div>').join(''):'')+
    '<button class="wide primary" onclick="newLesson(\''+date+'\')">'+icon('plus')+'Новый урок</button>'
@@ -502,7 +502,7 @@ function moreScreen(){
    '<input id="restore-input" type="file" accept=".json,application/json" hidden onchange="doRestore(this)">'+
    '<p class="muted hint">'+(last?'Последняя копия: '+fmtDate(last):'Копия ещё не создавалась.')+'</p></div>'+
   '<div class="card"><h2>На главный экран</h2><p class="muted">iPhone: «Поделиться» → «На экран „Домой“». Android: меню браузера → «Добавить на главный экран». На iPhone у такого значка своё хранилище, отдельное от Safari: выберите что-то одно.</p></div>'+
-  '<div class="card"><button class="wide" onclick="toggleTheme()">Сменить тему: светлая / тёмная</button><a class="wide btn" href="../?full=1">Открыть полную версию</a></div>'};
+  '<div class="card"><button class="wide" onclick="toggleTheme()">Сменить тему: светлая / тёмная</button><button class="wide" onclick="toggleSnow()">Снег: включить / выключить</button><a class="wide btn" href="../?full=1">Открыть полную версию</a></div>'};
 }
 function toggleTheme(){
  const dark=document.documentElement.classList.toggle('dark');

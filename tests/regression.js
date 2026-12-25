@@ -489,37 +489,6 @@ const tests={
   assert.equal(await page.evaluate(()=>S.tutorMode),true);
   assert.deepEqual(errors,[]);
  },
- async 'кнопка «Запустить дневник»: левее «Настроить главную», экран загрузки, демо-данные и сразу тур'(){
-  const {page,errors}=await open();
-  const names=await page.evaluate(()=>[...document.querySelectorAll('.main .top .toolbar button')].map(b=>b.textContent.trim()));
-  assert.deepEqual(names.slice(0,2),['Запустить дневник','Настроить главную']);
-  assert.equal(await page.evaluate(()=>D.classes.length),0);
-  await page.click('[data-home-launch]');
-  await page.waitForSelector('.boot-screen');
-  await page.waitForSelector('#tour',{timeout:8000});
-  await page.waitForFunction(()=>!document.querySelector('.boot-screen'));
-  const r=await page.evaluate(()=>({classes:D.classes.length,lessons:D.lessons.length,view:S.view,
-   titles:tour.steps.map(x=>x.title),backup:tour.steps.find(x=>x.view==='backup').text,inert:!!document.querySelector('#app').inert}));
-  assert.ok(r.classes>0&&r.lessons>0,'демо-данные не загрузились');
-  assert.equal(r.view,'home');
-  assert.equal(r.inert,false);
-  assert.match(r.backup,/Очистить всё/);
-  assert.match(r.backup,/демонстрационные данные/);
-  assert.ok(r.titles.indexOf('Резервная копия')>r.titles.indexOf('Работа')&&r.titles.indexOf('Резервная копия')<r.titles.indexOf('Настройки'),'шаг про копию не на своём месте');
-  assert.deepEqual(errors,[]);
- },
- async 'кнопка «Запустить дневник»: при своих данных спрашивает и по отказу ничего не меняет'(){
-  const before=()=>localStorage.setItem('teacherDiaryV3',JSON.stringify({version:3,classes:[{id:'c1',name:'5А',type:'class'}]}));
-  const {page,errors}=await open({before});
-  await page.click('[data-home-launch]');
-  await page.waitForSelector('dialog.ui-dialog[open]');
-  await page.keyboard.press('Escape');
-  await page.waitForTimeout(500);
-  assert.equal(await page.locator('.boot-screen').count(),0);
-  assert.equal(await page.locator('#tour').count(),0);
-  assert.equal(await page.evaluate(()=>D.classes.length),1);
-  assert.deepEqual(errors,[]);
- },
  async 'город для погоды: поиск по слову, выбор из подсказок и погода по координатам найденного места'(){
   const seen={geo:[],forecast:[]};
   const api=route=>{
@@ -683,7 +652,7 @@ const tests={
   await page.evaluate(()=>goto('account'));
   const w=await page.evaluate(()=>[document.querySelector('.acc').offsetWidth,document.querySelector('.main').clientWidth-60]);
   assert.ok(w[0]>=w[1]-2,'кабинет уже страницы: '+w);
-  await page.waitForSelector('.acc-dl');
+  await page.waitForSelector('.acc-dl',{state:'attached'});
   assert.equal(await page.evaluate(()=>document.querySelector('.main').textContent.includes('Любимые разделы')),false);
   await page.click('.acc-tabs button:has-text("Профиль")');
   for(const [k,v] of [['teacherName','Иванова Мария'],['schoolName','Школа № 1'],['phone','+7 900']]){
@@ -716,7 +685,7 @@ const tests={
   await page.evaluate(()=>{S.accTab='data';goto('account')});
   await page.click('[data-cloud="colleagues"]');
   await page.click('dialog.ui-dialog button[value=ok]');
-  await page.waitForFunction(()=>CLOUD.state==='idle'&&!cloudMeta().dirty);
+  await page.waitForFunction(()=>(D.settings.cloudSkip||{}).colleagues&&CLOUD.state==='idle'&&!cloudMeta().dirty);
   assert.equal(state.payload.D.colleagues.length,0);
   assert.ok(state.payload.D.lessons.length>0);
   const before=await page.evaluate(()=>[D.colleagues.length,D.lessons.length]);
@@ -730,6 +699,115 @@ const tests={
   await page.waitForFunction(()=>CLOUD.state==='idle'&&!cloudMeta().dirty&&D.settings.cloudSkip.lessons);
   assert.deepEqual([state.payload.D.students.length,state.payload.D.lessons.length],[0,0]);
   assert.ok(await page.evaluate(()=>D.students.length>0&&D.lessons.length>0));
+  assert.deepEqual(errors,[]);
+ },
+ async 'пароль меняется в отдельном окне, которое можно закрыть'(){
+  const {page,errors}=await open({cloud:fakeCloud()});
+  await page.evaluate(()=>goto('account'));
+  await page.click('button:has-text("Сменить пароль")');
+  await page.waitForSelector('#pw-dialog[open]');
+  await page.keyboard.press('Escape');
+  await page.waitForSelector('#pw-dialog',{state:'detached'});
+  await page.click('button:has-text("Сменить пароль")');
+  await page.fill('#pw-dialog [name=pass]','password1');
+  await page.fill('#pw-dialog [name=again]','password2');
+  await page.click('#pw-dialog [type=submit]');
+  assert.match(await page.textContent('#pw-dialog .pw-msg'),/не совпадают/);
+  await page.click('#pw-dialog [data-cancel]');
+  await page.waitForSelector('#pw-dialog',{state:'detached'});
+  assert.deepEqual(errors,[]);
+ },
+ async 'облако: правка уходит сразу, чужая подтягивается сама, открытая форма не затирается'(){
+  const state={};
+  const {page,errors}=await open({cloud:fakeCloud(state)});await demo(page);
+  await page.evaluate(()=>save());
+  await page.waitForFunction(()=>CLOUD.state==='idle'&&!cloudMeta().dirty,null,{timeout:5000});
+  const pushes=state.pushes.length;
+  assert.ok(pushes>0);
+  /* служебная отметка ассистента не отправляет дневник заново */
+  await page.evaluate(()=>cloudQuietSave());
+  assert.equal(await page.evaluate(()=>cloudMeta().dirty),false);
+  /* правка на «другом устройстве» */
+  const remote=name=>{state.payload=JSON.parse(JSON.stringify(state.payload));state.payload.D.settings.schoolName=name;state.revision++};
+  await page.evaluate(()=>openHomeConfig());
+  remote('Школа 2');
+  await page.waitForTimeout(6500);
+  assert.notEqual(await page.evaluate(()=>D.settings.schoolName),'Школа 2','данные подменили под открытой формой');
+  await page.evaluate(()=>closeModal());
+  await page.waitForFunction(()=>D.settings.schoolName==='Школа 2',null,{timeout:12000});
+  await page.waitForTimeout(2000);
+  assert.equal(state.pushes.length,pushes,'полученное из облака отправилось обратно');
+  assert.deepEqual(errors,[]);
+ },
+ async 'два устройства: правка с компьютера доходит до телефона и обратно'(){
+  const state={},cloud=fakeCloud(state);
+  const pc=await open({cloud});await demo(pc.page);await pc.page.evaluate(()=>save());
+  await pc.page.waitForFunction(()=>CLOUD.state==='idle'&&!cloudMeta().dirty);
+  const phone=await open({cloud,url:'m/',ready:false,device:{viewport:{width:390,height:800},hasTouch:true,isMobile:true}});
+  await phone.page.waitForFunction(()=>typeof D!=='undefined'&&D&&D.students.length>0,null,{timeout:10000});
+  await phone.page.evaluate(()=>{D.settings.schoolName='С телефона';save()});
+  await pc.page.waitForFunction(()=>D.settings.schoolName==='С телефона',null,{timeout:12000});
+  await pc.page.evaluate(()=>{D.settings.schoolName='С компьютера';save()});
+  await phone.page.waitForFunction(()=>D.settings.schoolName==='С компьютера',null,{timeout:12000});
+  assert.deepEqual(pc.errors.concat(phone.errors),[]);
+ },
+ async 'уведомление показывается на главной и пропадает после «Прочитано»'(){
+  for(const url of ['','m/']){
+   const state={},read=[];
+   const base=fakeCloud(state);
+   const cloud=route=>{
+    const req=route.request(),p=new URL(req.url()).pathname;
+    const json=o=>route.fulfill({contentType:'application/json',headers:{'access-control-allow-origin':'*','access-control-allow-headers':'*'},body:JSON.stringify(o)});
+    if(req.method()!=='OPTIONS'&&p.endsWith('get_notifications'))return json(read.length?[]:[{id:7,title:'С наступающим!',body:'<img src=x onerror=window.pwn=1>',createdAt:'2026-12-25T08:00:00Z'}]);
+    if(req.method()!=='OPTIONS'&&p.endsWith('dismiss_notification')){read.push(req.postDataJSON().p_id);return json(null)}
+    return base(route);
+   };
+   const {page,errors}=await open({cloud,url,ready:!url});
+   await page.waitForSelector('.notice-card');
+   assert.match(await page.textContent('.notice-card'),/С наступающим!/);
+   assert.equal(await page.evaluate(()=>window.pwn),undefined);
+   await page.click('.notice-card button');
+   await page.waitForSelector('.notice-card',{state:'detached'});
+   await page.waitForFunction(()=>!noticeStore().pending.length);
+   assert.deepEqual(read,[7]);
+   assert.deepEqual(errors,[]);
+  }
+ },
+ async 'админ: вкладка есть только у супер-администратора'(){
+  for(const admin of [false,true]){
+   const base=fakeCloud();
+   const cloud=route=>{
+    const req=route.request(),p=new URL(req.url()).pathname;
+    const json=o=>route.fulfill({contentType:'application/json',headers:{'access-control-allow-origin':'*','access-control-allow-headers':'*'},body:JSON.stringify(o)});
+    if(req.method()!=='OPTIONS'){
+     if(p.endsWith('am_i_super_admin'))return json(admin);
+     if(p.endsWith('admin_list_users'))return json([{id:'u1',email:'a@b.ru',name:'<b>Имя</b>',classes:1,students:2,lessons:3}]);
+     if(p.endsWith('admin_list_notifications'))return json([]);
+    }
+    return base(route);
+   };
+   const {page,errors}=await open({cloud});
+   await page.evaluate(()=>goto('account'));
+   await page.waitForTimeout(800);
+   const tab=page.locator('.acc-tabs button:has-text("Админ")');
+   assert.equal(await tab.count(),admin?1:0);
+   if(admin){
+    await tab.click();
+    await page.waitForSelector('#adm .acc-row');
+    assert.match(await page.textContent('#adm'),/<b>Имя<\/b>/);
+   }
+   assert.deepEqual(errors,[]);
+  }
+ },
+ async 'снег идёт, накапливается на карточках и выключается'(){
+  const {page,errors}=await open();
+  await page.waitForSelector('#snow');
+  await page.waitForTimeout(4000);
+  assert.ok(await page.evaluate(()=>Math.max(...snowState().snow)>2.5),'снег не накапливается');
+  await page.click('.snow-toggle');
+  assert.equal(await page.locator('#snow').count(),0);
+  await page.reload();await page.waitForSelector('html[data-ready]');
+  assert.equal(await page.locator('#snow').count(),0);
   assert.deepEqual(errors,[]);
  },
  async 'часовой пояс: по порядку, по-русски, без повторов'(){

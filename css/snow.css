@@ -1,0 +1,6 @@
+/* Новогодний снег (js/40-snow.js): под окнами, боковой панелью и меню */
+.snow{position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:15}
+.tabs~.snow{z-index:4}
+.site-header .snow-toggle{width:38px;height:38px;padding:0;border-radius:999px;border:1px solid var(--color-border);background:var(--color-surface);color:var(--color-text-secondary);font-size:18px;line-height:1;cursor:pointer}
+.site-header .snow-toggle[aria-pressed="true"]{color:var(--color-accent);border-color:var(--color-accent)}
+@media print{.snow{display:none}}
