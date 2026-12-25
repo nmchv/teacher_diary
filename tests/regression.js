@@ -804,8 +804,20 @@ const tests={
   await page.waitForSelector('#snow');
   await page.waitForTimeout(4000);
   assert.ok(await page.evaluate(()=>Math.max(...snowState().snow)>2.5),'снег не накапливается');
+  /* сугроб лежит внутри карточки и не смещается относительно неё при прокрутке */
+  await demo(page);
+  await page.evaluate(()=>goto('settings'));
+  await page.waitForSelector('.main .card snow-cap');
+  const gap=()=>page.evaluate(()=>{const c=document.querySelector('.main snow-cap');return c.closest('.card').getBoundingClientRect().top-c.getBoundingClientRect().bottom});
+  const before=await gap();
+  await page.evaluate(()=>document.querySelector('.main').scrollBy(0,200));
+  assert.ok(Math.abs(await gap()-before)<.5,'сугроб отстаёт при прокрутке');
+  /* и возвращается сразу после перерисовки экрана */
+  await page.evaluate(()=>render());
+  await page.waitForSelector('.main .card snow-cap',{timeout:500});
   await page.click('.snow-toggle');
   assert.equal(await page.locator('#snow').count(),0);
+  assert.equal(await page.locator('snow-cap').count(),0);
   await page.reload();await page.waitForSelector('html[data-ready]');
   assert.equal(await page.locator('#snow').count(),0);
   assert.deepEqual(errors,[]);

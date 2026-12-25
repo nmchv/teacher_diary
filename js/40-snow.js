@@ -1,124 +1,207 @@
 /* ===================== НОВОГОДНИЙ СНЕГ =====================
-   Снежинки падают поверх страницы и накапливаются на верхнем краю карточек.
-   Один холст без реакции на мышь. Выключается кнопкой; выбор запоминается в этом браузере.
-   Общий файл полной и мобильной версий. */
+   Снежинки падают поверх страницы на одном холсте без реакции на мышь.
+   Сугроб — отдельный элемент <snow-cap> внутри самой карточки: прокручивается и приподнимается
+   вместе с ней без участия скрипта. Картинка сугроба перерисовывается, только когда снег прибавился.
+   Выключается кнопкой; выбор запоминается в этом браузере. Общий файл полной и мобильной версий. */
 (function(){
 const KEY='teacher-diary-snow';
 /* внутри рамки мобильной версии не рисуем: там уже идёт снег снаружи */
 if(/[?&]embed=/.test(location.search))return;
-const BIN=6,MAX=13,SURFACES='.main .card, #view .card, #view .lesson';
+const BIN=6,MAX=13,CAP=15,SURFACES='.main .card, #view .card, #view .lesson';
+/* кадр не чаще ~30 раз в секунду: для снега этого достаточно */
+const FRAME=1000/30-4;
 const reduced=matchMedia('(prefers-reduced-motion:reduce)');
-let canvas=null,ctx=null,flakes=[],raf=0,last=0,surfaces=[],scanned=0,W=0,H=0;
-const piles=new WeakMap();
+let canvas=null,ctx=null,flakes=[],sprites=null,raf=0,last=0,W=0,H=0;
+let surfaces=[],targets=[],stale=true,rescan=true,scanned=0,flushed=0,covered=false,observer=null;
+let prevTick=0,tick=16,limit=1;
+const piles=new Map(); /* ключ карточки → высоты снега; переживает перерисовку экрана */
+const dirty=new Set();
 
 function enabled(){
  let v=null;try{v=localStorage.getItem(KEY)}catch(e){}
  return v?v==='on':!reduced.matches;
 }
-function resize(){
- const k=Math.min(devicePixelRatio||1,2);
- W=innerWidth;H=innerHeight;
- canvas.width=W*k;canvas.height=H*k;ctx.setTransform(k,0,0,k,0,0);
- const n=Math.min(130,Math.max(35,Math.round(W/11)));
- while(flakes.length<n)flakes.push(flake(true));
- flakes.length=n;
+const isDark=()=>document.documentElement.classList.contains('dark');
+
+/* ---- Падающие снежинки ---- */
+function sprite(dark,big,spin){
+ const c=document.createElement('canvas');c.width=c.height=32;
+ const g=c.getContext('2d'),fill=dark?'rgba(238,244,255,.92)':'#fff',line=dark?'rgba(190,210,245,.35)':'rgba(96,130,190,.55)';
+ g.translate(16,16);g.lineCap='round';g.beginPath();
+ if(!big){g.arc(0,0,13,0,6.283);g.fillStyle=fill;g.fill();g.strokeStyle=line;g.lineWidth=3;g.stroke();return c}
+ for(let i=0;i<3;i++){
+  const a=spin+i*Math.PI/3,dx=Math.cos(a)*12,dy=Math.sin(a)*12;
+  g.moveTo(-dx,-dy);g.lineTo(dx,dy);
+ }
+ g.strokeStyle=line;g.lineWidth=5;g.stroke();g.strokeStyle=fill;g.lineWidth=2.6;g.stroke();
+ return c;
+}
+function makeSprites(dark){
+ return {dark,dot:sprite(dark,false,0),star:[0,1,2,3].map(i=>sprite(dark,true,i*Math.PI/12))};
 }
 function flake(anywhere){
  const big=Math.random()<.12;
- return {x:Math.random()*innerWidth,y:anywhere?Math.random()*innerHeight:-10,py:0,
-  r:big?3.5+Math.random()*2:1+Math.random()*1.8,big,v:28+Math.random()*42,phase:Math.random()*6.3,spin:Math.random()*6.3};
+ return {x:Math.random()*W,y:anywhere?Math.random()*H:-10,
+  r:big?3.5+Math.random()*2:1+Math.random()*1.8,big,v:28+Math.random()*42,phase:Math.random()*6.3,spin:Math.random()*4};
 }
-/* Сугроб карточки: высота снега по отрезкам её верхнего края. */
-function pile(el,width){
- let p=piles.get(el);
+function fill(){
+ const n=Math.round(Math.min(90,Math.max(25,W/16))*limit);
+ while(flakes.length<n)flakes.push(flake(true));
+ flakes.length=n;
+}
+function resize(){
+ const k=Math.min(devicePixelRatio||1,1.5);
+ W=innerWidth;H=innerHeight;
+ canvas.width=W*k;canvas.height=H*k;ctx.setTransform(k,0,0,k,0,0);
+ fill();rescan=true;
+}
+
+/* ---- Сугробы на карточках ---- */
+function pile(key,width){
  const n=Math.max(1,Math.ceil(width/BIN));
+ let p=piles.get(key);
  if(!p||p.length!==n){
   const old=p;p=new Float32Array(n);
-  for(let i=0;i<n;i++)p[i]=old?old[Math.min(old.length-1,i)]:1+Math.random()*1.5;
-  piles.set(el,p);
+  for(let i=0;i<n;i++)p[i]=old?old[Math.min(old.length-1,Math.floor(i*old.length/n))]:1+Math.random()*1.5;
+  piles.delete(key);piles.set(key,p);
+  if(piles.size>200)piles.delete(piles.keys().next().value);
  }
  return p;
 }
-function land(p,x){
- const c=Math.round(x/BIN);
- [[0,2.6],[1,2],[2,1.2],[3,.6]].forEach(([d,add])=>{
-  for(const i of d?[c-d,c+d]:[c])if(i>=0&&i<p.length)p[i]=Math.min(MAX,p[i]+add*(1-p[i]/(MAX*1.4)));
+/* Снег у краёв сходит на нет, чтобы повторять скругление карточки. */
+function draw(s){
+ const {width,p}=s,base=CAP-.5;
+ let d='M5 '+base;
+ for(let i=0;i<p.length;i++){
+  const x=Math.min(width,(i+.5)*BIN),h=p[i]*Math.min(1,Math.min(x,width-x)/16);
+  d+='L'+Math.min(width-5,Math.max(5,x)).toFixed(1)+' '+(CAP-2-h).toFixed(1);
+ }
+ d+='L'+(width-5)+' '+base+'Z';
+ const dark=isDark();
+ const svg='<svg xmlns="http://www.w3.org/2000/svg" width="'+width+'" height="'+CAP+'"><path d="'+d+'" fill="'+
+  (dark?'rgb(238,244,255)" fill-opacity=".92" stroke="rgb(190,210,245)" stroke-opacity=".35':'#fff" stroke="rgb(96,130,190)" stroke-opacity=".55')+
+  '" stroke-width=".8"/></svg>';
+ s.dark=dark;
+ s.cap.style.backgroundImage='url("data:image/svg+xml,'+encodeURIComponent(svg)+'")';
+}
+/* Находит карточки и вешает на новые сугроб. Сначала все замеры, потом все изменения. */
+function scan(){
+ rescan=false;stale=true;
+ const seen=new Map(),found=[];
+ for(const el of document.querySelectorAll(SURFACES)){
+  if(el.parentElement.closest('.card'))continue;
+  /* в свёрнутом <details> виден только заголовок, поэтому сугроб живёт в нём */
+  const host=el.tagName==='DETAILS'?el.querySelector(':scope>summary'):el;
+  const width=el.offsetWidth;
+  if(!host||width<60)continue;
+  const title=el.querySelector('h2,h3,summary,b');
+  let key=title?title.textContent.replace(/\d+/g,'').trim().slice(0,40):'';
+  const n=seen.get(key)||0;seen.set(key,n+1);key+='|'+n;
+  let cap=host.querySelector(':scope>snow-cap');
+  const cs=getComputedStyle(el);
+  found.push({el,host,cap,key,width,p:pile(key,width),fresh:!cap,fixed:cs.position!=='static',
+   left:parseFloat(cs.borderLeftWidth)||0,right:parseFloat(cs.borderRightWidth)||0,top:parseFloat(cs.borderTopWidth)||0});
+ }
+ const dark=isDark();
+ surfaces=found.map(s=>{
+  if(s.fresh){
+   if(!s.fixed)s.el.classList.add('snowy');
+   s.cap=document.createElement('snow-cap');s.cap.setAttribute('aria-hidden','true');
+   s.host.appendChild(s.cap);
+  }
+  const sign=[s.key,s.width,dark,s.left,s.right,s.top].join();
+  if(s.cap._sign!==sign){
+   s.cap._sign=sign;
+   s.cap.style.left=-s.left+'px';s.cap.style.width=s.width+'px';
+   s.cap.style.bottom='calc(100% + '+(s.top-2)+'px)';
+   draw(s);
+  }
+  return s;
  });
 }
-/* Видимые карточки и границы области, в которой они прокручиваются. */
-function visibleSurfaces(now){
- if(now-scanned>600){
-  scanned=now;
-  surfaces=[...document.querySelectorAll(SURFACES)].filter(el=>!el.parentElement.closest('.card'));
- }
+/* Где сейчас на экране верхние края карточек — нужно только для приземления снежинок. */
+function measure(){
+ stale=false;
  const main=document.querySelector('.main'),bar=document.getElementById('bar');
  const top=main?main.getBoundingClientRect().top:bar?bar.getBoundingClientRect().bottom:0;
- const out=[];
- for(const el of surfaces){
-  if(!el.isConnected)continue;
-  const r=el.getBoundingClientRect();
-  if(r.width<60||r.top<top+2||r.top>H)continue;
-  out.push({el,r,p:pile(el,r.width)});
+ targets=[];
+ for(const s of surfaces){
+  if(!s.el.isConnected)continue;
+  const r=s.el.getBoundingClientRect();
+  if(r.top<top+2||r.top>H||!r.width)continue;
+  targets.push({s,left:r.left,top:r.top,width:r.width});
  }
- return out;
 }
-/* Снег у краёв сходит на нет, чтобы повторять скругление карточки. */
-const heightAt=(p,i,width)=>{const x=Math.min(width,(i+.5)*BIN);return p[i]*Math.min(1,Math.min(x,width-x)/16)};
-function drawPile(s){
- const {r,p}=s;
- ctx.beginPath();ctx.moveTo(r.left+5,r.top+1.5);
- for(let i=0;i<p.length;i++){
-  const x=r.left+Math.min(r.width-5,Math.max(5,(i+.5)*BIN));
-  ctx.lineTo(x,r.top-heightAt(p,i,r.width));
- }
- ctx.lineTo(r.right-5,r.top+1.5);ctx.closePath();ctx.fill();ctx.stroke();
+function land(s,x){
+ const p=s.p,c=Math.floor(x/BIN);
+ let grown=0;
+ [[0,2.6],[1,2],[2,1.2],[3,.6]].forEach(([d,add])=>{
+  for(const i of d?[c-d,c+d]:[c])if(i>=0&&i<p.length){
+   const was=p[i];p[i]=Math.min(MAX,was+add*(1-was/(MAX*1.4)));grown+=p[i]-was;
+  }
+ });
+ if(grown>.05)dirty.add(s);
 }
-function drawFlake(f){
- ctx.beginPath();
- if(!f.big){ctx.arc(f.x,f.y,f.r,0,6.283);ctx.fill();ctx.stroke();return}
- for(let i=0;i<3;i++){
-  const a=f.spin+i*Math.PI/3,dx=Math.cos(a)*f.r*1.4,dy=Math.sin(a)*f.r*1.4;
-  ctx.moveTo(f.x-dx,f.y-dy);ctx.lineTo(f.x+dx,f.y+dy);
- }
- const line=ctx.strokeStyle;
- ctx.lineWidth=2.4;ctx.stroke();ctx.strokeStyle=ctx.fillStyle;ctx.lineWidth=1.2;ctx.stroke();
- ctx.strokeStyle=line;ctx.lineWidth=.8;
-}
+
+/* ---- Кадр ---- */
 function frame(now){
  raf=requestAnimationFrame(frame);
- const dt=Math.min(.05,(now-(last||now))/1000);last=now;
- const dark=document.documentElement.classList.contains('dark');
+ /* на слабых устройствах, где кадры идут редко, оставляем меньше снежинок */
+ if(prevTick)tick+=(Math.min(100,now-prevTick)-tick)*.02;
+ prevTick=now;
+ if(tick>34&&limit>.25){limit/=2;tick=16;fill()}
+ if(now-last<FRAME)return;
+ const dt=Math.min(.08,(now-(last||now))/1000);last=now;
+ if(rescan||now-scanned>700){
+  scanned=now;
+  /* под открытым окном снег стоит: иначе окно с размытием фона перерисовывалось бы каждый кадр */
+  const hidden=!!document.querySelector('.modalbg,body.present-open');
+  if(hidden&&!covered)ctx.clearRect(0,0,W,H);
+  covered=hidden;
+  if(!covered)scan();
+ }
+ if(covered)return;
+ if(stale)measure();
+ if(sprites.dark!==isDark()){sprites=makeSprites(isDark());rescan=true}
  ctx.clearRect(0,0,W,H);
- ctx.fillStyle=dark?'rgba(238,244,255,.92)':'#fff';
- ctx.strokeStyle=dark?'rgba(190,210,245,.35)':'rgba(96,130,190,.55)';
- ctx.lineWidth=.8;ctx.lineCap='round';
- const list=visibleSurfaces(now);
- list.forEach(drawPile);
  for(let i=0;i<flakes.length;i++){
-  const f=flakes[i];
-  f.py=f.y;f.y+=f.v*dt;f.phase+=dt*1.4;f.x+=Math.sin(f.phase)*14*dt;f.spin+=dt*.5;
+  const f=flakes[i],py=f.y;
+  f.y+=f.v*dt;f.phase+=dt*1.4;f.x+=Math.sin(f.phase)*14*dt;f.spin+=dt;
   let landed=false;
-  for(const s of list){
-   const x=f.x-s.r.left;
-   if(x<6||x>s.r.width-6)continue;
-   const edge=s.r.top-s.p[Math.min(s.p.length-1,Math.floor(x/BIN))];
+  for(const t of targets){
+   const x=f.x-t.left;
+   if(x<6||x>t.width-6)continue;
+   const edge=t.top-t.s.p[Math.min(t.s.p.length-1,Math.floor(x/BIN))];
    /* часть снежинок пролетает мимо — достаётся и нижним карточкам */
-   if(f.py<edge&&f.y>=edge&&Math.random()<.45){land(s.p,x);landed=true;break}
+   if(py<edge&&f.y>=edge&&Math.random()<.45){land(t.s,x);landed=true;break}
   }
   if(landed||f.y>H+8||f.x<-12||f.x>W+12){flakes[i]=flake(false);continue}
-  drawFlake(f);
+  const size=f.r*(f.big?3.7:2.3);
+  ctx.drawImage(f.big?sprites.star[f.spin&3]:sprites.dot,f.x-size/2,f.y-size/2,size,size);
  }
+ if(dirty.size&&now-flushed>300){flushed=now;dirty.forEach(draw);dirty.clear()}
 }
+const moved=()=>{stale=true};
 function start(){
  if(canvas)return;
  canvas=document.createElement('canvas');canvas.id='snow';canvas.className='snow';canvas.setAttribute('aria-hidden','true');
  document.body.appendChild(canvas);ctx=canvas.getContext('2d');
- flakes=[];resize();addEventListener('resize',resize);
- last=0;raf=requestAnimationFrame(frame);
+ sprites=makeSprites(isDark());flakes=[];limit=1;tick=16;prevTick=last=scanned=0;resize();
+ addEventListener('resize',resize);
+ addEventListener('scroll',moved,{capture:true,passive:true});
+ /* экран перерисовали — сразу возвращаем сугробы на новые карточки */
+ observer=new MutationObserver(()=>{rescan=true});
+ for(const id of ['app','view','modal']){const n=document.getElementById(id);if(n)observer.observe(n,{childList:true,subtree:true})}
+ raf=requestAnimationFrame(frame);
 }
 function stop(){
- cancelAnimationFrame(raf);removeEventListener('resize',resize);
+ cancelAnimationFrame(raf);
+ removeEventListener('resize',resize);removeEventListener('scroll',moved,{capture:true});
+ if(observer)observer.disconnect();observer=null;
  if(canvas)canvas.remove();canvas=ctx=null;
+ document.querySelectorAll('snow-cap').forEach(c=>c.remove());
+ document.querySelectorAll('.snowy').forEach(e=>e.classList.remove('snowy'));
+ surfaces=[];targets=[];dirty.clear();
 }
 function sync(){
  enabled()?start():stop();
@@ -129,7 +212,7 @@ window.toggleSnow=function(){
  sync();
 };
 window.snowEnabled=enabled;
-window.snowState=()=>({on:!!canvas,flakes:flakes.length,snow:surfaces.map(el=>{const p=piles.get(el);return p?Math.max(...p):0})});
+window.snowState=()=>({on:!!canvas,flakes:flakes.length,snow:surfaces.map(s=>Math.max(...s.p))});
 
 /* кнопка в шапке полной версии */
 const actions=document.querySelector('.header-actions');
