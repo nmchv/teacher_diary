@@ -106,7 +106,9 @@ async function clearAllData(){
   if(!await uiConfirm('Это полностью удалит все ваши данные: классы, учеников, уроки, оценки, посещаемость, материалы, настройки и всё остальное. Действие необратимо. Рекомендуется вручную сделать резервную копию перед очисткой. Продолжить?'))return;
   try{
     await fileStoreClear();
+    const cloudSkip=D.settings.cloudSkip;
     D=defaultData();
+    if(cloudSkip)D.settings.cloudSkip=cloudSkip;
     normalizeData();
     planDefaults();
     save();
@@ -122,6 +124,7 @@ async function restoreFromPayload(payload,opts){
   const prev=D,prevRaw=localStorage.getItem(LS_KEY),prevView=S.view;
   try{
     D=next;normalizeData();planDefaults();
+    if(!opts.fromCloud&&prev&&prev.settings.cloudSkip)D.settings.cloudSkip=prev.settings.cloudSkip;
     D.settings.tutorMode=!!S.tutorMode; /* режим остаётся тем, в котором сейчас работают */
     S.view='home';S.classId=null;S.studentId=null;S.lessonModal=null;
     S.selectedStudentIds=new Set();

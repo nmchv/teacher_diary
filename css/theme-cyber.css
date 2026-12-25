@@ -54,7 +54,7 @@ html.cyber body::after{
   mix-blend-mode:multiply;opacity:.55;
 }
 html.cyber ::selection{background:var(--cy-magenta);color:#04050d}
-html.cyber :focus-visible{outline:2px solid var(--cy-yellow);outline-offset:3px;border-radius:0}
+html.cyber :focus-visible{outline:2px solid var(--cy-yellow);outline-offset:3px}
 
 /* ---- Скроллбар ---- */
 html.cyber *{scrollbar-color:var(--cy-cyan) #070a18;scrollbar-width:thin}
@@ -106,7 +106,6 @@ html.cyber .brand:hover .brand-name{animation:cyGlitch .6s steps(1) 1}
 html.cyber .header-btn{
   font-family:var(--cy-mono);font-size:12px;text-transform:uppercase;letter-spacing:.1em;
   background:transparent;border-color:var(--color-border);border-radius:0;
-  clip-path:polygon(8px 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%,0 8px);
 }
 html.cyber .header-btn:hover:not(:disabled){border-color:var(--cy-cyan);color:var(--cy-cyan);background:rgb(0 240 255 / .08);box-shadow:inset 0 0 12px rgb(0 240 255 / .25)}
 html.cyber .header-btn-empty{border-color:transparent}
@@ -114,7 +113,6 @@ html.cyber .header-btn-empty{border-color:transparent}
 /* ---- Переключатель темы ---- */
 html.cyber .theme-toggle{
   border-radius:0;border-color:var(--cy-yellow);color:var(--cy-yellow);background:rgb(252 238 10 / .06);
-  clip-path:polygon(8px 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%,0 8px);
   box-shadow:inset 0 0 10px rgb(252 238 10 / .25);
 }
 html.cyber .theme-toggle:hover{color:#04050d;background:var(--cy-yellow);border-color:var(--cy-yellow)}
@@ -170,8 +168,7 @@ html.cyber button{
 }
 html.cyber button:hover:not(:disabled){background:rgb(0 240 255 / .14);color:var(--cy-cyan);box-shadow:inset 0 0 0 1px var(--cy-cyan),0 0 14px rgb(0 240 255 / .3)}
 html.cyber button.primary,html.cyber .tabs button.active,html.cyber .richtext-toolbar button.active,html.cyber .ple-tab-active{
-  background:var(--cy-cyan);color:#04050d;font-weight:700;text-transform:uppercase;letter-spacing:.08em;
-  clip-path:polygon(var(--cy-cut) 0,100% 0,100% calc(100% - var(--cy-cut)),calc(100% - var(--cy-cut)) 100%,0 100%,0 var(--cy-cut));
+  background:var(--cy-cyan);color:#04050d;font-weight:700;
   box-shadow:none;
 }
 html.cyber button.primary:hover:not(:disabled),html.cyber .tabs button.active:hover{background:var(--cy-magenta);color:#04050d;box-shadow:none}

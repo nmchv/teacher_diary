@@ -54,6 +54,8 @@ button.danger:hover:not(:disabled){border-color:var(--color-bad)}
 .closebtn .ic{width:18px;height:18px}
 .classes-head button,table.classtable td:last-child button{border-radius:50%}
 .header-btn,.sort-dir-btn,.attbtn,.ptbtn,.tu-chip-btn{border-radius:var(--radius-pill)}
+/* кнопки со своим классом — той же формы, что и остальные */
+button.ws-open,button.lib-print,button.mat-add-link,button.set-ver-btn,button.acc-hero-btn{border-radius:var(--radius-pill)}
 .sort-dir-btn{width:var(--control-h)}
 
 /* ---- Вкладки и переключатели ---- */

@@ -65,7 +65,7 @@ html.web3 body::after{
 @keyframes cyPulse{0%,100%{box-shadow:0 0 0 0 rgb(255 138 222 / .5)}50%{box-shadow:0 0 0 6px rgb(255 138 222 / 0)}}
 
 html.web3 ::selection{background:#ff8ade;color:#050507}
-html.web3 :focus-visible{outline:2px solid #b9a4ff;outline-offset:3px;border-radius:12px}
+html.web3 :focus-visible{outline:2px solid #b9a4ff;outline-offset:3px}
 html.web3 *{scrollbar-color:rgb(255 255 255 / .18) transparent;scrollbar-width:thin}
 html.web3 ::-webkit-scrollbar{width:8px;height:8px}
 html.web3 ::-webkit-scrollbar-thumb{background:rgb(255 255 255 / .15);border-radius:8px}

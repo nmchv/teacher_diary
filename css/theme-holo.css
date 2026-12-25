@@ -62,7 +62,7 @@ html.holo body::after{
 @keyframes hlBlink{0%,49%{opacity:1}50%,100%{opacity:0}}
 
 html.holo ::selection{background:#5636d6;color:#fff}
-html.holo :focus-visible{outline:1.5px solid var(--hl-violet);outline-offset:3px;border-radius:6px}
+html.holo :focus-visible{outline:1.5px solid var(--hl-violet);outline-offset:3px}
 html.holo *{scrollbar-color:rgb(86 54 214 / .3) transparent;scrollbar-width:thin}
 
 /* ---- Типографика ---- */

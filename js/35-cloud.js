@@ -152,9 +152,55 @@ function cloudHasLocalData(){
  if(typeof D==='undefined'||!D)return false;
  return D.classes.length+D.students.length+D.lessons.length+(D.materials||[]).length+(D.workTasks||[]).length+(D.announcements||[]).length>0;
 }
+/* Что можно не загружать в облако (D.settings.cloudSkip). lists — разделы данных; needs — что отключается вместе:
+   без классов и учеников облако не может хранить уроки и планирование. */
+const CLOUD_GROUPS=[
+ {key:'roster',label:'Классы, кружки и ученики',note:'вместе с оплатами',lists:['classes','students','tutorPayments'],needs:['lessons','planning']},
+ {key:'lessons',label:'Уроки',note:'с оценками и посещаемостью',lists:['lessons']},
+ {key:'planning',label:'Планирование уроков',lists:['planKtp','planStatus','planEntries','planLessons','federalKtp','planCalendar']},
+ {key:'library',label:'Библиотека уроков',lists:['lessonTemplates']},
+ {key:'materials',label:'Материалы и их файлы',lists:['materials']},
+ {key:'colleagues',label:'Коллеги',lists:['colleagues']},
+ {key:'announcements',label:'Объявления',lists:['announcements']},
+ {key:'work',label:'Совещания, задачи и документы',lists:['meetings','workTasks','documents']},
+ {key:'profile',label:'Личные данные профиля',note:'ФИО, школа, контакты',lists:[]}
+];
+const PROFILE_SETTINGS=['teacherName','schoolName','profile'];
+const cloudSkipOf=d=>(d&&d.settings&&d.settings.cloudSkip)||{};
+/* Копия данных без того, что пользователь не разрешил загружать. */
+function cloudFilter(data){
+ const skip=cloudSkipOf(data);
+ if(!CLOUD_GROUPS.some(g=>skip[g.key]))return data;
+ const out=Object.assign({},data,{settings:Object.assign({},data.settings)});
+ CLOUD_GROUPS.forEach(g=>{if(skip[g.key])g.lists.forEach(k=>{if(out[k]!==undefined)out[k]=k==='planCalendar'?{}:[]})});
+ if(skip.roster)out.settings.formalSchedule=[];
+ if(skip.profile)PROFILE_SETTINGS.forEach(k=>delete out.settings[k]);
+ return out;
+}
+/* При получении из облака: то, чего там намеренно нет, берём из этого браузера. */
+function cloudKeepLocal(remote,local){
+ const skip=cloudSkipOf(remote);
+ if(!local||!CLOUD_GROUPS.some(g=>skip[g.key]))return remote;
+ CLOUD_GROUPS.forEach(g=>{if(skip[g.key])g.lists.forEach(k=>{if(local[k]!==undefined)remote[k]=local[k]})});
+ const set=remote.settings,mine=local.settings||{};
+ if(skip.roster)set.formalSchedule=mine.formalSchedule||[];
+ if(skip.profile)PROFILE_SETTINGS.forEach(k=>{if(mine[k]!==undefined)set[k]=mine[k]});
+ /* ссылки на незагружаемое облако не хранит — возвращаем их из местной копии */
+ const relink=(list,keys)=>{
+  const byId=new Map((local[list]||[]).map(x=>[x.id,x]));
+  (remote[list]||[]).forEach(x=>{const old=byId.get(x.id);if(old)keys.forEach(k=>{if(old[k]!==undefined)x[k]=old[k]})});
+ };
+ if(skip.materials){
+  relink('lessons',['materialIds']);relink('lessonTemplates',['materialIds']);
+  const at=x=>x.ktpId+'|'+x.classId,byKey=new Map((local.planEntries||[]).map(x=>[at(x),x]));
+  (remote.planEntries||[]).forEach(x=>{const old=byKey.get(at(x));if(old)x.materials=old.materials});
+ }
+ if(skip.planning)relink('lessons',['ktpId']);
+ return remote;
+}
 function cloudBuildPayload(){
  let print=null;try{print=JSON.parse(localStorage.getItem('teacher-diary-print-prefs'))}catch(err){}
- return{app:'teacher-diary',version:3,exportedAt:new Date().toISOString(),D,extras:{printPrefs:print||{},tourSeen:localStorage.getItem('teacher-diary-tour')==='seen'}};
+ return{app:'teacher-diary',version:3,exportedAt:new Date().toISOString(),D:cloudFilter(D),extras:{printPrefs:print||{},tourSeen:localStorage.getItem('teacher-diary-tour')==='seen'}};
 }
 function cloudMarkDirty(){
  if(CLOUD.applying)return;
@@ -258,7 +304,8 @@ async function cloudPull(){
  CLOUD.applying=true;
  try{
   let view=S.view,cls=S.classId,stu=S.studentId;
-  await restoreFromPayload(res.payload,{keepFiles:true});
+  if(res.payload.D&&res.payload.D.settings)cloudKeepLocal(res.payload.D,D);
+  await restoreFromPayload(res.payload,{keepFiles:true,fromCloud:true});
   let x=res.payload.extras||{};
   if(x.printPrefs&&typeof x.printPrefs==='object'&&Object.keys(x.printPrefs).length)localStorage.setItem('teacher-diary-print-prefs',JSON.stringify(x.printPrefs));
   if(x.tourSeen){try{localStorage.setItem('teacher-diary-tour','seen')}catch(err){}}
@@ -285,8 +332,19 @@ async function cloudSyncFiles(replace){
  }
  let localIds=await fileStoreKeys();
  const path=id=>base+CLOUD_BUCKET+'/'+user.id+'/f/'+encodeURIComponent(id);
+ const skip=cloudSkipOf(D),dropped=cloudMeta().drop||[];
+ const blocked=new Set(dropped);
+ if(skip.materials)D.materials.forEach(m=>blocked.add(m.id));
+ if(skip.work)D.documents.forEach(m=>blocked.add(m.id));
+ const gone=[...remote].filter(n=>blocked.has(n)||blocked.has(cloudSafeDecode(n)));
+ if(gone.length){
+  let resp=await cloudRaw(base+CLOUD_BUCKET,{method:'DELETE',body:{prefixes:gone.map(n=>user.id+'/f/'+n)}},token);
+  if(!resp.ok)throw await cloudErrFrom(resp);
+  gone.forEach(n=>remote.delete(n));
+ }
+ if(dropped.length)cloudSetMeta({drop:(cloudMeta().drop||[]).filter(id=>!dropped.includes(id))});
  for(let id of localIds){
-  if(remote.has(id))continue;
+  if(remote.has(id)||blocked.has(id))continue;
   let blob=await fileStoreGet(id);if(!blob)continue;
   if(blob.size>50*1024*1024)continue;
   let resp=await cloudRaw(path(id),{method:'POST',body:blob,headers:{'Content-Type':blob.type||'application/octet-stream','x-upsert':'true'}},token);

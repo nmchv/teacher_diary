@@ -676,6 +676,77 @@ const tests={
   await page.fill('input[placeholder="Поиск по ФИО"]','Ф0042');
   await page.waitForFunction(()=>document.querySelectorAll('#student-table .student-select').length===1);
   assert.deepEqual(errors,[]);
+ },
+ async 'кабинет: на всю ширину, профиль сохраняется, любимых разделов нет'(){
+  const {page,errors}=await open({cloud:fakeCloud()});
+  await page.setViewportSize({width:1600,height:900});
+  await page.evaluate(()=>goto('account'));
+  const w=await page.evaluate(()=>[document.querySelector('.acc').offsetWidth,document.querySelector('.main').clientWidth-60]);
+  assert.ok(w[0]>=w[1]-2,'кабинет уже страницы: '+w);
+  await page.waitForSelector('.acc-dl');
+  assert.equal(await page.evaluate(()=>document.querySelector('.main').textContent.includes('Любимые разделы')),false);
+  await page.click('.acc-tabs button:has-text("Профиль")');
+  for(const [k,v] of [['teacherName','Иванова Мария'],['schoolName','Школа № 1'],['phone','+7 900']]){
+   await page.fill('#prof-'+k,v);await page.locator('#prof-'+k).blur();
+  }
+  assert.deepEqual(await page.evaluate(()=>[D.settings.teacherName,D.settings.schoolName,D.settings.profile.phone]),['Иванова Мария','Школа № 1','+7 900']);
+  assert.deepEqual(errors,[]);
+ },
+ async 'кабинет: разделы данных удаляются по отдельности'(){
+  const {page,errors}=await open();await demo(page);
+  const count=()=>page.evaluate(()=>({lessons:D.lessons.length,students:D.students.length,classes:D.classes.length,colleagues:D.colleagues.length}));
+  const del=async part=>{
+   await page.evaluate(()=>{S.accTab='data';goto('account')});
+   await page.click('[data-del="'+part+'"]');
+   await page.click('dialog.ui-dialog button[value=ok]');
+   await page.waitForSelector('dialog.ui-dialog',{state:'detached'});
+  };
+  const start=await count();
+  await del('colleagues');
+  assert.deepEqual(await count(),{...start,colleagues:0});
+  await del('lessons');
+  assert.deepEqual(await count(),{...start,colleagues:0,lessons:0});
+  await del('classes');await del('students');
+  assert.deepEqual(await count(),{lessons:0,students:0,classes:0,colleagues:0});
+  assert.deepEqual(errors,[]);
+ },
+ async 'кабинет: выключенное не уходит в облако и не пропадает при получении'(){
+  const state={};
+  const {page,errors}=await open({cloud:fakeCloud(state)});await demo(page);
+  await page.evaluate(()=>{S.accTab='data';goto('account')});
+  await page.click('[data-cloud="colleagues"]');
+  await page.click('dialog.ui-dialog button[value=ok]');
+  await page.waitForFunction(()=>CLOUD.state==='idle'&&!cloudMeta().dirty);
+  assert.equal(state.payload.D.colleagues.length,0);
+  assert.ok(state.payload.D.lessons.length>0);
+  const before=await page.evaluate(()=>[D.colleagues.length,D.lessons.length]);
+  assert.ok(before[0]>0);
+  state.revision++; /* данные изменили на другом устройстве */
+  await page.evaluate(()=>cloudSync());
+  assert.deepEqual(await page.evaluate(()=>[D.colleagues.length,D.lessons.length]),before);
+  /* без учеников и классов уроки в облаке храниться не могут */
+  await page.click('[data-cloud="roster"]');
+  await page.click('dialog.ui-dialog button[value=ok]');
+  await page.waitForFunction(()=>CLOUD.state==='idle'&&!cloudMeta().dirty&&D.settings.cloudSkip.lessons);
+  assert.deepEqual([state.payload.D.students.length,state.payload.D.lessons.length],[0,0]);
+  assert.ok(await page.evaluate(()=>D.students.length>0&&D.lessons.length>0));
+  assert.deepEqual(errors,[]);
+ },
+ async 'часовой пояс: по порядку, по-русски, без повторов'(){
+  const {page}=await open();
+  const r=await page.evaluate(()=>['', 'Europe/Moscow','America/Toronto','Asia/Krasnoyarsk'].map(v=>{
+   const d=document.createElement('div');d.innerHTML=tzSelectHtml('x',v,'Авто');
+   const o=[...d.querySelectorAll('option')];
+   return {v,selected:d.querySelector('select').value,labels:o.slice(1).map(x=>x.textContent)};
+  }));
+  for(const x of r){
+   assert.equal(x.selected,x.v);
+   const off=x.labels.map(l=>{const m=l.match(/^UTC([+−])(\d\d):(\d\d) — /);assert.ok(m,l);return (m[1]==='−'?-1:1)*(+m[2]*60+ +m[3])});
+   assert.deepEqual(off,[...off].sort((a,b)=>a-b));
+   assert.deepEqual([off[0],off.at(-1)],[-720,720]);
+   assert.equal(new Set(x.labels).size,x.labels.length);
+   assert.ok(!x.labels.some(l=>/[A-Za-z]/.test(l.slice(9))),'есть латиница');
+  }
  }
 };
 

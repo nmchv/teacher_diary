@@ -1,12 +1,5 @@
 /* ===================== ЛИЧНЫЙ КАБИНЕТ ===================== */
 const ACC={mode:'in',busy:false,msg:'',msgKind:'',days:90,loading:false,loadedAt:0,pwOpen:false};
-const ACC_VIEW_NAMES={account:'Личный кабинет',class:'Класс',student:'Ученик',lesson:'Урок',classes:'Классы',finance:'Оплаты'};
-
-function accViewName(v){
- let all=(typeof NAV_ITEMS!=='undefined'?NAV_ITEMS:[]).concat(typeof TUTOR_NAV_ITEMS!=='undefined'?TUTOR_NAV_ITEMS:[]);
- let f=all.find(x=>x[0]===v);
- return f?f[1]:(ACC_VIEW_NAMES[v]||v);
-}
 function accFmtDur(sec){
  sec=Math.round(Number(sec)||0);
  let h=Math.floor(sec/3600),m=Math.round(sec%3600/60);
@@ -84,7 +77,7 @@ function accTile(value,label,ic,tone){return '<div class="acc-tile acc-t-'+(tone
 function accStatsHtml(){
  let s=CLOUD.stats;
  if(!s)return '<div class="card acc-card acc-skel"><div class="muted">'+(ACC.loading?'Загружаем статистику…':(navigator.onLine?'Статистика пока не загрузилась.':'Статистика появится, когда вернётся интернет.'))+'</div></div>';
- let per=accPeriod(s),tops=(s.topViews||[]).slice(0,6),topMax=tops.length?Math.max.apply(null,tops.map(t=>Number(t.count)||0)):1;
+ let per=accPeriod(s);
  let streak=Number(s.streakCurrent)||0,avg=per.days?per.seconds/per.days:0;
  return '<div class="acc-tiles">'+
    accTile(per.days,accPlural(per.days,'активный день','активных дня','активных дней')+' за период','calendar','a')+
@@ -95,10 +88,8 @@ function accStatsHtml(){
   '<div class="card acc-card"><div class="acc-head"><h2>Активность по дням</h2><div class="acc-seg" role="group" aria-label="Период">'+
    [30,90,365].map(n=>'<button type="button" class="'+(ACC.days===n?'on':'')+'" onclick="accSetDays('+n+')">'+(n===365?'Год':n+' дней')+'</button>').join('')+
   '</div></div>'+accChart(s.daily,ACC.days)+'</div>'+
-  '<div class="card acc-card"><div class="acc-head"><h2>Календарь заходов</h2><span class="muted small">последние полгода</span></div>'+accHeatmap(s.daily)+'</div>'+
   '<div class="acc-cols">'+
-   '<div class="card acc-card"><h2>Любимые разделы</h2>'+(tops.length?'<div class="acc-bars">'+tops.map(t=>
-     '<div class="acc-bar-row"><span class="acc-bar-name">'+e(accViewName(t.view))+'</span><span class="acc-bar-track"><i style="width:'+Math.max(4,Math.round((Number(t.count)||0)/topMax*100))+'%"></i></span><b>'+(t.count||0)+'</b></div>').join('')+'</div>':'<div class="muted">Пока нет данных о переходах между разделами.</div>')+'</div>'+
+   '<div class="card acc-card"><div class="acc-head"><h2>Календарь заходов</h2><span class="muted small">последние полгода</span></div>'+accHeatmap(s.daily)+'</div>'+
    '<div class="card acc-card"><h2>Всего за всё время</h2><dl class="acc-dl">'+
     '<dt>Аккаунт создан</dt><dd>'+accFmtDay(s.memberSince)+'</dd>'+
     '<dt>Первый заход</dt><dd>'+accFmtDay(s.firstActiveDay)+'</dd>'+
@@ -111,7 +102,7 @@ function accStatsHtml(){
 }
 function accCloudCard(c){
  c=c||{};
- let L=typeof D!=='undefined'&&D?{classes:D.classes.filter(x=>x.kind!=='club').length,clubs:D.classes.filter(x=>x.kind==='club').length,students:D.students.length,lessons:D.lessons.length,materials:(D.materials||[]).length}:{};
+ let L=typeof D!=='undefined'&&D?{classes:D.classes.filter(x=>x.type!=='club').length,clubs:D.classes.filter(x=>x.type==='club').length,students:D.students.length,lessons:D.lessons.length,materials:(D.materials||[]).length}:{};
  let row=(name,loc,cl)=>'<tr><td>'+name+'</td><td>'+(loc===undefined?'—':loc)+'</td><td>'+(cl||0)+'</td></tr>';
  return '<div class="card acc-card"><h2>Браузер и облако</h2><table class="acc-cmp"><thead><tr><th></th><th>Здесь</th><th>В облаке</th></tr></thead><tbody>'+
   row('Классы',L.classes,c.classes)+row('Кружки',L.clubs,c.clubs)+row('Ученики',L.students,c.students)+row('Уроки',L.lessons,c.lessons)+row('Материалы',L.materials,c.materials)+
@@ -142,32 +133,151 @@ function accStatusHtml(){
 }
 function accRefreshStatus(){let el=document.getElementById('acc-status');if(el)el.innerHTML=accStatusHtml();if(CLOUD.state==='idle'&&Date.now()-ACC.loadedAt>5000)accLoadStats(true)}
 
+/* ---------- вкладки «Профиль» и «Данные» ---------- */
+const ACC_TABS=[['overview','Обзор'],['profile','Профиль'],['data','Данные']];
+function accTabsHtml(){
+ let tab=S.accTab||'overview';
+ return '<div class="tabs acc-tabs" role="tablist">'+ACC_TABS.map(t=>'<button type="button" role="tab" aria-selected="'+(tab===t[0])+'" class="'+(tab===t[0]?'active':'')+'" onclick="accSetTab(\''+t[0]+'\')">'+t[1]+'</button>').join('')+'</div>';
+}
+function accSetTab(t){S.accTab=t;render()}
+/* [ключ, подпись, тип, подсказка]; ФИО и школа лежат в общих настройках, остальное — в settings.profile */
+const PROFILE_FIELDS=[
+ ['teacherName','ФИО','text','Иванова Мария Петровна'],['schoolName','Школа','text','МБОУ СОШ № 1'],
+ ['position','Должность','text','учитель истории'],['subjects','Предметы','text','история, обществознание'],
+ ['birthDate','Дата рождения','date',''],['phone','Телефон','tel','+7 900 000-00-00'],
+ ['email','Почта для связи','email','name@example.com'],['about','О себе','longtext','']
+];
+const profileShared=k=>k==='teacherName'||k==='schoolName';
+function accProfileValue(k){return (profileShared(k)?D.settings[k]:(D.settings.profile||{})[k])||''}
+function setProfileField(k,v){
+ v=String(v).trim();
+ if(profileShared(k))D.settings[k]=v;
+ else D.settings.profile=Object.assign({},D.settings.profile,{[k]:v});
+ save();
+}
+function accProfileHtml(){
+ return '<div class="card acc-card"><h2>Мои данные</h2><div class="acc-grid">'+PROFILE_FIELDS.map(f=>{
+   let attrs='id="prof-'+f[0]+'" onchange="setProfileField(\''+f[0]+'\',this.value)"';
+   return '<label'+(f[2]==='longtext'?' class="acc-wide"':'')+'>'+f[1]+(f[2]==='longtext'?'<textarea rows="3" '+attrs+'>'+e(accProfileValue(f[0]))+'</textarea>'
+     :'<input type="'+f[2]+'" '+attrs+' placeholder="'+f[3]+'" value="'+e(accProfileValue(f[0]))+'">')+'</label>';
+  }).join('')+'</div><p class="muted small">Сохраняется сразу. ФИО и школа подставляются в печатные документы, все поля необязательны.</p></div>';
+}
+
+/* что можно удалить по отдельности: [ключ, подпись, что ещё изменится, счётчик] */
+const DATA_PARTS=[
+ ['lessons','Уроки','Вместе с оценками и посещаемостью',()=>D.lessons.length],
+ ['students','Ученики','Их оценки, посещаемость, оплаты и репетиторские занятия',()=>D.students.length],
+ ['classes','Классы и кружки','Вместе с их уроками и расписанием; ученики останутся',()=>D.classes.length],
+ ['colleagues','Коллеги','Ссылки на них в карточках очистятся',()=>D.colleagues.length],
+ ['materials','Материалы','Вместе с файлами',()=>D.materials.length],
+ ['library','Библиотека уроков','Уроки в расписании не меняются',()=>D.lessonTemplates.length],
+ ['planning','Планирование уроков','Темы, даты и отметки КТП',()=>D.planKtp.length],
+ ['announcements','Объявления','',()=>D.announcements.length],
+ ['work','Совещания, задачи и документы','Вместе с файлами документов',()=>D.meetings.length+D.workTasks.length+D.documents.length]
+];
+function accDataHtml(){
+ let skip=D.settings.cloudSkip||{},forced={};
+ CLOUD_GROUPS.forEach(g=>{if(skip[g.key])(g.needs||[]).forEach(k=>forced[k]=g.label)});
+ let cloud=!CLOUD_ON?'':'<div class="card acc-card"><h2>Что загружать в облако</h2><div class="acc-rows">'+CLOUD_GROUPS.map(g=>{
+   let note=forced[g.key]?'Отключено вместе с «'+forced[g.key]+'»':g.note||'';
+   return '<label class="acc-row"><span><b>'+g.label+'</b><span>'+note+'</span></span><input type="checkbox" class="switch" data-cloud="'+g.key+'" '+(skip[g.key]?'':'checked')+(forced[g.key]?' disabled':'')+' onchange="accSetUpload(\''+g.key+'\',this.checked)"></label>';
+  }).join('')+'</div><p class="muted small">Выключенное хранится только в этом браузере и не появится на других устройствах. Сделайте резервную копию, чтобы не потерять его.</p>'+
+  (cloudUser()?'<div class="acc-actions"><button type="button" class="danger" onclick="accDeleteCloud()">Удалить все данные из облака</button></div>':'')+'</div>';
+ let del='<div class="card acc-card"><h2>Удалить по отдельности</h2><div class="acc-rows">'+DATA_PARTS.map(p=>{
+   let n=p[3]();
+   return '<div class="acc-row"><div><b>'+p[1]+' · '+n+'</b><span>'+p[2]+'</span></div><button type="button" class="danger" data-del="'+p[0]+'" onclick="accDeletePart(\''+p[0]+'\')"'+(n?'':' disabled')+'>Удалить</button></div>';
+  }).join('')+'</div><p class="muted small">Удаление действует и в облаке после синхронизации.</p><div class="acc-actions"><button type="button" onclick="doBackup()">Сначала скачать копию</button></div></div>';
+ return '<div class="acc-cols">'+del+cloud+'</div>';
+}
+async function accSetUpload(key,on){
+ let g=CLOUD_GROUPS.find(x=>x.key===key);
+ if(!on&&!await uiConfirm('«'+g.label+'»: данные будут убраны из облака и останутся только в этом браузере. Продолжить?'))return render();
+ let skip=Object.assign({},D.settings.cloudSkip);
+ if(on)delete skip[key];
+ else{skip[key]=true;(g.needs||[]).forEach(k=>skip[k]=true)}
+ /* уроки и планирование не могут быть в облаке без классов */
+ if(on&&(key==='lessons'||key==='planning'))delete skip.roster;
+ if(on&&key==='roster'){delete skip.lessons;delete skip.planning}
+ D.settings.cloudSkip=skip;
+ save();render();
+ cloudSync({force:true});
+}
+/* Удаляет один раздел и ссылки на него. Возвращает идентификаторы файлов, которые больше не нужны. */
+function deleteDataPart(part){
+ let files=[];
+ const clearLessonRefs=()=>D.lessons.forEach(l=>{l.attendance={};l.grades={};delete l.behaviorNotes;delete l.asked});
+ if(part==='lessons')D.lessons=[];
+ else if(part==='students'){
+  clearLessonRefs();
+  D.lessons=D.lessons.filter(l=>!l.tutor);
+  D.students=[];D.tutorPayments=[];
+  D.classes.forEach(c=>{if(c.seating)c.seating.seats={}});
+  S.studentId=null;S.selectedStudentIds=new Set();
+ }else if(part==='classes'){
+  D.lessons=D.lessons.filter(l=>l.tutor);
+  D.classes=[];D.planStatus=[];D.planEntries=[];D.planLessons=[];D.planCalendar={};
+  D.settings.formalSchedule=[];
+  if(D.settings.assistant&&D.settings.assistant.notes)D.settings.assistant.notes.classes=[];
+  D.students.forEach(s=>{s.classIds=[];delete s.pointsByClass});
+  S.classId=null;
+ }else if(part==='colleagues'){
+  [['class',D.classes],['student',D.students],['lesson',D.lessons]].forEach(([entity,list])=>list.forEach(x=>Object.keys(x.customFields||{}).forEach(k=>{
+   let fd=fieldByKey(entity,k);if(fd&&fd.type==='colleagueLink')x.customFields[k]='';
+  })));
+  D.colleagues=[];
+ }else if(part==='materials'){
+  files=D.materials.map(m=>m.id);D.materials=[];
+  D.lessons.concat(D.lessonTemplates).forEach(x=>{x.materialIds=[]});
+  (D.planEntries||[]).concat(D.planLessons||[]).forEach(x=>{x.materials=[]});
+ }else if(part==='library')D.lessonTemplates=[];
+ else if(part==='planning'){
+  D.lessons.forEach(l=>{if(l.ktpId){delete l.ktpId;delete l.customFields.ktpNumber;delete l.customFields.ktpDate}});
+  D.planKtp=[];D.planStatus=[];D.planEntries=[];D.planLessons=[];D.federalKtp=[];D.planCalendar={};
+ }else if(part==='announcements')D.announcements=[];
+ else if(part==='work'){
+  files=D.documents.map(m=>m.id);D.meetings=[];D.workTasks=[];D.documents=[];
+ }
+ return files;
+}
+async function accDeletePart(part){
+ let p=DATA_PARTS.find(x=>x[0]===part);
+ if(!await uiConfirm('Удалить «'+p[1]+'» ('+p[3]()+')? '+(p[2]?p[2]+'. ':'')+'Вернуть можно будет только из резервной копии.'))return;
+ let files=deleteDataPart(part);
+ if(files.length&&CLOUD_ON)cloudSetMeta({drop:(cloudMeta().drop||[]).concat(files)});
+ if(!save())return;
+ for(let id of files)await fileStoreDelete(id).catch(()=>{});
+ render();
+}
+
 /* ---------- страница ---------- */
 function accountPage(){
  if(!CLOUD_ON){
   return '<div class="acc"><h1>Личный кабинет</h1><div class="card acc-card"><h2>Облако пока не подключено</h2>'+
    '<p class="muted">Чтобы данные хранились в облаке и синхронизировались между устройствами, подключите проект Supabase: заполните <code>js/cloud-config.js</code> (адрес проекта и публичный ключ). Инструкция — в <code>supabase/README.md</code>.</p>'+
-   '<p class="muted">Пока всё работает как раньше: данные хранятся в этом браузере, резервные копии можно делать вручную.</p></div>'+accLocalCard()+'</div>';
+   '<p class="muted">Пока всё работает как раньше: данные хранятся в этом браузере, резервные копии можно делать вручную.</p></div>'+accTabsHtml()+(S.accTab==='profile'?accProfileHtml():S.accTab==='data'?accDataHtml():accLocalCard())+'</div>';
  }
  let u=cloudUser();
  if(!u)return '<div class="acc"><div class="acc-welcome"><div class="acc-pitch"><h1>Личный кабинет</h1><p class="acc-lead">Ваши данные всегда под рукой: на любом устройстве и даже без интернета.</p><ul class="acc-perks">'+
   '<li>'+icon('refresh')+'<div><b>Синхронизация</b><span>Классы, уроки, оценки и материалы сохраняются в облаке сами.</span></div></li>'+
   '<li>'+icon('wifi-off')+'<div><b>Работает без сети</b><span>Дневник открывается офлайн, а изменения отправятся, когда появится интернет.</span></div></li>'+
-  '<li>'+icon('stats')+'<div><b>Ваша статистика</b><span>Сколько дней вы в дневнике, какие разделы любите, календарь заходов.</span></div></li>'+
+  '<li>'+icon('stats')+'<div><b>Ваша статистика</b><span>Сколько дней вы в дневнике, календарь заходов.</span></div></li>'+
   '<li>'+icon('download')+'<div><b>Резервные копии остаются</b><span>Файл с копией можно скачать в любой момент, как раньше.</span></div></li></ul></div>'+accAuthCard()+'</div>'+accLocalCard()+'</div>';
  if(!CLOUD.stats&&!ACC.loading)setTimeout(()=>accLoadStats(),0);
- let ini=(u.name||u.email||'?').trim().charAt(0).toUpperCase();
- return '<div class="acc"><div class="acc-hero"><div class="acc-avatar" aria-hidden="true">'+e(ini)+'</div>'+
-  '<div class="acc-hero-main"><h1>'+e(u.name||'Личный кабинет')+'</h1><div class="acc-hero-sub">'+e(u.email||'')+'</div></div>'+
-  '<button type="button" class="acc-hero-btn" onclick="accSignOut()">'+icon('door')+'Выйти</button></div>'+
+ let name=D.settings.teacherName||u.name,tab=S.accTab||'overview';
+ let ini=(name||u.email||'?').trim().charAt(0).toUpperCase();
+ let body=tab==='profile'?accProfileHtml():tab==='data'?accDataHtml():
   '<div class="card acc-card" id="acc-status">'+accStatusHtml()+'</div>'+
-  (CLOUD.recovery||ACC.pwOpen?accPasswordCard():'')+
   '<div id="acc-stats">'+accStatsHtml()+'</div>'+
   '<div class="card acc-card"><h2>Аккаунт</h2><div class="acc-actions">'+
    '<button type="button" onclick="accTogglePw()">Сменить пароль</button>'+
-   '<button type="button" onclick="accDeleteCloud()">Удалить данные из облака</button>'+
    '<button type="button" class="danger" onclick="accDeleteAccount()">Удалить аккаунт</button></div>'+
-   '<div class="muted small">Данные в этом браузере при этом не удаляются. Резервные копии файлом по-прежнему доступны в разделе «Резервная копия».</div></div></div>';
+   '<div class="muted small">Данные в этом браузере при этом не удаляются.</div></div>';
+ return '<div class="acc"><div class="acc-hero"><div class="acc-avatar" aria-hidden="true">'+e(ini)+'</div>'+
+  '<div class="acc-hero-main"><h1>'+e(name||'Личный кабинет')+'</h1><div class="acc-hero-sub">'+e(u.email||'')+'</div></div>'+
+  '<button type="button" class="acc-hero-btn" onclick="accSignOut()">'+icon('door')+'Выйти</button></div>'+
+  accTabsHtml()+
+  (CLOUD.recovery||ACC.pwOpen?accPasswordCard():'')+
+  body+'</div>';
 }
 function accAuthCard(){
  let up=ACC.mode==='up';

@@ -15,15 +15,15 @@ if(!full&&!/access_token=/.test(location.hash)&&matchMedia('(pointer:coarse)').m
 
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="preconnect" href="https://api.open-meteo.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&amp;display=swap" media="print" onload="this.media='all'">
-<link rel="stylesheet" href="css/styles.css?v=21">
+<link rel="stylesheet" href="css/styles.css?v=22">
 <script>
 /* Подключаем стили и шрифты только выбранной темы — остальные загружаются при переключении. */
 (function(){
 var T=window.THEME_ASSETS={
- cyber:{css:'css/theme-cyber.css?v=5',font:'https://fonts.googleapis.com/css2?family=Exo+2:wght@400;500;600;700&family=Russo+One&family=JetBrains+Mono:wght@400;600&display=swap'},
- web3:{css:'css/theme-web3.css?v=4',font:'https://fonts.googleapis.com/css2?family=Unbounded:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap'},
- korean:{css:'css/theme-korean.css?v=3',font:'https://fonts.googleapis.com/css2?family=Noto+Serif:wght@400;500;600;700&family=Manrope:wght@400;500;600;700&display=swap'},
- holo:{css:'css/theme-holo.css?v=3',font:'https://fonts.googleapis.com/css2?family=Tektur:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap'}
+ cyber:{css:'css/theme-cyber.css?v=6',font:'https://fonts.googleapis.com/css2?family=Exo+2:wght@400;500;600;700&family=Russo+One&family=JetBrains+Mono:wght@400;600&display=swap'},
+ web3:{css:'css/theme-web3.css?v=5',font:'https://fonts.googleapis.com/css2?family=Unbounded:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap'},
+ korean:{css:'css/theme-korean.css?v=4',font:'https://fonts.googleapis.com/css2?family=Noto+Serif:wght@400;500;600;700&family=Manrope:wght@400;500;600;700&display=swap'},
+ holo:{css:'css/theme-holo.css?v=4',font:'https://fonts.googleapis.com/css2?family=Tektur:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap'}
 };
 var t=null;try{t=localStorage.getItem('teacher-diary-theme')}catch(e){}
 if(!/^(light|dark|korean|holo|cyber|web3)$/.test(t))t='dark';
@@ -36,10 +36,10 @@ if(T[t]){r.classList.add(t);document.write('<link rel="stylesheet" href="'+T[t].
 <link rel="stylesheet" href="css/cursors.css?v=2">
 <link rel="stylesheet" href="css/print-editor.css?v=1">
 <link rel="stylesheet" href="css/stats.css?v=4">
-<link rel="stylesheet" href="css/library.css?v=9">
+<link rel="stylesheet" href="css/library.css?v=10">
 <link rel="stylesheet" href="css/file-viewer.css?v=1">
 <link rel="stylesheet" href="css/settings.css?v=3">
-<link rel="stylesheet" href="css/ui.css?v=2"><link rel="stylesheet" href="css/boot.css?v=2"><link rel="stylesheet" href="css/dialogs.css?v=1"><link rel="stylesheet" href="css/print-period.css?v=1"><link rel="stylesheet" href="css/pages.css?v=2"><link rel="stylesheet" href="css/tour.css?v=1"><link rel="stylesheet" href="css/account.css?v=3"><link rel="stylesheet" href="css/gate.css?v=1">
+<link rel="stylesheet" href="css/ui.css?v=3"><link rel="stylesheet" href="css/boot.css?v=2"><link rel="stylesheet" href="css/dialogs.css?v=1"><link rel="stylesheet" href="css/print-period.css?v=1"><link rel="stylesheet" href="css/pages.css?v=2"><link rel="stylesheet" href="css/tour.css?v=1"><link rel="stylesheet" href="css/account.css?v=4"><link rel="stylesheet" href="css/gate.css?v=2">
 <style>
   .save-error{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:2147482000;width:min(640px,calc(100vw - 32px));display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:12px 16px;border-radius:12px;border:2px solid #d6404a;background:var(--color-surface,#111318);color:var(--color-text-primary,#f2f4f7);box-shadow:0 8px 30px rgb(0 0 0 / .35);font-size:.875rem}
   .save-error span{flex:1 1 260px}
@@ -59,7 +59,7 @@ window.bootWatchdog=setTimeout(window.bootContacts,Math.max(0,5000-performance.n
 <script defer src="js/01-constants.js?v=11"></script>
 <script defer src="js/02-storage.js?v=9"></script>
 <script defer src="js/03-indexeddb.js?v=7"></script>
-<script defer src="js/04-utils.js?v=7"></script>
+<script defer src="js/04-utils.js?v=8"></script>
 <script defer src="js/04b-dialogs.js?v=1"></script>
 <script defer src="js/05-charts.js?v=8"></script>
 <script defer src="js/06-lesson-status.js?v=7"></script>
@@ -91,7 +91,7 @@ window.bootWatchdog=setTimeout(window.bootContacts,Math.max(0,5000-performance.n
 <script defer src="js/23-search.js?v=5"></script>
 <script defer src="js/24-stats.js?v=12"></script>
 <script defer src="js/25-settings.js?v=29"></script>
-<script defer src="js/26-backup.js?v=14"></script>
+<script defer src="js/26-backup.js?v=15"></script>
 <script defer src="js/28-planning.js?v=13"></script>
 <script defer src="js/29-tutor-core.js?v=3"></script>
 <script defer src="js/30-tutor-home.js?v=4"></script>
@@ -100,8 +100,8 @@ window.bootWatchdog=setTimeout(window.bootContacts,Math.max(0,5000-performance.n
 <script defer src="js/33-tutor-pages.js?v=4"></script>
 <script defer src="js/34-tour.js?v=2"></script>
 <script defer src="js/cloud-config.js?v=2"></script>
-<script defer src="js/35-cloud.js?v=2"></script>
-<script defer src="js/36-account.js?v=4"></script>
+<script defer src="js/35-cloud.js?v=3"></script>
+<script defer src="js/36-account.js?v=5"></script>
 <script defer src="js/37-gate.js?v=1"></script>
 <script defer src="js/27-init.js?v=18"></script>
 <script>if('serviceWorker' in navigator&&location.protocol.startsWith('http'))window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){})})</script>

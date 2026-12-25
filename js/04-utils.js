@@ -91,22 +91,49 @@ function tzOffsetLabel(tz,ms){
 function tzCity(tz){
  if(!tz)return'';
  let p=TZ_PRESETS.find(x=>x[0]===tz);if(p)return p[1];
+ try{let n=new Intl.DateTimeFormat('ru-RU',{timeZone:tz,timeZoneName:'longGeneric'}).formatToParts(0).find(x=>x.type==='timeZoneName');if(n)return n.value}catch(err){}
  return String(tz).split('/').pop().replace(/_/g,' ');
 }
 function tzName(tz){return tzCity(tz)+' ('+tzOffsetLabel(tz)+')'}
-function tzAllZones(){
- try{if(Intl.supportedValuesOf)return Intl.supportedValuesOf('timeZone')}catch(err){}
- return[];
+/* Список для выбора: по одной строке на каждый пояс, по порядку от −12 до +12.
+   [зона, города, летнее время]. Две строки с одним смещением — только если различаются правила перевода часов. */
+const TZ_LIST=[
+ ['Etc/GMT+12','остров Бейкер'],['Pacific/Pago_Pago','Паго-Паго'],['Pacific/Honolulu','Гонолулу'],['Pacific/Marquesas','Маркизские острова'],
+ ['America/Anchorage','Анкоридж',1],['America/Los_Angeles','Лос-Анджелес, Ванкувер',1],['America/Denver','Денвер',1],
+ ['America/Chicago','Чикаго',1],['America/Mexico_City','Мехико'],['America/New_York','Нью-Йорк, Торонто',1],['America/Bogota','Богота, Лима'],
+ ['America/Halifax','Галифакс',1],['America/Caracas','Каракас, Ла-Пас'],['America/St_Johns','Сент-Джонс',1],['America/Argentina/Buenos_Aires','Буэнос-Айрес, Сан-Паулу'],
+ ['America/Noronha','Фернанду-ди-Норонья'],['Atlantic/Cape_Verde','Кабо-Верде'],['Atlantic/Reykjavik','Рейкьявик'],['Europe/London','Лондон, Лиссабон',1],
+ ['Africa/Lagos','Лагос, Алжир'],['Europe/Berlin','Берлин, Париж, Мадрид, Прага',1],
+ ['Europe/Kaliningrad','Калининград, Йоханнесбург'],['Europe/Kyiv','Киев, Кишинёв, Афины, Иерусалим',1],
+ ['Europe/Moscow','Москва, Минск, Стамбул'],['Asia/Tehran','Тегеран'],['Europe/Samara','Самара, Дубай, Тбилиси, Ереван, Баку'],['Asia/Kabul','Кабул'],
+ ['Asia/Yekaterinburg','Екатеринбург, Ташкент, Алматы'],['Asia/Kolkata','Дели, Мумбаи'],['Asia/Kathmandu','Катманду'],
+ ['Asia/Omsk','Омск, Бишкек'],['Asia/Yangon','Янгон'],['Asia/Novosibirsk','Новосибирск, Красноярск, Бангкок'],
+ ['Asia/Irkutsk','Иркутск, Шанхай, Сингапур'],['Asia/Yakutsk','Якутск, Токио, Сеул'],['Australia/Darwin','Дарвин'],['Australia/Adelaide','Аделаида',1],
+ ['Asia/Vladivostok','Владивосток, Брисбен'],['Australia/Sydney','Сидней, Мельбурн',1],['Asia/Magadan','Магадан'],
+ ['Asia/Kamchatka','Камчатка, Фиджи'],['Pacific/Auckland','Окленд',1]
+];
+/* Смещения зимой и летом (по полушарию — в любом порядке): по ним узнаём, какой строке соответствует зона. */
+function tzRules(tz){
+ let y=new Date().getFullYear(),a=tzOffsetMin(Date.UTC(y,0,15),tz),b=tzOffsetMin(Date.UTC(y,6,15),tz);
+ return{std:Math.min(a,b),dst:Math.max(a,b),key:a+'/'+b};
 }
-/* <select> с часовыми поясами. autoLabel — подпись для пустого значения. */
+function tzStdLabel(min){
+ let a=Math.abs(min),p=n=>String(n).padStart(2,'0');
+ return 'UTC'+(min<0?'−':'+')+p(Math.floor(a/60))+':'+p(a%60);
+}
+/* <select> с часовыми поясами. autoLabel — подпись для пустого значения.
+   Сохранённая ранее зона, которой нет в списке, занимает строку с теми же правилами и не меняется. */
 function tzSelectHtml(id,value,autoLabel,onchange){
- let known=new Set(TZ_PRESETS.map(x=>x[0]));
+ let rows=TZ_LIST.filter(x=>validTz(x[0])).map(x=>({v:x[0],cities:x[1],r:tzRules(x[0])}));
+ if(value&&validTz(value)&&!rows.some(x=>x.v===value)){
+  let r=tzRules(value),same=rows.find(x=>x.r.key===r.key);
+  if(same){same.v=value;if(!same.cities.includes(tzCity(value)))same.cities=tzCity(value)+', '+same.cities}
+  else rows.push({v:value,cities:tzCity(value),r});
+ }
+ rows.sort((a,b)=>a.r.std-b.r.std||a.r.dst-b.r.dst);
  let opt=(v,label)=>'<option value="'+e(v)+'"'+(v===value?' selected':'')+'>'+e(label)+'</option>';
- let rest=tzAllZones().filter(z=>!known.has(z)&&z!=='UTC');
- let extra=value&&!known.has(value)&&!rest.includes(value)?opt(value,tzName(value)):'';
  return '<select id="'+id+'"'+(onchange?' onchange="'+onchange+'"':'')+'>'+opt('',autoLabel)+
-  '<optgroup label="Популярные">'+TZ_PRESETS.map(x=>opt(x[0],x[1]+' ('+tzOffsetLabel(x[0])+')')).join('')+'</optgroup>'+
-  (rest.length?'<optgroup label="Все остальные">'+rest.map(z=>opt(z,z.replace(/_/g,' ')+' ('+tzOffsetLabel(z)+')')).join('')+'</optgroup>':'')+extra+'</select>';
+  rows.map(x=>opt(x.v,tzStdLabel(x.r.std)+' — '+x.cities+(x.r.dst!==x.r.std?' (есть летнее время)':''))).join('')+'</select>';
 }
 function setAppTimezone(v){
  if(v&&!validTz(v))v='';
