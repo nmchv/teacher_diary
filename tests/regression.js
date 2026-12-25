@@ -813,8 +813,13 @@ const tests={
   await page.evaluate(()=>document.querySelector('.main').scrollBy(0,200));
   assert.ok(Math.abs(await gap()-before)<.5,'сугроб отстаёт при прокрутке');
   /* и возвращается сразу после перерисовки экрана */
-  await page.evaluate(()=>render());
-  await page.waitForSelector('.main .card snow-cap',{timeout:500});
+  assert.ok(await page.evaluate(async()=>{render();await null;return !!document.querySelector('.main .card snow-cap')}),'после перерисовки снег пропал на кадр');
+  /* прирост снега меняет только контур: сам элемент и его картинка не пересоздаются */
+  assert.ok(await page.evaluate(async()=>{
+   const cap=document.querySelector('.main snow-cap'),path=cap.shadowRoot.querySelector('path'),d=path.getAttribute('d');
+   await new Promise(r=>setTimeout(r,5000));
+   return cap.isConnected&&cap.shadowRoot.querySelector('path')===path&&path.getAttribute('d')!==d&&!cap.style.backgroundImage;
+  }),'сугроб пересоздаётся или не растёт');
   await page.click('.snow-toggle');
   assert.equal(await page.locator('#snow').count(),0);
   assert.equal(await page.locator('snow-cap').count(),0);
