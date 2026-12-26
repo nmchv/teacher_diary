@@ -827,6 +827,82 @@ const tests={
   assert.equal(await page.locator('#snow').count(),0);
   assert.deepEqual(errors,[]);
  },
+ async 'слияние: правки с двух устройств объединяются, спор решает пользователь'(){
+  const state={};
+  const {page,errors}=await open({cloud:fakeCloud(state),auth:false,ready:false});
+  await fillGate(page,'anna@example.com');await page.waitForSelector('html[data-ready]');
+  await page.evaluate(()=>{D.students.push({id:'s1',lastName:'Первый',firstName:'Ученик',middleName:'',classIds:[],status:'active',customFields:{}});save()});
+  await page.waitForFunction(()=>!cloudMeta().dirty&&cloudMeta().rev>0);
+  /* «другое устройство»: новый ученик и отчество у прежнего; здесь в это же время — своя правка */
+  const other=(change)=>{const p=JSON.parse(JSON.stringify(state.payload));change(p.D);state.payload=p;state.revision++};
+  other(d=>{d.students[0].middleName='Оттуда';d.students.push({id:'s2',lastName:'Второй',firstName:'Ученик',classIds:[],status:'active',customFields:{}})});
+  await page.evaluate(()=>{P('s1').firstName='Здешний';save()});
+  await page.waitForFunction(()=>!cloudMeta().dirty&&D.students.length===2);
+  const r=await page.evaluate(()=>[P('s1').firstName,P('s1').middleName]);
+  assert.deepEqual(r,['Здешний','Оттуда']);
+  assert.equal(state.payload.D.students.length,2);
+  assert.equal(await page.locator('dialog.ui-dialog').count(),0,'без спора вопрос не нужен');
+  other(d=>{d.students[0].lastName='Облачный'});
+  await page.evaluate(()=>{P('s1').lastName='Местный';save()});
+  await page.click('dialog.ui-dialog button[value=ok]');
+  await page.waitForFunction(()=>!cloudMeta().dirty);
+  assert.equal(state.payload.D.students.find(x=>x.id==='s1').lastName,'Местный');
+  assert.deepEqual(errors,[]);
+ },
+ async 'слияние: удалённые в облаке данные не стирают записи на устройстве молча'(){
+  const state={};
+  const {page,errors}=await open({cloud:fakeCloud(state),auth:false,ready:false});
+  await fillGate(page,'anna@example.com');await page.waitForSelector('html[data-ready]');
+  await page.evaluate(()=>{D.students.push({id:'s1',lastName:'Первый',firstName:'Ученик',middleName:'',classIds:[],status:'active',customFields:{}});save()});
+  await page.waitForFunction(()=>!cloudMeta().dirty&&cloudMeta().rev>0);
+  state.payload={app:'teacher-diary',version:3,D:{classes:[],students:[],lessons:[],settings:{}}};state.revision=0;
+  await page.evaluate(()=>{window._m=cloudMerge().catch(()=>{})});
+  await page.click('dialog.ui-dialog button:has-text("Отмена")');
+  await page.click('dialog.ui-dialog button:has-text("Отмена")');
+  await page.evaluate(()=>window._m);
+  assert.equal(await page.evaluate(()=>D.students.length),1);
+  assert.deepEqual(errors,[]);
+ },
+ async 'слияние: удаление и правка, повторяющиеся id, осиротевший урок'(){
+  const {page}=await open();
+  const r=await page.evaluate(()=>{
+   const st=(id,n)=>({id,firstName:n,classIds:[]});
+   const base={classes:[{id:'c',name:'5А'}],students:[st('a','А'),st('b','Б')],lessons:[],workTasks:[{id:'w',t:1},{id:'w',t:2}]};
+   const mine=JSON.parse(JSON.stringify(base)),theirs=JSON.parse(JSON.stringify(base));
+   mine.students=[st('b','Б2')];                  /* удалили А, поправили Б */
+   theirs.students=[st('a','А')];                 /* удалили Б */
+   theirs.classes=[];
+   mine.lessons.push({id:'l',classId:'c'});
+   mine.workTasks.push({id:'x',t:3});
+   const m=mergeData(base,mine,theirs);
+   return {s:m.data.students.map(x=>x.firstName),c:m.data.classes.length,w:m.data.workTasks.length,n:m.conflicts.length};
+  });
+  assert.deepEqual(r,{s:['Б2'],c:1,w:3,n:0});
+ },
+ async 'таблицы: выгрузка читается обратно, импорт из CSV не дублирует'(){
+  const {page,errors}=await open();
+  await demo(page);
+  const r=await page.evaluate(async()=>{
+   const rows=await readXlsx(await xlsxBlob([studentSheets()]).arrayBuffer());
+   const before=D.students.length,again=importStudents(parseStudentRows(rows).list,[],false);
+   const csv='Фамилия;Имя;Класс;Дата рождения\n"Новиков";Пётр;5 а;01.02.2015\nОрлова;Инна;12Я;31.02.2015\n;безфамилии;;\n';
+   const parsed=parseStudentRows(readCsv(new TextEncoder().encode(csv).buffer));
+   const first=importStudents(parsed.list,[],true),second=importStudents(parsed.list,[],true);
+   const s=D.students.filter(x=>x.lastName==='Новиков').at(-1);
+   return {added:again.added,n:D.students.length-before,first:first.added,second:second.added,classes:first.newClasses,
+    date:s.customFields.birthDate,cls:C(s.classIds[0]).name,bad:parsed.badDates,skipped:parsed.skipped};
+  });
+  assert.deepEqual(r,{added:0,n:2,first:2,second:0,classes:['12Я'],date:'2015-02-01',cls:'5А',bad:1,skipped:1});
+  await page.evaluate(()=>goto('students'));
+  const [dl]=await Promise.all([page.waitForEvent('download'),page.click('button:has-text("Выгрузить в Excel")')]);
+  assert.match(dl.suggestedFilename(),/\.xlsx$/);
+  await dl.saveAs('/tmp/export.xlsx');
+  await page.click('button:has-text("Импорт из файла")');
+  await page.setInputFiles('#import-file',{name:'a.csv',mimeType:'text/csv',buffer:Buffer.from('ФИО\nЖуков Олег\n')});
+  await page.click('#import-go:not([disabled])');
+  assert.ok(await page.evaluate(()=>D.students.some(s=>s.lastName==='Жуков')));
+  assert.deepEqual(errors,[]);
+ },
  async 'часовой пояс: по порядку, по-русски, без повторов'(){
   const {page}=await open();
   const r=await page.evaluate(()=>['', 'Europe/Moscow','America/Toronto','Asia/Krasnoyarsk'].map(v=>{

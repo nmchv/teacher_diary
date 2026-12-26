@@ -15,7 +15,7 @@ function tutorStudentsPage(){
   let debts=active.filter(s=>tutorBalance(s.id)<-0.5);
   let archivedCount=D.students.filter(s=>s.tutor&&s.status==='archived').length;
   return '<div class="top"><div><h1>Ученики</h1><div class="muted">'+active.length+' активных'+(weekly?' · '+tutorPluralLessons(weekly)+' в неделю по постоянному расписанию':'')+(debts.length?' · <span style="color:var(--color-bad)">должников: '+debts.length+'</span>':'')+'</div></div>'+
-    '<div class="toolbar">'+addBtn('openNewStudent()','Новый ученик','primary')+'</div></div>'+
+    '<div class="toolbar"><button type="button" onclick="openStudentImport()">'+icon('upload')+'Импорт из файла</button><button type="button" onclick="exportTables()">'+icon('download')+'Выгрузить в Excel</button>'+addBtn('openNewStudent()','Новый ученик','primary')+'</div></div>'+
     '<div class="tu-filterbar"><input type="search" placeholder="Поиск по имени, предмету, цели" value="'+e(S.q||'')+'" oninput="tutorSearchInput(this.value)">'+
     (archivedCount?'<label class="tu-check" style="margin:0"><input type="checkbox" '+(S.showArchived?'checked':'')+' onchange="S.showArchived=this.checked;render()"> Показать архив ('+archivedCount+')</label>':'')+'</div>'+
     '<div id="tu-sgrid">'+tutorStudentGrid(list)+'</div>';

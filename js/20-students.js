@@ -113,7 +113,7 @@ function studentsPage(){
  let all=modeStudents().filter(s=>showArchived?true:s.status!=='archived');
  let filtered=sortStudentsList(all.filter(s=>(s.lastName+' '+s.firstName+' '+s.middleName).toLowerCase().includes(q)),S.studentSort);
  return '<div class="top"><div><h1>Ученики</h1><div class="muted">Единый список и персональные карточки</div></div>'+
-  '<div class="toolbar"><button onclick="openMassAdd()">'+icon('plus')+'Массовое добавление</button><button class="primary" onclick="openNewStudent()">'+icon('plus')+'Новый ученик</button></div></div>'+
+  '<div class="toolbar"><button onclick="openStudentImport()">'+icon('upload')+'Импорт из файла</button><button onclick="exportTables()">'+icon('download')+'Выгрузить в Excel</button><button onclick="openMassAdd()">'+icon('plus')+'Массовое добавление</button><button class="primary" onclick="openNewStudent()">'+icon('plus')+'Новый ученик</button></div></div>'+
   '<div class="card"><div class="row"><input placeholder="Поиск по ФИО" value="'+e(S.q)+'" oninput="studentSearchInput(this.value)">'+
    studentSortSelect('setStudentSort')+
    '<label style="display:flex;align-items:center;gap:6px;margin:0;flex:0"><input type="checkbox" style="width:auto" '+(showArchived?'checked':'')+' onchange="S.showArchived=this.checked;render()"> показать архив</label></div></div>'+

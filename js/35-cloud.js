@@ -291,10 +291,14 @@ async function cloudSyncInner(opts){
   else action=await cloudAskConflict(true);
   if(action===null&&remote===0&&!local)cloudSetMeta({uid:user.id,rev:0,dirty:false});
  }else if(remote>(m.rev||0)){
-  action=m.dirty?await cloudAskConflict(false):'pull';
+  action=m.dirty?'merge':'pull';
  }else if(m.dirty||opts.force)action='push';
- if(action==='wait'){cloudSetState('conflict');return}
- if(action==='pull'){
+ if(action==='merge'){
+  if(!opts.resolve&&cloudUiBusy()){CLOUD.pendingPull=true;cloudSetState('wait');return}
+  CLOUD.pendingPull=false;
+  await cloudMerge();
+ }else if(action==='wait'){cloudSetState('conflict');return}
+ else if(action==='pull'){
   if(!opts.resolve&&cloudUiBusy()){CLOUD.pendingPull=true;cloudSetState('wait');return}
   CLOUD.pendingPull=false;
   await cloudPull();
@@ -306,6 +310,10 @@ async function cloudSyncInner(opts){
   if(replace&&cloudMeta().replace===replace)cloudSetMeta({replace:0});
   await cloudSendActivity();
  }
+ /* всё совпадает с облаком, а основы для слияния ещё нет (дневник обновился) — запоминаем */
+ const now=cloudMeta();
+ if(now.uid===user.id&&!now.dirty&&now.rev===remote&&!await cloudBaseGet(user.id,now.rev))
+  await cloudBaseSet(user.id,now.rev,JSON.stringify(cloudFilter(D)));
  CLOUD.lastSync=new Date().toISOString();
  cloudSetState(cloudMeta().dirty?'wait':'idle');
 }
@@ -317,19 +325,42 @@ async function cloudAskConflict(firstLink){
  let keep=await uiDialog({kind:'confirm',okLabel:'Загрузить мои',message:'Тогда загрузить данные из этого браузера в облако? Облачная версия будет заменена.'});
  return keep?'force':'wait';
 }
-async function cloudPush(force){
+async function cloudPush(force,retry){
  let m=cloudMeta(),user=cloudUser(),seq=m.seq||0;
- let res=await cloudRpc('import_backup',{p_payload:cloudBuildPayload(),p_base_revision:force||m.uid!==user.id?null:(m.rev||0),p_force:!!force,p_device:cloudDeviceId()});
+ /* снимок «как отправили»: пока идёт запрос, D может измениться */
+ const sent=JSON.stringify(cloudBuildPayload());
+ let res=await cloudRpc('import_backup',{p_payload:JSON.parse(sent),p_base_revision:force||m.uid!==user.id?null:(m.rev||0),p_force:!!force,p_device:cloudDeviceId()});
  if(res&&res.conflict){
-  let a=await cloudAskConflict(false);
-  if(a==='pull')return cloudPull();
-  if(a==='force')return cloudPush(true);
+  if((retry||0)<3)return cloudMerge((retry||0)+1);
   cloudSetState('conflict');throw new CloudPostponed('postponed');
  }
  if(!res||!res.ok)throw new Error('облако отклонило данные');
  let now=cloudMeta();
  cloudSetMeta({uid:user.id,rev:res.revision,dirty:(now.seq||0)!==seq});
+ await cloudBaseSet(user.id,res.revision,JSON.stringify(JSON.parse(sent).D));
  if(res.skipped&&res.skipped.lessons)console.warn('Облако пропустило уроков:',res.skipped.lessons);
+}
+/* Подставляет данные из облака (или слитые), не уводя пользователя с открытого раздела. */
+async function cloudApply(payload){
+ CLOUD.applying=true;
+ try{
+  let view=S.view,cls=S.classId,stu=S.studentId;
+  if(payload.D&&payload.D.settings)cloudKeepLocal(payload.D,D);
+  await restoreFromPayload(payload,{keepFiles:true,fromCloud:true});
+  let x=payload.extras||{};
+  if(x.printPrefs&&typeof x.printPrefs==='object'&&Object.keys(x.printPrefs).length)localStorage.setItem('teacher-diary-print-prefs',JSON.stringify(x.printPrefs));
+  if(x.tourSeen){try{localStorage.setItem('teacher-diary-tour','seen')}catch(err){}}
+  /* мобильная версия всегда в режиме учителя и не должна менять настройку полной */
+  if(typeof wantMobile==='function'){D.settings.tutorMode=!!(payload.D.settings||{}).tutorMode;save()}
+  S.view=view;S.classId=cls;S.studentId=stu;
+  if(S.view==='class'&&!C(S.classId)||S.view==='student'&&!P(S.studentId))S.view='home';
+ }finally{CLOUD.applying=false}
+}
+function cloudRedraw(){
+ if(typeof initWeather==='function')try{initWeather()}catch(err){}
+ /* в мобильной версии раздел в рамке не перерисовываем: рамка загрузилась бы заново */
+ if(typeof wantMobile==='function'&&(route[0]==='section'||route[0]==='full'))return;
+ render();
 }
 async function cloudPull(){
  const seq=cloudMeta().seq||0;
@@ -339,24 +370,54 @@ async function cloudPull(){
  await new Promise(resolve=>uiWhenIdle(resolve));
  /* пока ждали ответ, здесь что-то сохранили: не затираем, следующий обмен разберётся */
  if((cloudMeta().seq||0)!==seq){cloudSchedule(300);return}
- CLOUD.applying=true;
- try{
-  let view=S.view,cls=S.classId,stu=S.studentId;
-  if(res.payload.D&&res.payload.D.settings)cloudKeepLocal(res.payload.D,D);
-  await restoreFromPayload(res.payload,{keepFiles:true,fromCloud:true});
-  let x=res.payload.extras||{};
-  if(x.printPrefs&&typeof x.printPrefs==='object'&&Object.keys(x.printPrefs).length)localStorage.setItem('teacher-diary-print-prefs',JSON.stringify(x.printPrefs));
-  if(x.tourSeen){try{localStorage.setItem('teacher-diary-tour','seen')}catch(err){}}
-  /* мобильная версия всегда в режиме учителя и не должна менять настройку полной */
-  if(typeof wantMobile==='function'){D.settings.tutorMode=!!(res.payload.D.settings||{}).tutorMode;save()}
-  S.view=view;S.classId=cls;S.studentId=stu;
-  if(S.view==='class'&&!C(S.classId)||S.view==='student'&&!P(S.studentId))S.view='home';
- }finally{CLOUD.applying=false}
+ await cloudApply(res.payload);
  cloudSetMeta({uid:user.id,rev:res.revision,dirty:false});
- if(typeof initWeather==='function')try{initWeather()}catch(err){}
- /* в мобильной версии раздел в рамке не перерисовываем: рамка загрузилась бы заново */
- if(typeof wantMobile==='function'&&(route[0]==='section'||route[0]==='full'))return;
- render();
+ await cloudBaseSet(user.id,res.revision,JSON.stringify(cloudFilter(D)));
+ cloudRedraw();
+}
+/* Объединить нельзя: пользователь выбирает версию целиком. */
+async function cloudChoose(){
+ const a=await cloudAskConflict(false);
+ if(a==='pull')return cloudPull();
+ if(a==='force')return cloudPush(true);
+ cloudSetState('conflict');throw new CloudPostponed('postponed');
+}
+/* И здесь, и в облаке есть новое: объединяем и отправляем результат. */
+async function cloudMerge(retry){
+ const user=cloudUser(),m=cloudMeta();
+ const base=m.uid===user.id?await cloudBaseGet(user.id,m.rev||0):null;
+ if(!base)return cloudChoose(); /* не с чем сравнивать */
+ const res=await cloudRpc('export_backup');
+ if(cloudMeta().replace){cloudSchedule(300);return}
+ /* номер версии не вырос — облачные данные удаляли. Это не повод стирать записи здесь: спрашиваем. */
+ if(!res||!res.payload||!(res.revision>(m.rev||0)))return cloudChoose();
+ await new Promise(resolve=>uiWhenIdle(resolve));
+ const theirs=res.payload.D;
+ const run=prefer=>{
+  const copy=x=>{const c=JSON.parse(JSON.stringify(x));c.settings=c.settings||{};return c};
+  const b=copy(base),mine=copy(D),t=copy(theirs);
+  /* что не загружается в облако, в слиянии не участвует: пустой раздел там — не удаление */
+  const skip=mergeData({s:cloudSkipOf(b)},{s:cloudSkipOf(mine)},{s:cloudSkipOf(t)},prefer).data.s||{};
+  [b,mine,t].forEach(x=>{x.settings.cloudSkip=skip});
+  return mergeData(cloudFilter(b),cloudFilter(mine),cloudFilter(t),prefer);
+ };
+ let merged=run('mine');
+ if(merged.conflicts.length){
+  const what=mergeDescribe(merged.conflicts,merged.data);
+  const mineWins=await uiDialog({kind:'confirm',okLabel:'Оставить здешнее',message:'На двух устройствах по-разному изменено одно и то же: '+what+'. Остальные правки объединены. Оставить вариант с этого устройства?'});
+  if(!mineWins){
+   const theirsWins=await uiDialog({kind:'confirm',okLabel:'Взять из облака',message:'Тогда взять для этих мест вариант из облака?'});
+   if(!theirsWins){cloudSetState('conflict');throw new CloudPostponed('postponed')}
+  }
+  /* считаем заново: пока окно было открыто, данные могли измениться */
+  merged=run(mineWins?'mine':'theirs');
+ }
+ await cloudApply(Object.assign({},res.payload,{D:merged.data}));
+ /* основа теперь — то, что лежит в облаке; объединённое ещё нужно отправить */
+ cloudSetMeta({uid:user.id,rev:res.revision,dirty:true});
+ await cloudBaseSet(user.id,res.revision,JSON.stringify(theirs));
+ cloudRedraw();
+ await cloudPush(false,retry);
 }
 
 /* ---------- файлы материалов: IndexedDB <-> Storage user-files/<uid>/f/<id> ---------- */
@@ -457,6 +518,7 @@ async function cloudFetchStats(days){
 }
 async function cloudDeleteData(){
  await cloudRpc('delete_cloud_data');
+ await cloudBaseClear();
  try{await cloudWipeFiles()}catch(err){console.warn(err)}
  cloudSetMeta({rev:0,dirty:cloudHasLocalData()});
  CLOUD.stats=null;
@@ -464,6 +526,7 @@ async function cloudDeleteData(){
 async function cloudDeleteAccount(){
  try{await cloudWipeFiles()}catch(err){console.warn(err)}
  await cloudRpc('delete_account');
+ await cloudBaseClear();
  try{localStorage.removeItem(CLOUD_SESSION_KEY);localStorage.removeItem(CLOUD_META_KEY);localStorage.removeItem(GATE_OWNER_KEY)}catch(err){}
  CLOUD.stats=null;cloudSetState('out');
  gateLock();

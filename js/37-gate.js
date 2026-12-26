@@ -17,6 +17,7 @@ function gateHasLocalData(){
 }
 async function gateWipeLocal(){
  await fileStoreClear();
+ await cloudBaseClear();
  Object.keys(localStorage).forEach(k=>{
   if(k.startsWith(LS_KEY)||k.startsWith(LS_KEY_V2)||k===CLOUD_META_KEY||k===ACTIVITY_KEY||k==='teacher-diary-print-prefs')localStorage.removeItem(k);
  });
