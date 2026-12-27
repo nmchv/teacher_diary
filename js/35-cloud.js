@@ -190,8 +190,10 @@ async function cloudVkStart(provider){
  if(!navigator.onLine)throw new CloudOffline('нет связи');
  const v=cloudVkPrepare();
  const challenge=cloudB64(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(v.verifier)));
- location.assign('https://id.vk.ru/authorize?'+new URLSearchParams(Object.assign({response_type:'code',client_id:CLOUD_CFG.vkAppId,redirect_uri:v.redirect,
-  state:v.state,code_challenge:challenge,code_challenge_method:'S256',scope:'vkid.personal_info email'},provider?{provider}:{})));
+ location.assign('https://id.vk.ru/authorize?'+new URLSearchParams({response_type:'code',client_id:CLOUD_CFG.vkAppId,redirect_uri:v.redirect,
+  state:v.state,code_challenge:challenge,code_challenge_method:'S256',scope:'vkid.personal_info email',
+  /* то же, что добавляет официальный виджет VK ID */
+  provider:provider||'vkid',prompt:'login',sdk_type:'vkid',v:'2.6.14',app_id:CLOUD_CFG.vkAppId}));
 }
 /* Код VK ID (ВКонтакте или Одноклассники) меняет на сессию только сервер: браузеру он на слово не верит. */
 async function cloudVkLogin(code,deviceId,v){
