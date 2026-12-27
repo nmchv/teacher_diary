@@ -519,6 +519,7 @@ function toggleTheme(){
  if(loaded)cloudStart();
  /* Экран загрузки лежит в m/index.html — убираем, когда страница нарисована (или показана ошибка). */
  clearTimeout(window.bootWatchdog);
+ document.documentElement.dataset.ready='1';
  const screen=$('boot-screen');
  if(!screen)return;
  screen.classList.add('boot-hidden');

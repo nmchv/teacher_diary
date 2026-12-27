@@ -97,6 +97,91 @@ const tests={
    assert.deepEqual(errors,[]);
   }
  },
+ async 'вход: без «Оставаться в системе» сессия живёт только во вкладке'(){
+  for(const remember of [false,true]){
+   const {page,ctx,errors}=await open({auth:false,ready:false,cloud:fakeCloud({})});
+   await page.waitForSelector('#gate[open]');
+   assert.equal(await page.isVisible('#app'),false);
+   if(remember)await page.check('#gate [name=remember]');
+   await fillGate(page,'a@example.com');
+   await page.waitForSelector('html[data-ready]');
+   await page.reload();await page.waitForSelector('html[data-ready]');
+   const next=await ctx.newPage();
+   await next.goto('http://app.test/');
+   await next.waitForSelector(remember?'html[data-ready]':'#gate[open]');
+   assert.equal(await next.isVisible('#app'),remember);
+   assert.deepEqual(errors,[]);
+  }
+ },
+ async 'вход: пока идёт загрузка, дневника не видно; отозванная сессия его не открывает'(){
+  let release;const wait=new Promise(r=>{release=r});
+  const cloud=async route=>{
+   const p=new URL(route.request().url()).pathname;
+   if(p.endsWith('/auth/v1/user')){await wait;return route.fulfill({status:403,headers:{'access-control-allow-origin':'*'},body:'{}'})}
+   return fakeCloud({})(route);
+  };
+  for(const url of ['','m/']){
+   const {page,errors}=await open({ready:false,url,cloud});
+   await page.waitForSelector('#boot-screen');
+   await page.waitForTimeout(500);
+   assert.equal(await page.isVisible(url?'#view':'#app'),false);
+   release();
+   await page.waitForSelector('#gate[open]');
+   assert.equal(await page.isVisible(url?'#view':'#app'),false);
+   assert.deepEqual(errors,[]);
+  }
+ },
+ async 'почта: три дня напоминание, потом дневник закрыт до подтверждения'(){
+  for(const url of ['','m/']){
+   const status={confirmed:false,deadline:new Date(Date.now()+2*864e5).toISOString()};
+   let sent=0;
+   const base=fakeCloud({});
+   const cloud=async route=>{
+    const p=new URL(route.request().url()).pathname;
+    const json=o=>route.fulfill({contentType:'application/json',headers:{'access-control-allow-origin':'*','access-control-allow-headers':'*'},body:JSON.stringify(o)});
+    if(route.request().method()!=='OPTIONS'){
+     if(p.endsWith('account_status'))return json(status);
+     if(p.endsWith('/otp')){sent++;return json({})}
+    }
+    return base(route);
+   };
+   const {page,errors}=await open({ready:false,url,cloud});
+   await page.waitForSelector('#confirm-bar');
+   assert.equal(await page.locator('#gate').count(),0);
+   status.deadline=new Date(Date.now()-1000).toISOString();
+   await page.reload();
+   await page.waitForSelector('#gate [data-act=check]');
+   assert.equal(await page.isVisible(url?'#view':'#app'),false);
+   await page.click('#gate [data-act=send]');
+   await page.waitForSelector('#gate .gate-msg.ok');
+   assert.equal(sent,1);
+   status.confirmed=true;
+   await page.click('#gate [data-act=check]');
+   await page.waitForSelector('#gate',{state:'detached'});
+   await page.waitForSelector(url?'#view':'#app',{state:'visible'});
+   assert.equal(await page.locator('#confirm-bar').count(),0);
+   assert.deepEqual(errors,[]);
+  }
+ },
+ async 'вход через ВКонтакте: уход на VK ID и возврат с кодом открывают дневник'(){
+  const base=fakeCloud({});let sent;
+  const cloud=async route=>{
+   const p=new URL(route.request().url()).pathname;
+   const json=o=>route.fulfill({contentType:'application/json',headers:{'access-control-allow-origin':'*','access-control-allow-headers':'*'},body:JSON.stringify(o)});
+   if(route.request().method()!=='OPTIONS'){
+    if(p.endsWith('/vk-auth')){sent=route.request().postDataJSON();return json({token_hash:'h'})}
+    if(p.endsWith('/verify'))return json({access_token:'t',refresh_token:'r',expires_in:3600,user:{id:'vk1',email:'v@example.com'}});
+   }
+   return base(route);
+  };
+  const before=`sessionStorage.setItem('teacher-diary-vk',sessionStorage.getItem('teacher-diary-vk')||JSON.stringify({verifier:'ver',state:'st',redirect:'http://app.test/'}))`;
+  const {page,errors}=await open({auth:false,ready:false,cloud,before,url:'?code=abc&device_id=dev&state=st'});
+  await page.waitForSelector('html[data-ready]');
+  assert.deepEqual(sent,{code:'abc',device_id:'dev',state:'st',code_verifier:'ver',redirect_uri:'http://app.test/'});
+  assert.equal(await page.evaluate(()=>location.search),'');
+  assert.equal(await page.evaluate(()=>cloudUser().id),'vk1');
+  assert.deepEqual(errors,[]);
+ },
  async 'вход: выход закрывает дневник, чужие записи другому аккаунту не уходят'(){
   const state={};
   const {page,errors}=await open({auth:false,ready:false,cloud:fakeCloud(state)});
