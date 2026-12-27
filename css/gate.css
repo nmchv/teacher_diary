@@ -22,6 +22,7 @@
 .gate .gate-check input{width:18px;height:18px;min-height:0;margin:0;padding:0;flex:0 0 auto;accent-color:#5B8DEF}
 .gate .gate-hint{color:#9299A7;font-size:13px;overflow-wrap:anywhere}
 .gate .gate-or{color:#9299A7;font-size:12px}
+.gate .gate-oauth{min-height:44px;display:flex;flex-direction:column}
 .gate .gate-vk{border-color:#0077FF;background:#0077FF;color:#fff}
 .confirm-bar{position:fixed;left:50%;bottom:84px;transform:translateX(-50%);z-index:2147481000;box-sizing:border-box;width:min(640px,calc(100vw - 24px));display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 14px;border:1px solid #5B8DEF;border-radius:12px;background:#111318;color:#F4F5F7;font:500 13px/1.4 Manrope,"Segoe UI",system-ui,sans-serif}
 .confirm-bar span{flex:1 1 220px;overflow-wrap:anywhere}

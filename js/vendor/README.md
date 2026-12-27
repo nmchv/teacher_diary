@@ -13,3 +13,5 @@
 Обновление PDF.js: `npm i pdfjs-dist`, затем скопировать `legacy/build/pdf.min.mjs` → `pdf.min.js`,
 `legacy/build/pdf.worker.min.mjs` → `pdf.worker.min.js`, а из `wasm/` — `jbig2.wasm`, `openjpeg.wasm`,
 `qcms_bg.wasm` и лицензии. После этого поднять `FV_VER` в `js/12b-file-viewer.js`.
+
+- `vkid-sdk.js` — @vkid/sdk 2.6.14 (`dist-sdk/umd/index.js`), лицензия MIT в `vkid-sdk-LICENSE`. Кнопки входа VK ID и Одноклассников.

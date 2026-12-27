@@ -97,7 +97,7 @@ function gateRender(msg,kind){
   '<button type="submit" class="gate-go">'+(up?'Создать аккаунт':'Войти')+'</button>'+
   (up?'':'<button type="button" class="gate-link">Забыли пароль?</button>')+
   '<p class="gate-or">или</p>'+
-  '<button type="button" class="gate-vk">'+(up?'Регистрация':'Войти')+' через ВКонтакте</button>'+
+  '<div class="gate-oauth"><button type="button" class="gate-vk">'+(up?'Регистрация':'Войти')+' через ВКонтакте</button></div>'+
   '</form>';
  const form=GATE.box.querySelector('form');
  form.elements.email.value=email;
@@ -110,6 +110,46 @@ function gateRender(msg,kind){
   try{await cloudVkStart()}catch(err){gateSay(gateErrText(err),'err')}
  });
  gateSay(msg||(navigator.onLine?'':'Нет интернета. Чтобы войти, нужна связь.'),kind||(navigator.onLine?'':'err'));
+ gateOAuth(form);
+}
+/* Кнопки VK ID и Одноклассников. Библиотека лежит у нас (js/vendor) и грузится только для окна входа.
+   Пока она не загрузилась или если не загрузится, остаётся обычная кнопка «через ВКонтакте». */
+let _vkSdk=null;
+function gateVkSdk(){
+ if(window.VKIDSDK)return Promise.resolve(window.VKIDSDK);
+ return _vkSdk||(_vkSdk=new Promise((resolve,reject)=>{
+  const s=document.createElement('script');
+  s.src=cloudSiteUrl()+'js/vendor/vkid-sdk.js?v=2.6.14';
+  s.onload=()=>window.VKIDSDK?resolve(window.VKIDSDK):reject(new Error('VK ID SDK'));
+  s.onerror=()=>{_vkSdk=null;s.remove();reject(new Error('VK ID SDK не загрузился'))};
+  document.head.appendChild(s);
+ }));
+}
+async function gateOAuth(form){
+ if(!CLOUD_CFG.vkAppId||!navigator.onLine)return;
+ try{
+  const VKID=await gateVkSdk(),box=form.querySelector('.gate-oauth');
+  if(!form.isConnected)return; /* пока грузилась, окно перерисовали */
+  const v=cloudVkPrepare();
+  VKID.Config.init({app:Number(CLOUD_CFG.vkAppId),redirectUrl:v.redirect,state:v.state,codeVerifier:v.verifier,
+   responseMode:VKID.ConfigResponseMode.Callback,source:VKID.ConfigSource.LOWCODE,scope:'vkid.personal_info email'});
+  const list=document.createElement('div');box.appendChild(list);
+  new VKID.OAuthList().render({container:list,oauthList:['vkid','ok_ru'],scheme:VKID.Scheme.DARK})
+   .on(VKID.WidgetEvents.ERROR,err=>console.warn('VK ID:',err)) /* в том числе закрытое окно входа */
+   .on(VKID.OAuthListInternalEvents.LOGIN_SUCCESS,p=>gateOAuthDone(p,v,form.elements.remember.checked));
+  box.querySelector('.gate-vk').remove();
+  const or=form.querySelector('.gate-or');if(or)or.remove(); /* у виджета своё «или» */
+ }catch(err){console.warn('VK ID:',err)}
+}
+async function gateOAuthDone(payload,v,remember){
+ if(GATE.busy||!GATE.box)return;
+ GATE.busy=true;gateSay('Подождите…');
+ cloudSetRemember(remember);
+ try{
+  await cloudVkLogin(payload.code,payload.device_id,v);
+  await gateEnter();
+ }catch(err){if(GATE.box)gateRender(gateErrText(err),'err')}
+ finally{GATE.busy=false}
 }
 /* Три дня прошли, а почта не подтверждена: она в чёрном списке, дневник закрыт, пока её не уберёт администратор. */
 function gateRenderConfirm(msg,kind){

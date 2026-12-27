@@ -43,6 +43,8 @@ async function open({before,ready=true,block,tour,api,auth=true,cloud,url='',dev
  /* внешние сервисы (прогноз и поиск городов) по умолчанию недоступны; тест может подставить свои ответы */
  if(api)await ctx.route(/open-meteo\.com/,api);
  if(cloud)await ctx.route(/supabase\.co/,cloud);
+ /* библиотека VK ID шлёт статистику на свои адреса — в проверках отвечаем пустым */
+ await ctx.route(/^https:\/\/([\w-]+\.)*(vk\.(ru|com)|mail\.ru|ok\.ru)\//,route=>route.fulfill({contentType:'application/json',headers:{'access-control-allow-origin':'http://app.test','access-control-allow-credentials':'true','access-control-allow-headers':'*'},body:'{}'}));
  if(auth)await ctx.addInitScript(signedIn);
  /* приветственный тур перекрывает страницу, поэтому в обычных проверках он «уже показан» */
  if(!tour)await ctx.addInitScript(()=>{try{localStorage.setItem('teacher-diary-tour','seen')}catch(e){}});
@@ -192,6 +194,41 @@ const tests={
   assert.deepEqual(sent,{code:'abc',device_id:'dev',state:'st',code_verifier:'ver',redirect_uri:'http://app.test/'});
   assert.equal(await page.evaluate(()=>location.search),'');
   assert.equal(await page.evaluate(()=>cloudUser().id),'vk1');
+  assert.deepEqual(errors,[]);
+ },
+ async 'вход: виджет ВКонтакте и Одноклассников рисуется и пускает в дневник'(){
+  for(const url of ['','m/']){
+   const real=await open({auth:false,ready:false,url,cloud:fakeCloud({})});
+   await real.page.waitForSelector('#gate [data-oauth=ok_ru]');
+   assert.equal(await real.page.locator('#gate [data-oauth=vkid]').count(),1);
+   assert.equal(await real.page.locator('#gate .gate-vk').count(),0);
+   /* настоящая библиотека должна уйти на VK ID с нашими проверочными значениями */
+   const [popup]=await Promise.all([real.ctx.waitForEvent('page'),real.page.click('#gate [data-oauth=ok_ru]')]);
+   await popup.waitForURL(/.*/).catch(()=>{});
+   const state=await real.page.evaluate(()=>JSON.parse(sessionStorage.getItem('teacher-diary-vk')).state);
+   assert.equal(await real.page.evaluate(()=>VKIDSDK.Config.get().state),state);
+   assert.deepEqual(real.errors,[]);
+  }
+  let sent;
+  const base=fakeCloud({});
+  const cloud=async route=>{
+   const p=new URL(route.request().url()).pathname;
+   const json=o=>route.fulfill({contentType:'application/json',headers:{'access-control-allow-origin':'*','access-control-allow-headers':'*'},body:JSON.stringify(o)});
+   if(route.request().method()!=='OPTIONS'){
+    if(p.endsWith('/vk-auth')){sent=route.request().postDataJSON();return json({token_hash:'h'})}
+    if(p.endsWith('/verify'))return json({access_token:'t',refresh_token:'r',expires_in:3600,user:{id:'ok1',email:'o@example.com'}});
+   }
+   return base(route);
+  };
+  /* подменная библиотека: сразу сообщает об успешном входе по нажатию */
+  const before=()=>{window.VKIDSDK={Config:{init(){}},ConfigResponseMode:{},ConfigSource:{},Scheme:{},WidgetEvents:{ERROR:'e'},OAuthListInternalEvents:{LOGIN_SUCCESS:'ok'},
+   OAuthList:class{render({container}){const on={},api={on:(k,f)=>{on[k]=f;return api}};const b=document.createElement('button');b.type='button';b.id='fake-ok';b.textContent='OK';b.onclick=()=>on.ok({code:'c',device_id:'d'});container.appendChild(b);return api}}}};
+  const {page,errors}=await open({auth:false,ready:false,cloud,before});
+  await page.click('#fake-ok');
+  await page.waitForSelector('html[data-ready]');
+  assert.deepEqual([sent.code,sent.device_id,sent.redirect_uri],['c','d','http://app.test/']);
+  assert.ok(sent.code_verifier.length>=43&&sent.state.length>=32);
+  assert.equal(await page.evaluate(()=>cloudUser().id),'ok1');
   assert.deepEqual(errors,[]);
  },
  async 'вход: выход закрывает дневник, чужие записи другому аккаунту не уходят'(){

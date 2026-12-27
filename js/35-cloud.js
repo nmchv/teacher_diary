@@ -68,7 +68,7 @@ const CLOUD_ERR={
  over_email_send_rate_limit:'Письмо уже отправляли. Подождите минуту.',validation_failed:'Проверьте адрес почты.',same_password:'Новый пароль совпадает со старым.',
  signup_disabled:'Регистрация отключена.',
  email_blocked:'Эта почта заблокирована: её не подтвердили за 3 дня. Разблокировать может только администратор.',
- vk_email_taken:'Такая почта уже зарегистрирована. Войдите по почте и паролю.',vk_failed:'ВКонтакте не подтвердил вход. Попробуйте ещё раз.'
+ vk_email_taken:'Такая почта уже зарегистрирована. Войдите по почте и паролю.',vk_failed:'Вход через ВКонтакте или Одноклассники не подтверждён. Попробуйте ещё раз.'
 };
 async function cloudRaw(path,opts,token){
  opts=opts||{};
@@ -176,15 +176,30 @@ function cloudUnconfirmed(){
 
 /* ---------- вход через ВКонтакте (VK ID, PKCE; код меняет на сессию функция supabase/functions/vk-auth) ---------- */
 const cloudB64=bytes=>btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
-async function cloudVkStart(){
- if(!CLOUD_CFG.vkAppId)throw new CloudAuthError('Вход через ВКонтакте пока не настроен.','vk_off');
- if(!navigator.onLine)throw new CloudOffline('нет связи');
+/* Проверочные значения одного входа. Лежат в sessionStorage: если VK вернёт не в окно виджета,
+   а переходом на сайт, вход завершит cloudVkFinish. */
+function cloudVkPrepare(){
  const random=()=>cloudB64(crypto.getRandomValues(new Uint8Array(48)));
  const v={verifier:random(),state:random(),redirect:cloudSiteUrl()};
  sessionStorage.setItem(CLOUD_VK_KEY,JSON.stringify(v));
+ return v;
+}
+async function cloudVkStart(){
+ if(!CLOUD_CFG.vkAppId)throw new CloudAuthError('Вход через ВКонтакте пока не настроен.','vk_off');
+ if(!navigator.onLine)throw new CloudOffline('нет связи');
+ const v=cloudVkPrepare();
  const challenge=cloudB64(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(v.verifier)));
  location.assign('https://id.vk.ru/authorize?'+new URLSearchParams({response_type:'code',client_id:CLOUD_CFG.vkAppId,redirect_uri:v.redirect,
   state:v.state,code_challenge:challenge,code_challenge_method:'S256',scope:'vkid.personal_info email'}));
+}
+/* Код VK ID (ВКонтакте или Одноклассники) меняет на сессию только сервер: браузеру он на слово не верит. */
+async function cloudVkLogin(code,deviceId,v){
+ let resp=await cloudRaw('/functions/v1/vk-auth',{method:'POST',body:{code,device_id:deviceId,state:v.state,code_verifier:v.verifier,redirect_uri:v.redirect}});
+ if(!resp.ok)throw await cloudErrFrom(resp);
+ const link=await resp.json();
+ resp=await cloudRaw('/auth/v1/verify',{method:'POST',body:{type:'magiclink',token_hash:link.token_hash}});
+ if(!resp.ok)throw await cloudErrFrom(resp);
+ cloudStoreSession(await resp.json());
 }
 /* Вернулись с сайта ВК. false — это обычный заход. */
 async function cloudVkFinish(){
@@ -195,12 +210,7 @@ async function cloudVkFinish(){
  sessionStorage.removeItem(CLOUD_VK_KEY);
  history.replaceState(null,'',location.pathname);
  if(!q.get('code'))return false; /* отменили на сайте ВК */
- let resp=await cloudRaw('/functions/v1/vk-auth',{method:'POST',body:{code:q.get('code'),device_id:q.get('device_id'),state:v.state,code_verifier:v.verifier,redirect_uri:v.redirect}});
- if(!resp.ok)throw await cloudErrFrom(resp);
- const link=await resp.json();
- resp=await cloudRaw('/auth/v1/verify',{method:'POST',body:{type:'magiclink',token_hash:link.token_hash}});
- if(!resp.ok)throw await cloudErrFrom(resp);
- cloudStoreSession(await resp.json());
+ await cloudVkLogin(q.get('code'),q.get('device_id'),v);
  return true;
 }
 async function cloudRecover(email){
