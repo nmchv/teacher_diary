@@ -3,8 +3,11 @@
 // Секреты: VK_APP_ID, SITE_URL (https://www.teacher.nmchv.ru/), при необходимости VK_SERVICE_TOKEN.
 const env = (name: string) => Deno.env.get(name) ?? "";
 const SITE = env("SITE_URL");
+// Приложение Android держит страницы внутри себя и обращается с этого адреса.
+const APP_ORIGIN = "https://appassets.androidplatform.net";
+const SITE_ORIGIN = SITE ? new URL(SITE).origin : "null";
 const cors = {
-  "Access-Control-Allow-Origin": SITE ? new URL(SITE).origin : "null",
+  "Access-Control-Allow-Origin": SITE_ORIGIN,
   "Access-Control-Allow-Headers": "authorization, apikey, content-type",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
@@ -34,6 +37,13 @@ const must = (r: { ok: boolean; data: any }) => {
 };
 
 Deno.serve(async (req: Request) => {
+  const resp = await handle(req);
+  if (req.headers.get("Origin") === APP_ORIGIN) resp.headers.set("Access-Control-Allow-Origin", APP_ORIGIN);
+  resp.headers.set("Vary", "Origin");
+  return resp;
+});
+
+async function handle(req: Request): Promise<Response> {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return reply(405, { code: "vk_failed" });
   try {
@@ -73,4 +83,4 @@ Deno.serve(async (req: Request) => {
     console.error(err);
     return reply(502, { code: "vk_failed" });
   }
-});
+}

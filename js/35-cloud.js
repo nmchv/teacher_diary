@@ -39,7 +39,8 @@ function cloudPutSession(s,remember){
  else try{sessionStorage.setItem(CLOUD_SESSION_KEY,JSON.stringify(s))}catch(err){}
 }
 /* Адрес дневника без /m/: сюда возвращают письма и ВКонтакте. */
-function cloudSiteUrl(){return location.origin+location.pathname.replace(/m\/(index\.html)?$/,'').replace(/index\.html$/,'')}
+/* В приложении Android страницы лежат внутри него, поэтому ссылки из писем и вход через ВК ведут на сайт. */
+function cloudSiteUrl(){if(window.TDAndroid)return 'https://www.teacher.nmchv.ru/';return location.origin+location.pathname.replace(/m\/(index\.html)?$/,'').replace(/index\.html$/,'')}
 function cloudUser(){let s=cloudSession();return s&&s.user?s.user:null}
 function cloudMeta(){let m=cloudLsGet(CLOUD_META_KEY);return m&&typeof m==='object'?m:{}}
 function cloudSetMeta(patch){let m=Object.assign(cloudMeta(),patch);cloudLsSet(CLOUD_META_KEY,m);return m}
@@ -184,13 +185,13 @@ function cloudVkPrepare(){
  sessionStorage.setItem(CLOUD_VK_KEY,JSON.stringify(v));
  return v;
 }
-async function cloudVkStart(){
+async function cloudVkStart(provider){
  if(!CLOUD_CFG.vkAppId)throw new CloudAuthError('Вход через ВКонтакте пока не настроен.','vk_off');
  if(!navigator.onLine)throw new CloudOffline('нет связи');
  const v=cloudVkPrepare();
  const challenge=cloudB64(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(v.verifier)));
- location.assign('https://id.vk.ru/authorize?'+new URLSearchParams({response_type:'code',client_id:CLOUD_CFG.vkAppId,redirect_uri:v.redirect,
-  state:v.state,code_challenge:challenge,code_challenge_method:'S256',scope:'vkid.personal_info email'}));
+ location.assign('https://id.vk.ru/authorize?'+new URLSearchParams(Object.assign({response_type:'code',client_id:CLOUD_CFG.vkAppId,redirect_uri:v.redirect,
+  state:v.state,code_challenge:challenge,code_challenge_method:'S256',scope:'vkid.personal_info email'},provider?{provider}:{})));
 }
 /* Код VK ID (ВКонтакте или Одноклассники) меняет на сессию только сервер: браузеру он на слово не верит. */
 async function cloudVkLogin(code,deviceId,v){

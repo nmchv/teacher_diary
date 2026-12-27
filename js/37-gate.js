@@ -97,7 +97,8 @@ function gateRender(msg,kind){
   '<button type="submit" class="gate-go">'+(up?'Создать аккаунт':'Войти')+'</button>'+
   (up?'':'<button type="button" class="gate-link">Забыли пароль?</button>')+
   '<p class="gate-or">или</p>'+
-  '<div class="gate-oauth"><button type="button" class="gate-vk">'+(up?'Регистрация':'Войти')+' через ВКонтакте</button></div>'+
+  '<div class="gate-oauth"><button type="button" class="gate-vk">'+(up?'Регистрация':'Войти')+' через ВКонтакте</button>'+
+  (window.TDAndroid?'<button type="button" class="gate-vk" data-provider="ok_ru">'+(up?'Регистрация':'Войти')+' через Одноклассники</button>':'')+'</div>'+
   '</form>';
  const form=GATE.box.querySelector('form');
  form.elements.email.value=email;
@@ -105,10 +106,10 @@ function gateRender(msg,kind){
  form.addEventListener('submit',gateSubmit);
  form.querySelectorAll('[data-mode]').forEach(b=>b.addEventListener('click',()=>{if(GATE.busy)return;GATE.mode=b.dataset.mode;gateRender()}));
  const forgot=form.querySelector('.gate-link');if(forgot)forgot.addEventListener('click',gateForgot);
- form.querySelector('.gate-vk').addEventListener('click',async()=>{
+ form.querySelectorAll('.gate-vk').forEach(b=>b.addEventListener('click',async()=>{
   cloudSetRemember(form.elements.remember.checked);
-  try{await cloudVkStart()}catch(err){gateSay(gateErrText(err),'err')}
- });
+  try{await cloudVkStart(b.dataset.provider)}catch(err){gateSay(gateErrText(err),'err')}
+ }));
  gateSay(msg||(navigator.onLine?'':'Нет интернета. Чтобы войти, нужна связь.'),kind||(navigator.onLine?'':'err'));
  gateOAuth(form);
 }
@@ -126,7 +127,8 @@ function gateVkSdk(){
  }));
 }
 async function gateOAuth(form){
- if(!CLOUD_CFG.vkAppId||!navigator.onLine)return;
+ /* в приложении Android виджет не работает (ему нужно всплывающее окно) — остаются кнопки с переходом */
+ if(window.TDAndroid||!CLOUD_CFG.vkAppId||!navigator.onLine)return;
  try{
   const VKID=await gateVkSdk(),box=form.querySelector('.gate-oauth');
   if(!form.isConnected)return; /* пока грузилась, окно перерисовали */

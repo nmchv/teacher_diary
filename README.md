@@ -15,9 +15,13 @@
 
 ## Android APK
 
-`android/twa/` — Android-оболочка мобильной PWA на базе Trusted Web Activity. Она открывает `/m/` в Chrome, поэтому используется та же веб-версия и её офлайн-кэш. Для сборки после установки JDK 17 и Android SDK запустите `node android/build-apk.mjs`; APK появится в `android/twa/app-release-signed.apk`.
+`android/app/` — самостоятельное приложение: дневник из этого репозитория кладётся внутрь APK и открывается без браузера. Сборка: `KEYSTORE=… KEYSTORE_PASSWORD=… bash android/app/build.sh`, готовый файл появится в `dist/`. Чтобы его можно было скачать с сайта, скопируйте его в `diary_lending/public/downloads/teacher-diary-android.apk`.
 
-Для полноэкранного запуска добавлен `/.well-known/assetlinks.json` с отпечатком сертификата APK. После публикации сайта Chrome проверит привязку домена и APK; до публикации откроет страницу во вкладке приложения. Keystore и пароль сборки хранятся локально в `android/` и исключены из Git; сохраните keystore для будущих обновлений APK.
+Ключ подписи и пароль храните у себя и не добавляйте в Git: без того же ключа новая версия не установится поверх старой. Приложение не обновляется вместе с сайтом — после изменений дневника APK нужно пересобрать.
+
+Вход через ВКонтакте и Одноклассники в приложении требует, чтобы функция `vk-auth` была развёрнута из этой версии репозитория.
+
+`android/twa/` — прежняя оболочка на базе Trusted Web Activity, открывающая сайт; для скачивания с сайта больше не используется.
 
 ## Windows
 
@@ -25,4 +29,4 @@
 
 ## Версии
 
-Номер общий: `APP_VERSION` в `js/01-constants.js`. Приложения показывают его с буквой: A — Android, W — Windows, P — веб-приложение Apple. При новом выпуске поднимите также `versionName`/`versionCode` в `android/twa/` и `artifactName` в `package.json`.
+Номер общий: `APP_VERSION` в `js/01-constants.js`. Приложения показывают его с буквой: A — Android, W — Windows, P — веб-приложение Apple. При новом выпуске поднимите также `VERSION_CODE` в `android/app/build.sh` и `artifactName` в `package.json`.

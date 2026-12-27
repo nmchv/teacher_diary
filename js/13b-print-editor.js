@@ -411,6 +411,7 @@ async function printSavePdf(){
 function printNow(){
  if(!PE||!PE.ready||PE.busy)return;
  let w=PE.frame.contentWindow;
+ if(window.TDAndroid){TDAndroid.print(PE.doc.documentElement.outerHTML);return}
  w.focus();w.print();
 }
 
