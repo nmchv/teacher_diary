@@ -126,7 +126,7 @@ function accLocalCard(){
 /* ---------- блок состояния синхронизации (обновляется отдельно от страницы) ---------- */
 function accStatusHtml(){
  let st=CLOUD.state,txt=cloudStateText();
- let btns='<button type="button" class="primary" onclick="accSyncNow()"'+(st==='sync'?' disabled':'')+'>'+icon('refresh')+'Синхронизировать сейчас</button>';
+ let btns='<button type="button" class="primary" onclick="accSyncNow()"'+(st==='sync'||st==='unconfirmed'?' disabled':'')+'>'+icon('refresh')+'Синхронизировать сейчас</button>';
  if(st==='conflict')btns='<button type="button" class="primary" onclick="accResolve(\'pull\')">Взять облачные данные</button><button type="button" onclick="accResolve(\'push\')">Загрузить мои в облако</button>';
  return '<div class="acc-status acc-st-'+st+'"><span class="acc-dot"></span><div class="acc-status-main"><b>'+e(txt)+'</b>'+
   '<span>'+(CLOUD.error?e(CLOUD.error)+' · ':'')+(CLOUD.lastSync?'последний обмен '+accFmtDateTime(CLOUD.lastSync):'Данные также лежат у вас в браузере')+'</span></div>'+btns+'</div>';

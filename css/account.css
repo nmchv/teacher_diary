@@ -23,19 +23,22 @@
 .acc-dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--color-text-secondary);flex:0 0 auto}
 .header-account{display:inline-flex;align-items:center;gap:7px}
 .header-account[data-state="idle"] .acc-dot{background:#2fa56a}
-.header-account[data-state="wait"] .acc-dot,.header-account[data-state="offline"] .acc-dot{background:#e3a21a}
-.header-account[data-state="sync"] .acc-dot{background:var(--color-accent);animation:acc-pulse 1s ease-in-out infinite}
+.header-account[data-state="wait"] .acc-dot,.header-account[data-state="offline"] .acc-dot,.header-account[data-state="sync"] .acc-dot{background:#e3a21a}
+.header-account[data-state="sync"] .acc-dot{animation:acc-pulse 1s ease-in-out infinite}
+.header-account[data-state="unconfirmed"] .acc-dot{background:#e5383b;box-shadow:0 0 6px #e5383b;animation:acc-blink 1s steps(1,end) infinite}
 .header-account[data-state="error"] .acc-dot,.header-account[data-state="conflict"] .acc-dot{background:#d9534f}
 .header-account[data-state="out"] .acc-dot,.header-account[data-state="off"] .acc-dot{display:none}
 @keyframes acc-pulse{50%{opacity:.25}}
-@media (prefers-reduced-motion:reduce){.header-account[data-state="sync"] .acc-dot{animation:none}}
+@keyframes acc-blink{50%{opacity:.15}}
+@media (prefers-reduced-motion:reduce){.header-account[data-state="sync"] .acc-dot,.header-account[data-state="unconfirmed"] .acc-dot,.acc-st-unconfirmed .acc-dot{animation:none}}
 
 .acc-status{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
 .acc-status-main{flex:1;min-width:200px;display:flex;flex-direction:column;gap:2px}
 .acc-status-main span{font-size:13px;color:var(--color-text-secondary)}
 .acc-status .acc-dot{width:12px;height:12px}
 .acc-st-idle .acc-dot{background:#2fa56a}.acc-st-wait .acc-dot,.acc-st-offline .acc-dot{background:#e3a21a}
-.acc-st-sync .acc-dot{background:var(--color-accent);animation:acc-pulse 1s ease-in-out infinite}
+.acc-st-unconfirmed .acc-dot{background:#e5383b;animation:acc-blink 1s steps(1,end) infinite}
+.acc-st-sync .acc-dot{background:#e3a21a;animation:acc-pulse 1s ease-in-out infinite}
 .acc-st-error .acc-dot,.acc-st-conflict .acc-dot{background:#d9534f}
 .acc-status .acc-status-main b{font-size:14px}
 

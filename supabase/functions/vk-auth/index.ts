@@ -55,6 +55,7 @@ Deno.serve(async (req: Request) => {
     } else {
       // Без почты от ВК заводим служебный адрес. С чужим аккаунтом по совпадению почты не объединяем.
       email = (user.email || `vk${vkId}.${crypto.randomUUID().slice(0, 8)}@vk.teacher.nmchv.ru`).toLowerCase();
+      if (must(await admin("/rest/v1/rpc/email_blocked", { p_email: email }))) return reply(403, { code: "email_blocked" });
       const created = await admin("/auth/v1/admin/users", {
         email,
         email_confirm: true,

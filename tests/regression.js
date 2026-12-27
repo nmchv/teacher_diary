@@ -131,11 +131,11 @@ const tests={
    assert.deepEqual(errors,[]);
   }
  },
- async 'почта: три дня напоминание, потом дневник закрыт до подтверждения'(){
+ async 'почта: до подтверждения нет сохранения в облако, через три дня дневник закрыт'(){
   for(const url of ['','m/']){
    const status={confirmed:false,deadline:new Date(Date.now()+2*864e5).toISOString()};
    let sent=0;
-   const base=fakeCloud({});
+   const state={},base=fakeCloud(state);
    const cloud=async route=>{
     const p=new URL(route.request().url()).pathname;
     const json=o=>route.fulfill({contentType:'application/json',headers:{'access-control-allow-origin':'*','access-control-allow-headers':'*'},body:JSON.stringify(o)});
@@ -148,18 +148,30 @@ const tests={
    const {page,errors}=await open({ready:false,url,cloud});
    await page.waitForSelector('#confirm-bar');
    assert.equal(await page.locator('#gate').count(),0);
+   await page.evaluate(async()=>{save();await cloudSync()});
+   assert.equal(state.pushes.length,0);
+   assert.equal(await page.evaluate(()=>CLOUD.state),'unconfirmed');
+   if(!url)assert.equal(await page.getAttribute('#cloud-btn','data-state'),'unconfirmed');
+   await page.click('#confirm-bar [data-act=send]');
+   await page.waitForFunction(()=>/отправлено/.test(document.getElementById('confirm-bar').textContent));
+   assert.equal(sent,1);
    status.deadline=new Date(Date.now()-1000).toISOString();
    await page.reload();
    await page.waitForSelector('#gate [data-act=check]');
    assert.equal(await page.isVisible(url?'#view':'#app'),false);
-   await page.click('#gate [data-act=send]');
-   await page.waitForSelector('#gate .gate-msg.ok');
-   assert.equal(sent,1);
+   assert.equal(await page.locator('#gate [data-act=send]').count(),0);
    status.confirmed=true;
    await page.click('#gate [data-act=check]');
    await page.waitForSelector('#gate',{state:'detached'});
    await page.waitForSelector(url?'#view':'#app',{state:'visible'});
    assert.equal(await page.locator('#confirm-bar').count(),0);
+   await page.evaluate(async()=>{D.students.push({id:'s1',lastName:'А',firstName:'Б',middleName:'',classIds:[],status:'active',customFields:{}});save();await cloudSync()});
+   await page.waitForFunction(()=>!cloudMeta().dirty&&CLOUD.state==='idle');
+   assert.ok(state.pushes.length>0);
+   if(!url){
+    assert.equal(await page.getAttribute('#cloud-btn','data-state'),'idle');
+    assert.equal(await page.locator('.side [data-view=account]').count(),0);
+   }
    assert.deepEqual(errors,[]);
   }
  },

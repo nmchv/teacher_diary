@@ -15,7 +15,7 @@ const CLOUD_ACCOUNT_KEY='teacher-diary-account';   /* подтверждена �
 const CLOUD_VK_KEY='teacher-diary-vk';             /* проверочные значения на время ухода на сайт ВК */
 
 /* state: off — облако не настроено; out — не вошли; idle — всё отправлено; wait — есть неотправленное;
-   sync — идёт обмен; offline — нет сети; conflict — нужно решение; error — сбой */
+   sync — идёт обмен; unconfirmed — почта не подтверждена, в облако не пишем; offline — нет сети; conflict — нужно решение; error — сбой */
 const CLOUD={state:CLOUD_ON?'out':'off',error:'',lastSync:null,pendingPull:false,applying:false,recovery:false,stats:null};
 let _cloudTimer=null,_cloudBusy=false,_cloudAgain=false;
 /* Свои правки уходят через CLOUD_PUSH_DELAY после сохранения, чужие проверяются раз в CLOUD_POLL_MS. */
@@ -67,6 +67,7 @@ const CLOUD_ERR={
  email_not_confirmed:'Почта не подтверждена. Откройте письмо со ссылкой.',over_request_rate_limit:'Слишком много попыток. Подождите минуту.',
  over_email_send_rate_limit:'Письмо уже отправляли. Подождите минуту.',validation_failed:'Проверьте адрес почты.',same_password:'Новый пароль совпадает со старым.',
  signup_disabled:'Регистрация отключена.',
+ email_blocked:'Эта почта заблокирована: её не подтвердили за 3 дня. Разблокировать может только администратор.',
  vk_email_taken:'Такая почта уже зарегистрирована. Войдите по почте и паролю.',vk_failed:'ВКонтакте не подтвердил вход. Попробуйте ещё раз.'
 };
 async function cloudRaw(path,opts,token){
@@ -118,6 +119,8 @@ async function cloudRpc(name,args){
 
 /* ---------- вход, регистрация, выход ---------- */
 async function cloudSignUp(email,password,name){
+ const check=await cloudRaw('/rest/v1/rpc/email_blocked',{method:'POST',body:{p_email:email}});
+ if(check.ok&&await check.json()===true)throw new CloudAuthError(CLOUD_ERR.email_blocked,'email_blocked');
  let resp=await cloudRaw('/auth/v1/signup',{method:'POST',body:{email,password,data:{display_name:name||''}}});
  if(!resp.ok)throw await cloudErrFrom(resp);
  let j=await resp.json();
@@ -159,12 +162,17 @@ async function cloudAccountStatus(){
  try{
   const r=await cloudWithin(6000,cloudRpc('account_status'));
   if(!r||typeof r.confirmed!=='boolean')return saved;
-  saved={uid:user.id,confirmed:r.confirmed,deadline:r.deadline};
+  saved={uid:user.id,confirmed:r.confirmed,deadline:r.deadline,blocked:r.blocked===true,exempt:r.exempt===true};
   cloudLsSet(CLOUD_ACCOUNT_KEY,saved);
  }catch(err){console.warn('Подтверждение почты:',err)}
  return saved;
 }
-const cloudOverdue=st=>!!(st&&!st.confirmed&&Date.now()>Date.parse(st.deadline));
+const cloudOverdue=st=>!!(st&&!st.confirmed&&!st.exempt&&(st.blocked||Date.now()>Date.parse(st.deadline)));
+/* Почта вошедшего точно не подтверждена: в облако ничего не пишем. */
+function cloudUnconfirmed(){
+ const user=cloudUser(),st=cloudLsGet(CLOUD_ACCOUNT_KEY);
+ return !!(user&&st&&st.uid===user.id&&!st.confirmed);
+}
 
 /* ---------- вход через ВКонтакте (VK ID, PKCE; код меняет на сессию функция supabase/functions/vk-auth) ---------- */
 const cloudB64=bytes=>btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
@@ -227,6 +235,7 @@ function cloudReadHash(){
 
 /* ---------- состояние ---------- */
 function cloudSetState(st,err){
+ if(st!=='out'&&st!=='off'&&cloudUnconfirmed()){st='unconfirmed';err=''}
  CLOUD.state=st;CLOUD.error=err||'';
  let btn=document.getElementById('cloud-btn');
  if(btn){btn.dataset.state=st;btn.title=cloudStateText()}
@@ -234,7 +243,7 @@ function cloudSetState(st,err){
 }
 function cloudStateText(){
  return({off:'Облако не настроено',out:'Вы не вошли — данные хранятся только в этом браузере',idle:'Всё сохранено в облаке',wait:'Есть изменения, отправим при подключении',
-  sync:'Синхронизация…',offline:'Нет сети — отправим, когда появится',conflict:'Нужно выбрать, какую версию оставить',error:'Ошибка синхронизации'})[CLOUD.state]||'';
+  sync:'Синхронизация…',unconfirmed:'Почта не подтверждена — в облако не сохраняется',offline:'Нет сети — отправим, когда появится',conflict:'Нужно выбрать, какую версию оставить',error:'Ошибка синхронизации'})[CLOUD.state]||'';
 }
 
 /* ---------- что считать «данными» ---------- */
@@ -333,6 +342,7 @@ async function cloudSync(opts){
  }catch(err){
   if(err instanceof CloudPostponed){/* состояние «нужно решение» уже выставлено */}
   else if(err instanceof CloudOffline)cloudSetState('offline');
+  else if(/email_not_confirmed/.test(err&&err.message))cloudSetState('unconfirmed');
   else if(err instanceof CloudAuthError&&(err.code==='session_expired'||err.code==='no_session'))cloudSetState('out');
   else{console.warn('Синхронизация:',err);cloudSetState('error',err&&err.message||'сбой')}
  }finally{_cloudBusy=false}
@@ -358,6 +368,8 @@ function cloudUiBusy(){
 async function cloudPoll(){
  if(!cloudSession()||!navigator.onLine||document.visibilityState!=='visible'||_cloudBusy||CLOUD.state==='conflict')return;
  const m=cloudMeta(),user=cloudUser();
+ if(cloudUnconfirmed())return;
+ if(CLOUD.state==='unconfirmed'){cloudSync();return} /* только что подтвердили */
  if(m.dirty||m.replace||m.uid!==user.id){cloudSync();return}
  try{
   const st=await cloudRpc('get_sync_status');
@@ -370,6 +382,11 @@ async function cloudSyncInner(opts){
  let m=cloudMeta(),linked=m.uid===user.id,local=cloudHasLocalData();
  let action=null; /* 'push' | 'pull' | 'force' | null */
  const replace=m.replace||0;
+ /* Почта не подтверждена: ничего не отправляем, только получаем то, что можно взять без потерь. */
+ if(cloudUnconfirmed()){
+  if(!replace&&!m.dirty&&remote>0&&(linked?remote>(m.rev||0):!local)&&!cloudUiBusy())await cloudPull();
+  cloudSetState('unconfirmed');return;
+ }
  if(replace)action='force';
  else if(opts.resolve==='pull')action='pull';
  else if(opts.resolve==='push')action='force';

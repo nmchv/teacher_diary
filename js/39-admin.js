@@ -1,7 +1,7 @@
 /* ===================== СУПЕР-АДМИНИСТРАТОР (вкладка личного кабинета) =====================
    Права проверяет сервер (supabase/migrations/…_super_admin.sql); здесь только интерфейс.
    Всё, что пришло от других пользователей, выводится только через e(). */
-const ADMIN={uid:null,is:false,users:null,notices:null,open:null,data:null,files:[],draftTitle:'',draftBody:'',error:'',loading:false};
+const ADMIN={uid:null,is:false,users:null,notices:null,blacklist:[],open:null,data:null,files:[],draftTitle:'',draftBody:'',error:'',loading:false};
 
 function isSuperAdmin(){const u=cloudUser();return !!u&&ADMIN.uid===u.id&&ADMIN.is}
 /* Спрашиваем у сервера один раз за вход. */
@@ -22,6 +22,7 @@ async function adminLoad(){
  try{
   const r=await Promise.all([cloudRpc('admin_list_users'),cloudRpc('admin_list_notifications')]);
   ADMIN.users=r[0]||[];ADMIN.notices=r[1]||[];
+  ADMIN.blacklist=await cloudRpc('admin_list_blacklist')||[];
  }catch(err){ADMIN.error=adminErr(err);ADMIN.users=ADMIN.users||[];ADMIN.notices=ADMIN.notices||[]}
  ADMIN.loading=false;adminPaint();
 }
@@ -43,7 +44,19 @@ function adminInnerHtml(){
    '<div class="acc-row"><div><b>'+e(u.name||u.email)+'</b><span>'+e(u.email)+(u.school?' · '+e(u.school):'')+' · классов '+Number(u.classes)+', учеников '+Number(u.students)+', уроков '+Number(u.lessons)+
    ' · был '+accFmtDateTime(u.lastActiveAt)+'</span></div><button type="button" onclick="adminOpen('+i+')">'+(ADMIN.open===u.id?'Скрыть':'Открыть')+'</button></div>'+
    (ADMIN.open===u.id?adminUserHtml(u):'')).join('')+'</div>';
- return send+users+'</div>';
+ return send+adminBlacklistHtml()+users+'</div>';
+}
+function adminBlacklistHtml(){
+ const list=ADMIN.blacklist||[];
+ return '<div class="card acc-card" id="adm-black"><h2>Чёрный список почт'+(list.length?' · '+list.length:'')+'</h2>'+(list.length?'<div class="acc-rows">'+list.map((b,i)=>
+   '<div class="acc-row"><div><b>'+e(b.email)+'</b><span>не подтверждена, заблокирована '+accFmtDateTime(b.blockedAt)+'</span></div><button type="button" onclick="adminUnblock('+i+')">Разблокировать</button></div>').join('')+'</div>'
+   :'<p class="muted">Пусто.</p>')+'</div>';
+}
+async function adminUnblock(i){
+ const b=ADMIN.blacklist[i];if(!b)return;
+ if(!await uiConfirm('Убрать '+b.email+' из чёрного списка? На подтверждение будет ещё 3 дня.'))return;
+ try{await cloudRpc('admin_unblock_email',{p_email:b.email});await adminLoad()}
+ catch(err){uiAlert(adminErr(err))}
 }
 function adminUserHtml(u){
  if(!ADMIN.data)return '<div class="adm-user muted">Загружаем данные…</div>';
