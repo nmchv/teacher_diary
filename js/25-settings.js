@@ -19,7 +19,7 @@ function settingsPage(){
    '<span class="set-hero-ic"><img src="favicon.svg" alt="" width="34" height="34"></span>'+
    '<div class="set-hero-main"><h1>Настройки</h1><p class="set-hero-sub">Профиль, внешний вид, расписание и оценивание — все параметры приложения в одном месте.</p></div>'+
    '<div class="set-hero-side">'+
-    '<span class="set-ver-pill">'+icon('tag')+'<span>Версия '+APP_VERSION+'</span></span>'+
+    '<span class="set-ver-pill">'+icon('tag')+'<span>Версия '+APP_VERSION_LABEL+'</span></span>'+
     '<button type="button" class="set-ver-btn" onclick="setSettingsTab(\'versions\')">'+icon('history')+'<span>Журнал версий</span></button>'+
    '</div>'+
   '</div>'+
@@ -320,7 +320,7 @@ function settingsOtherTab(){
     '<div class="toolbar">'+textIconBtn('paw','startTour()','Показать, как пользоваться','primary')+'</div>',
     null,null,{open:true,cls:'tour-anchor'})+
     settingsBlock('Приложение',
-    '<div class="set-app-row"><span class="set-ver-pill">'+icon('tag')+'<span>Версия '+APP_VERSION+'</span></span>'+
+    '<div class="set-app-row"><span class="set-ver-pill">'+icon('tag')+'<span>Версия '+APP_VERSION_LABEL+'</span></span>'+
     '<span class="muted small">Текущий выпуск приложения. Полный список изменений по каждой версии — в журнале версий.</span></div>'+
     '<div class="toolbar">'+textIconBtn('history','setSettingsTab(\'versions\')','Открыть журнал версий','primary')+'</div>')+
     settingsBlock('Обратная связь',
@@ -344,7 +344,7 @@ function settingsVersionsTab(){
   '<span class="ver-intro-ic">'+icon('history')+'</span>'+
   '<div class="ver-intro-main"><div class="ver-intro-t">Журнал версий</div>'+
   '<p class="muted small">Что появлялось в каждом выпуске «Дневника учителя». Нажмите на версию, чтобы раскрыть список изменений.</p></div>'+
-  '<span class="set-ver-pill">'+icon('tag')+'<span>Сейчас: '+APP_VERSION+'</span></span>'+
+  '<span class="set-ver-pill">'+icon('tag')+'<span>Сейчас: '+APP_VERSION_LABEL+'</span></span>'+
   '</div>'+
  '<div class="ver-list">'+items+'</div>';
 }

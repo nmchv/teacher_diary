@@ -544,15 +544,23 @@ const tests={
   await page.evaluate(()=>{for(let i=0;i<2;i++){for(const [v] of navItems())goto(v);toggleTutorMode()}});
   assert.deepEqual(errors,[]);
  },
- async 'журнал версий: текущая только версия 6.1, и в ней описан приветственный тур'(){
+ async 'версия 1.0: буква зависит от того, где открыт дневник'(){
   const {page,errors}=await open();
-  const r=await page.evaluate(()=>({cur:APP_CHANGELOG.filter(x=>x.current).map(x=>x.v),ver:APP_VERSION,tour:APP_CHANGELOG[0].items.some(i=>i[0]==='new'&&/тур/i.test(i[1]))}));
-  assert.deepEqual(r.cur,['6.1']);
-  assert.equal(r.ver,'6.1');
-  assert.equal(r.tour,true);
+  const r=await page.evaluate(()=>({cur:APP_CHANGELOG.filter(x=>x.current).map(x=>x.v),ver:APP_VERSION_LABEL}));
+  assert.deepEqual(r.cur,['1.0']);
+  assert.equal(r.ver,'1.0');
   await page.evaluate(()=>{S.view='settings';S.settingsTab='versions';render()});
   assert.equal(await page.locator('.ver-current').count(),1);
   assert.deepEqual(errors,[]);
+  const apps=[
+   ['W1.0',{device:{userAgent:'Mozilla/5.0 (Windows NT 10.0) Electron/33.0.0'}}],
+   ['P1.0',{before:()=>Object.defineProperty(navigator,'standalone',{value:true}),device:{userAgent:'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)'}}],
+   ['A1.0',{before:()=>Object.defineProperty(document,'referrer',{get:()=>'android-app://com.teacherdiary.app/'})}]
+  ];
+  for(const [label,opts] of apps){
+   const app=await open(opts);
+   assert.equal(await app.page.evaluate(()=>APP_VERSION_LABEL),label);
+  }
  },
  async 'тур: сам запускается при первом заходе, проходит все шаги и возвращает на место'(){
   const {page,errors}=await open({tour:true});

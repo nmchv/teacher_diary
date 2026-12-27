@@ -18,3 +18,11 @@
 `android/twa/` — Android-оболочка мобильной PWA на базе Trusted Web Activity. Она открывает `/m/` в Chrome, поэтому используется та же веб-версия и её офлайн-кэш. Для сборки после установки JDK 17 и Android SDK запустите `node android/build-apk.mjs`; APK появится в `android/twa/app-release-signed.apk`.
 
 Для полноэкранного запуска добавлен `/.well-known/assetlinks.json` с отпечатком сертификата APK. После публикации сайта Chrome проверит привязку домена и APK; до публикации откроет страницу во вкладке приложения. Keystore и пароль сборки хранятся локально в `android/` и исключены из Git; сохраните keystore для будущих обновлений APK.
+
+## Windows
+
+`main.js` — окно Electron, открывающее сайт. Изменения сайта появляются в приложении без пересборки; пересобирать нужно только после правки `main.js`: `npm install && npm run build:win`, установщик — в `dist/`.
+
+## Версии
+
+Номер общий: `APP_VERSION` в `js/01-constants.js`. Приложения показывают его с буквой: A — Android, W — Windows, P — веб-приложение Apple. При новом выпуске поднимите также `versionName`/`versionCode` в `android/twa/` и `artifactName` в `package.json`.

@@ -4,7 +4,7 @@
   "main": "main.js",
   "scripts": {
     "start": "electron .",
-    "build:win": "electron-builder --win zip --x64"
+    "build:win": "electron-builder --win --x64"
   },
   "build": {
     "appId": "com.teacherdiary.app",
@@ -13,18 +13,11 @@
       "output": "dist"
     },
     "files": [
-      "main.js",
-      "index.html",
-      "css/**/*",
-      "js/**/*",
-      "m/**/*",
-      "assets/**/*",
-      "public/**/*",
-      "favicon.svg",
-      "sw.js"
+      "main.js"
     ],
     "win": {
-      "target": "zip"
+      "target": "nsis",
+      "artifactName": "TeacherDiary-Setup-W1.0.${ext}"
     }
   },
   "devDependencies": {
