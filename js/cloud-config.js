@@ -5,5 +5,5 @@ window.TD_CLOUD={
  url:'https://lvfsfzqispsfwjldnwsu.supabase.co',
  anonKey:'sb_publishable_X_CaDv8esndoUf1hMJenow_ZbC5z_PN',
  /* ID приложения VK ID (публичный). Пусто — кнопка ВКонтакте сообщает, что вход не настроен. */
- vkAppId:''
+ vkAppId:'54993840'
 };
