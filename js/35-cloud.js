@@ -10,6 +10,9 @@ const CLOUD_SESSION_KEY='teacher-diary-cloud-session';
 const CLOUD_META_KEY='teacher-diary-cloud-meta';
 const ACTIVITY_KEY='teacher-diary-activity';
 const CLOUD_BUCKET='user-files';
+const CLOUD_REMEMBER_KEY='teacher-diary-remember'; /* «Оставаться в системе» */
+const CLOUD_ACCOUNT_KEY='teacher-diary-account';   /* подтверждена ли почта: {uid,confirmed,deadline} */
+const CLOUD_VK_KEY='teacher-diary-vk';             /* проверочные значения на время ухода на сайт ВК */
 
 /* state: off — облако не настроено; out — не вошли; idle — всё отправлено; wait — есть неотправленное;
    sync — идёт обмен; offline — нет сети; conflict — нужно решение; error — сбой */
@@ -20,7 +23,23 @@ const CLOUD_PUSH_DELAY=800,CLOUD_POLL_MS=5000;
 
 function cloudLsGet(key){try{return JSON.parse(localStorage.getItem(key))}catch(err){return null}}
 function cloudLsSet(key,val){try{localStorage.setItem(key,JSON.stringify(val));return true}catch(err){return false}}
-function cloudSession(){return cloudLsGet(CLOUD_SESSION_KEY)}
+/* Сессия лежит в localStorage («Оставаться в системе») или в sessionStorage — тогда она живёт,
+   пока открыта вкладка, и при следующем заходе нужно войти снова. */
+function cloudTabSession(){try{return JSON.parse(sessionStorage.getItem(CLOUD_SESSION_KEY))}catch(err){return null}}
+function cloudSession(){return cloudTabSession()||cloudLsGet(CLOUD_SESSION_KEY)}
+function cloudRemembered(){try{return localStorage.getItem(CLOUD_REMEMBER_KEY)==='1'}catch(err){return false}}
+function cloudSetRemember(on){try{localStorage.setItem(CLOUD_REMEMBER_KEY,on?'1':'0')}catch(err){}}
+function cloudDropSession(){
+ try{sessionStorage.removeItem(CLOUD_SESSION_KEY)}catch(err){}
+ try{localStorage.removeItem(CLOUD_SESSION_KEY)}catch(err){}
+}
+function cloudPutSession(s,remember){
+ cloudDropSession();
+ if(remember)cloudLsSet(CLOUD_SESSION_KEY,s);
+ else try{sessionStorage.setItem(CLOUD_SESSION_KEY,JSON.stringify(s))}catch(err){}
+}
+/* Адрес дневника без /m/: сюда возвращают письма и ВКонтакте. */
+function cloudSiteUrl(){return location.origin+location.pathname.replace(/m\/(index\.html)?$/,'').replace(/index\.html$/,'')}
 function cloudUser(){let s=cloudSession();return s&&s.user?s.user:null}
 function cloudMeta(){let m=cloudLsGet(CLOUD_META_KEY);return m&&typeof m==='object'?m:{}}
 function cloudSetMeta(patch){let m=Object.assign(cloudMeta(),patch);cloudLsSet(CLOUD_META_KEY,m);return m}
@@ -47,7 +66,8 @@ const CLOUD_ERR={
  email_exists:'Такая почта уже зарегистрирована. Войдите.',weak_password:'Пароль слишком простой: нужно не меньше 8 символов.',
  email_not_confirmed:'Почта не подтверждена. Откройте письмо со ссылкой.',over_request_rate_limit:'Слишком много попыток. Подождите минуту.',
  over_email_send_rate_limit:'Письмо уже отправляли. Подождите минуту.',validation_failed:'Проверьте адрес почты.',same_password:'Новый пароль совпадает со старым.',
- signup_disabled:'Регистрация отключена.'
+ signup_disabled:'Регистрация отключена.',
+ vk_email_taken:'Такая почта уже зарегистрирована. Войдите по почте и паролю.',vk_failed:'ВКонтакте не подтвердил вход. Попробуйте ещё раз.'
 };
 async function cloudRaw(path,opts,token){
  opts=opts||{};
@@ -65,11 +85,11 @@ async function cloudErrFrom(resp){
  let msg=CLOUD_ERR[code]||(j&&(j.msg||j.message||j.error_description||j.error))||('Ошибка '+resp.status);
  return new CloudAuthError(msg,code||String(resp.status));
 }
-function cloudStoreSession(j){
+function cloudStoreSession(j,refresh){
  if(!j||!j.access_token)return null;
  let s={access_token:j.access_token,refresh_token:j.refresh_token,expires_at:j.expires_at||Math.floor(Date.now()/1000)+(j.expires_in||3600),
   user:{id:j.user&&j.user.id,email:j.user&&j.user.email,name:j.user&&j.user.user_metadata&&j.user.user_metadata.display_name||''}};
- cloudLsSet(CLOUD_SESSION_KEY,s);return s;
+ cloudPutSession(s,refresh?!cloudTabSession():cloudRemembered());return s;
 }
 /* Токен обновляется заранее. Нет сети — работаем со старым, отправка просто отложится. */
 async function cloudToken(){
@@ -78,13 +98,14 @@ async function cloudToken(){
  let resp=await cloudRaw('/auth/v1/token?grant_type=refresh_token',{method:'POST',body:{refresh_token:s.refresh_token}});
  if(!resp.ok){
   if(resp.status>=500)throw new CloudOffline('сервер недоступен');
-  cloudLsSet(CLOUD_SESSION_KEY,null);try{localStorage.removeItem(CLOUD_SESSION_KEY)}catch(e){}
+  cloudDropSession();
   cloudSetState('out');
   if(typeof gateLock==='function')gateLock();
   throw new CloudAuthError('Сессия истекла. Войдите снова.','session_expired');
  }
- let j=await resp.json();let ns=cloudStoreSession(j);
- if(ns&&!ns.user.name&&s.user)ns.user.name=s.user.name;
+ let j=await resp.json();
+ if(j.user&&s.user&&s.user.name){j.user.user_metadata=Object.assign({display_name:s.user.name},j.user.user_metadata)}
+ cloudStoreSession(j,true);
  return j.access_token;
 }
 async function cloudRpc(name,args){
@@ -100,7 +121,12 @@ async function cloudSignUp(email,password,name){
  let resp=await cloudRaw('/auth/v1/signup',{method:'POST',body:{email,password,data:{display_name:name||''}}});
  if(!resp.ok)throw await cloudErrFrom(resp);
  let j=await resp.json();
- if(j&&j.access_token){cloudStoreSession(j);return{confirmed:true}}
+ if(j&&j.access_token){
+  cloudStoreSession(j);
+  /* пустили сразу — отправляем письмо, по ссылке из которого почта считается подтверждённой */
+  try{await cloudSendConfirm(email)}catch(err){console.warn('Письмо для подтверждения:',err)}
+  return{confirmed:true};
+ }
  return{confirmed:false};
 }
 async function cloudSignIn(email,password){
@@ -108,8 +134,69 @@ async function cloudSignIn(email,password){
  if(!resp.ok)throw await cloudErrFrom(resp);
  cloudStoreSession(await resp.json());
 }
+async function cloudSendConfirm(email){
+ let resp=await cloudRaw('/auth/v1/otp?redirect_to='+encodeURIComponent(cloudSiteUrl()),{method:'POST',body:{email,create_user:false}});
+ if(!resp.ok)throw await cloudErrFrom(resp);
+}
+/* Проверяет у сервера, что сохранённая сессия ещё действует. Без сети верим сохранённой. */
+function cloudWithin(ms,promise){return Promise.race([promise,new Promise((r,no)=>setTimeout(()=>no(new CloudOffline('долго нет ответа')),ms))])}
+async function cloudCheckSession(){
+ if(!navigator.onLine)return;
+ try{
+  await cloudWithin(6000,(async()=>{
+   const token=await cloudToken();
+   const resp=await cloudRaw('/auth/v1/user',{},token);
+   if(resp.status===401||resp.status===403)cloudDropSession();
+  })());
+ }catch(err){console.warn('Проверка входа:',err)}
+}
+/* Подтверждена ли почта. null — узнать не у кого, ограничений нет. */
+async function cloudAccountStatus(){
+ const user=cloudUser();if(!user)return null;
+ let saved=cloudLsGet(CLOUD_ACCOUNT_KEY);
+ if(!saved||saved.uid!==user.id)saved=null;
+ if(!navigator.onLine||saved&&saved.confirmed)return saved;
+ try{
+  const r=await cloudWithin(6000,cloudRpc('account_status'));
+  if(!r||typeof r.confirmed!=='boolean')return saved;
+  saved={uid:user.id,confirmed:r.confirmed,deadline:r.deadline};
+  cloudLsSet(CLOUD_ACCOUNT_KEY,saved);
+ }catch(err){console.warn('Подтверждение почты:',err)}
+ return saved;
+}
+const cloudOverdue=st=>!!(st&&!st.confirmed&&Date.now()>Date.parse(st.deadline));
+
+/* ---------- вход через ВКонтакте (VK ID, PKCE; код меняет на сессию функция supabase/functions/vk-auth) ---------- */
+const cloudB64=bytes=>btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+async function cloudVkStart(){
+ if(!CLOUD_CFG.vkAppId)throw new CloudAuthError('Вход через ВКонтакте пока не настроен.','vk_off');
+ if(!navigator.onLine)throw new CloudOffline('нет связи');
+ const random=()=>cloudB64(crypto.getRandomValues(new Uint8Array(48)));
+ const v={verifier:random(),state:random(),redirect:cloudSiteUrl()};
+ sessionStorage.setItem(CLOUD_VK_KEY,JSON.stringify(v));
+ const challenge=cloudB64(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(v.verifier)));
+ location.assign('https://id.vk.ru/authorize?'+new URLSearchParams({response_type:'code',client_id:CLOUD_CFG.vkAppId,redirect_uri:v.redirect,
+  state:v.state,code_challenge:challenge,code_challenge_method:'S256',scope:'vkid.personal_info email'}));
+}
+/* Вернулись с сайта ВК. false — это обычный заход. */
+async function cloudVkFinish(){
+ let q=new URLSearchParams(location.search),v=null;
+ try{v=JSON.parse(sessionStorage.getItem(CLOUD_VK_KEY))}catch(err){}
+ if(q.get('payload'))try{q=new URLSearchParams(JSON.parse(q.get('payload')))}catch(err){}
+ if(!v||q.get('state')!==v.state)return false;
+ sessionStorage.removeItem(CLOUD_VK_KEY);
+ history.replaceState(null,'',location.pathname);
+ if(!q.get('code'))return false; /* отменили на сайте ВК */
+ let resp=await cloudRaw('/functions/v1/vk-auth',{method:'POST',body:{code:q.get('code'),device_id:q.get('device_id'),state:v.state,code_verifier:v.verifier,redirect_uri:v.redirect}});
+ if(!resp.ok)throw await cloudErrFrom(resp);
+ const link=await resp.json();
+ resp=await cloudRaw('/auth/v1/verify',{method:'POST',body:{type:'magiclink',token_hash:link.token_hash}});
+ if(!resp.ok)throw await cloudErrFrom(resp);
+ cloudStoreSession(await resp.json());
+ return true;
+}
 async function cloudRecover(email){
- let resp=await cloudRaw('/auth/v1/recover',{method:'POST',body:{email,redirect_to:location.origin+location.pathname.replace(/m\/(index\.html)?$/,'')}});
+ let resp=await cloudRaw('/auth/v1/recover?redirect_to='+encodeURIComponent(cloudSiteUrl()),{method:'POST',body:{email}});
  if(!resp.ok)throw await cloudErrFrom(resp);
 }
 async function cloudSetPassword(password){
@@ -120,7 +207,7 @@ async function cloudSetPassword(password){
 async function cloudSignOut(){
  let s=cloudSession();
  if(s){try{await cloudRaw('/auth/v1/logout',{method:'POST'},s.access_token)}catch(err){}}
- try{localStorage.removeItem(CLOUD_SESSION_KEY)}catch(err){}
+ cloudDropSession();
  CLOUD.stats=null;CLOUD.error='';cloudSetState('out');
  if(typeof gateLock==='function')gateLock();
 }
@@ -131,8 +218,9 @@ function cloudReadHash(){
  let at=q.get('access_token');if(!at)return;
  let user=null;
  try{user=JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(at.split('.')[1].replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0))))}catch(err){}
- cloudLsSet(CLOUD_SESSION_KEY,{access_token:at,refresh_token:q.get('refresh_token'),expires_at:Number(q.get('expires_at'))||Math.floor(Date.now()/1000)+Number(q.get('expires_in')||3600),
-  user:{id:user&&user.sub,email:user&&user.email,name:user&&user.user_metadata&&user.user_metadata.display_name||''}});
+ const old=cloudSession();
+ cloudPutSession({access_token:at,refresh_token:q.get('refresh_token'),expires_at:Number(q.get('expires_at'))||Math.floor(Date.now()/1000)+Number(q.get('expires_in')||3600),
+  user:{id:user&&user.sub,email:user&&user.email,name:user&&user.user_metadata&&user.user_metadata.display_name||''}},cloudRemembered()||!!(old&&!cloudTabSession()&&old.user&&user&&old.user.id===user.sub));
  CLOUD.recovery=q.get('type')==='recovery';
  history.replaceState(null,'',location.pathname+location.search);
 }
@@ -527,7 +615,8 @@ async function cloudDeleteAccount(){
  try{await cloudWipeFiles()}catch(err){console.warn(err)}
  await cloudRpc('delete_account');
  await cloudBaseClear();
- try{localStorage.removeItem(CLOUD_SESSION_KEY);localStorage.removeItem(CLOUD_META_KEY);localStorage.removeItem(GATE_OWNER_KEY)}catch(err){}
+ cloudDropSession();
+ try{localStorage.removeItem(CLOUD_META_KEY);localStorage.removeItem(GATE_OWNER_KEY)}catch(err){}
  CLOUD.stats=null;cloudSetState('out');
  gateLock();
 }

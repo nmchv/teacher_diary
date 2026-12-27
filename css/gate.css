@@ -18,3 +18,12 @@
 .gate .gate-msg{min-height:1.4em;font-size:13px;color:#9299A7}
 .gate .gate-msg.err{color:#ff7b81}
 .gate .gate-msg.ok{color:#5fd39a}
+.gate .gate-check{flex-direction:row;align-items:center;gap:10px;min-height:32px;color:#F4F5F7;cursor:pointer}
+.gate .gate-check input{width:18px;height:18px;min-height:0;margin:0;padding:0;flex:0 0 auto;accent-color:#5B8DEF}
+.gate .gate-hint{color:#9299A7;font-size:13px;overflow-wrap:anywhere}
+.gate .gate-or{color:#9299A7;font-size:12px}
+.gate .gate-vk{border-color:#0077FF;background:#0077FF;color:#fff}
+.confirm-bar{position:fixed;left:50%;bottom:84px;transform:translateX(-50%);z-index:2147481000;box-sizing:border-box;width:min(640px,calc(100vw - 24px));display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 14px;border:1px solid #5B8DEF;border-radius:12px;background:#111318;color:#F4F5F7;font:500 13px/1.4 Manrope,"Segoe UI",system-ui,sans-serif}
+.confirm-bar span{flex:1 1 220px;overflow-wrap:anywhere}
+.confirm-bar button{margin:0;min-height:32px;padding:4px 12px;border:1px solid #252A34;border-radius:999px;background:transparent;color:#F4F5F7;font:600 13px/1.4 inherit;cursor:pointer}
+@media print{.confirm-bar{display:none}}

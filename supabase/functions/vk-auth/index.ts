@@ -1,0 +1,75 @@
+// Вход через VK ID: меняет код авторизации на одноразовый токен входа Supabase.
+// Развёртывание: supabase functions deploy vk-auth --no-verify-jwt
+// Секреты: VK_APP_ID, SITE_URL (https://www.teacher.nmchv.ru/), при необходимости VK_SERVICE_TOKEN.
+const env = (name: string) => Deno.env.get(name) ?? "";
+const SITE = env("SITE_URL");
+const cors = {
+  "Access-Control-Allow-Origin": SITE ? new URL(SITE).origin : "null",
+  "Access-Control-Allow-Headers": "authorization, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
+const reply = (status: number, body: unknown) =>
+  new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
+
+async function vk(path: string, params: Record<string, string>) {
+  const resp = await fetch("https://id.vk.ru" + path, { method: "POST", body: new URLSearchParams(params) });
+  const data = await resp.json();
+  if (!resp.ok || data.error) throw new Error("VK " + path + ": " + (data.error_description || data.error || resp.status));
+  return data;
+}
+
+async function admin(path: string, body?: unknown) {
+  const key = env("SUPABASE_SERVICE_ROLE_KEY");
+  const resp = await fetch(env("SUPABASE_URL") + path, {
+    method: body ? "POST" : "GET",
+    headers: { apikey: key, Authorization: "Bearer " + key, "Content-Type": "application/json" },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const text = await resp.text();
+  return { ok: resp.ok, data: text ? JSON.parse(text) : null };
+}
+const must = (r: { ok: boolean; data: any }) => {
+  if (!r.ok) throw new Error(JSON.stringify(r.data));
+  return r.data;
+};
+
+Deno.serve(async (req: Request) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
+  if (req.method !== "POST") return reply(405, { code: "vk_failed" });
+  try {
+    const { code, device_id, state, code_verifier, redirect_uri } = await req.json();
+    if (!code || !device_id || !state || !code_verifier || redirect_uri !== SITE) return reply(400, { code: "vk_failed" });
+
+    const client_id = env("VK_APP_ID");
+    const params: Record<string, string> = { grant_type: "authorization_code", code, device_id, state, code_verifier, redirect_uri, client_id };
+    if (env("VK_SERVICE_TOKEN")) params.service_token = env("VK_SERVICE_TOKEN");
+    const token = await vk("/oauth2/auth", params);
+    const { user } = await vk("/oauth2/user_info", { client_id, access_token: token.access_token });
+    const vkId = String(user?.user_id ?? "");
+    if (!vkId) return reply(400, { code: "vk_failed" });
+
+    let email: string;
+    const found = must(await admin("/rest/v1/rpc/vk_find_user", { p_vk_id: vkId }));
+    if (found) {
+      email = must(await admin("/auth/v1/admin/users/" + found)).email;
+    } else {
+      // Без почты от ВК заводим служебный адрес. С чужим аккаунтом по совпадению почты не объединяем.
+      email = (user.email || `vk${vkId}.${crypto.randomUUID().slice(0, 8)}@vk.teacher.nmchv.ru`).toLowerCase();
+      const created = await admin("/auth/v1/admin/users", {
+        email,
+        email_confirm: true,
+        user_metadata: { display_name: [user.first_name, user.last_name].filter(Boolean).join(" ") },
+      });
+      if (!created.ok) {
+        if (/email_exists|already/.test(JSON.stringify(created.data))) return reply(409, { code: "vk_email_taken" });
+        must(created);
+      }
+      must(await admin("/rest/v1/rpc/vk_link_user", { p_vk_id: vkId, p_user: created.data.id }));
+    }
+    const link = must(await admin("/auth/v1/admin/generate_link", { type: "magiclink", email }));
+    return reply(200, { token_hash: link.hashed_token ?? link.properties?.hashed_token });
+  } catch (err) {
+    console.error(err);
+    return reply(502, { code: "vk_failed" });
+  }
+});

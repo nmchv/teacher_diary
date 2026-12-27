@@ -44,3 +44,7 @@
 .boot-failed .boot-status{color:#F4F5F7;font-weight:700}
 @media (max-height:620px){.boot-art{width:80px;height:80px;margin-bottom:16px}.boot-brand{position:static;margin-top:24px}.boot-screen{padding-bottom:24px}}
 @media (prefers-reduced-motion:reduce){.boot-bar{animation:none}.boot-art .boot-sun{animation-duration:12s}}
+
+/* Пока идёт загрузка или открыт вход, самого дневника на странице не видно: только экран загрузки. */
+html:not([data-ready]) :is(body>header,#app,main#view,nav#tabs,#modal,#present,#assistant-wrap,#assistant-toggle,nmchv-footer),
+html[data-locked] :is(body>header,#app,main#view,nav#tabs,#modal,#present,#assistant-wrap,#assistant-toggle,nmchv-footer){visibility:hidden!important}

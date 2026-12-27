@@ -4,7 +4,7 @@
    Если сессия уже есть, дневник открывается и без интернета.
    Это защита интерфейса: данные в облаке защищают правила доступа в базе. */
 const GATE_OWNER_KEY='teacher-diary-owner'; /* чьи записи лежат в этом браузере */
-const GATE={box:null,mode:'in',busy:false,uid:null,waiting:[]};
+const GATE={box:null,mode:'in',busy:false,uid:null,waiting:[],account:null,note:''};
 
 function gateHasLocalData(){
  let raw=null;
@@ -41,12 +41,20 @@ async function gateClaim(){
 /* Ждёт, пока в дневник войдут. */
 async function authGate(){
  if(!CLOUD_ON)return;
+ let failed='';
+ try{await cloudVkFinish()}catch(err){failed=gateErrText(err)}
+ if(cloudSession())await cloudCheckSession();
  if(cloudSession()){
   const ok=await gateClaim();
-  if(ok)return;
-  await cloudSignOut();
+  if(ok){
+   GATE.account=await cloudAccountStatus();
+   if(!cloudOverdue(GATE.account)){gateWatch();return}
+   GATE.mode='confirm';
+  }else await cloudSignOut();
  }
+ GATE.note=failed;
  await gateShow();
+ gateWatch();
 }
 function gateShow(){
  return new Promise(resolve=>{
@@ -59,35 +67,105 @@ function gateShow(){
   box.addEventListener('cancel',ev=>ev.preventDefault()); /* Esc не закрывает */
   box.addEventListener('close',()=>{if(GATE.box===box)box.showModal()});
   document.body.appendChild(box);
+  document.documentElement.dataset.locked='1'; /* под окном ничего из дневника не видно */
   GATE.box=box;
-  gateRender();
+  const note=GATE.note;GATE.note='';
+  gateRender(note,note?'err':'');
   box.showModal();
  });
 }
 function gateClose(){
  const box=GATE.box;if(!box)return;
  GATE.box=null;box.close();box.remove();
+ delete document.documentElement.dataset.locked;
  GATE.waiting.splice(0).forEach(done=>done());
 }
+const gateHead=lead=>'<p class="gate-brand"><span>nm</span>chv</p><h1 id="gate-title">Дневник учителя</h1><p class="gate-lead">'+lead+'</p>';
 function gateRender(msg,kind){
+ if(GATE.mode==='confirm')return gateRenderConfirm(msg,kind);
  const up=GATE.mode==='up',email=(GATE.box.querySelector('[name=email]')||{}).value||'';
+ const keep=GATE.box.querySelector('[name=remember]'),remember=keep?keep.checked:cloudRemembered();
  GATE.box.innerHTML='<form class="gate-card" novalidate>'+
-  '<p class="gate-brand"><span>nm</span>chv</p><h1 id="gate-title">Дневник учителя</h1>'+
-  '<p class="gate-lead">'+(up?'Создайте аккаунт, чтобы открыть дневник.':'Войдите в аккаунт, чтобы открыть дневник.')+'</p>'+
+  gateHead(up?'Создайте аккаунт, чтобы открыть дневник.':'Войдите в аккаунт, чтобы открыть дневник.')+
   '<div class="gate-tabs"><button type="button" data-mode="in" aria-pressed="'+!up+'">Вход</button><button type="button" data-mode="up" aria-pressed="'+up+'">Регистрация</button></div>'+
   (up?'<label>Как к вам обращаться<input name="name" type="text" autocomplete="name" maxlength="60"></label>':'')+
   '<label>Почта<input name="email" type="email" autocomplete="email" required></label>'+
   '<label>Пароль'+(up?' (от 8 символов)':'')+'<input name="password" type="password" autocomplete="'+(up?'new-password':'current-password')+'" required></label>'+
+  (up?'<p class="gate-hint">Почту нужно подтвердить в течение 3 дней по ссылке из письма.</p>':'')+
+  '<label class="gate-check"><input name="remember" type="checkbox">Оставаться в системе</label>'+
   '<p class="gate-msg" role="status"></p>'+
   '<button type="submit" class="gate-go">'+(up?'Создать аккаунт':'Войти')+'</button>'+
   (up?'':'<button type="button" class="gate-link">Забыли пароль?</button>')+
+  '<p class="gate-or">или</p>'+
+  '<button type="button" class="gate-vk">'+(up?'Регистрация':'Войти')+' через ВКонтакте</button>'+
   '</form>';
  const form=GATE.box.querySelector('form');
  form.elements.email.value=email;
+ form.elements.remember.checked=remember;
  form.addEventListener('submit',gateSubmit);
  form.querySelectorAll('[data-mode]').forEach(b=>b.addEventListener('click',()=>{if(GATE.busy)return;GATE.mode=b.dataset.mode;gateRender()}));
  const forgot=form.querySelector('.gate-link');if(forgot)forgot.addEventListener('click',gateForgot);
- gateSay(msg||(navigator.onLine?'':'Нет интернета. Чтобы войти в первый раз, нужна связь.'),kind||(navigator.onLine?'':'err'));
+ form.querySelector('.gate-vk').addEventListener('click',async()=>{
+  cloudSetRemember(form.elements.remember.checked);
+  try{await cloudVkStart()}catch(err){gateSay(gateErrText(err),'err')}
+ });
+ gateSay(msg||(navigator.onLine?'':'Нет интернета. Чтобы войти, нужна связь.'),kind||(navigator.onLine?'':'err'));
+}
+/* Три дня прошли, а почта не подтверждена: дневник закрыт, пока не перейдут по ссылке из письма. */
+function gateRenderConfirm(msg,kind){
+ const email=(cloudUser()||{}).email||'';
+ GATE.box.innerHTML='<form class="gate-card" novalidate>'+
+  gateHead('Подтвердите почту, чтобы открыть дневник.')+
+  '<p class="gate-hint gate-mail"></p>'+
+  '<p class="gate-msg" role="status"></p>'+
+  '<button type="button" class="gate-go" data-act="send">Отправить письмо</button>'+
+  '<button type="button" data-act="check">Я подтвердил — проверить</button>'+
+  '<button type="button" class="gate-link" data-act="out">Выйти</button></form>';
+ GATE.box.querySelector('.gate-mail').textContent='Прошло больше 3 дней после регистрации. Отправим ссылку на '+email+'.';
+ GATE.box.querySelector('form').addEventListener('submit',ev=>ev.preventDefault());
+ const on=(act,run)=>GATE.box.querySelector('[data-act='+act+']').addEventListener('click',run);
+ on('send',async()=>{
+  try{await cloudSendConfirm(email);gateSay('Письмо отправлено. Перейдите по ссылке из него.','ok')}
+  catch(err){gateSay(gateErrText(err),'err')}
+ });
+ on('check',async()=>{
+  gateSay('Проверяем…');
+  GATE.account=await cloudAccountStatus();
+  if(cloudOverdue(GATE.account))gateSay('Пока не подтверждена.','err');
+  else{gateClose();gateBanner()}
+ });
+ on('out',async()=>{await cloudSignOut();GATE.mode='in';if(GATE.box)gateRender()});
+ gateSay(msg,kind);
+}
+/* Пока три дня не прошли — полоска с напоминанием. */
+function gateBanner(){
+ let bar=document.getElementById('confirm-bar');
+ const st=GATE.account,user=cloudUser();
+ if(!st||st.confirmed||!user||GATE.box||typeof EMBED!=='undefined'&&EMBED){if(bar)bar.remove();return}
+ if(bar)return;
+ bar=document.createElement('div');bar.id='confirm-bar';bar.className='confirm-bar';bar.setAttribute('role','status');
+ bar.innerHTML='<span></span><button type="button" data-act="send">Отправить письмо ещё раз</button><button type="button" data-act="hide" aria-label="Скрыть">✕</button>';
+ const text=bar.querySelector('span');
+ text.textContent='Подтвердите почту '+user.email+' до '+new Date(st.deadline).toLocaleString('ru-RU',{day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'})+'.';
+ bar.querySelector('[data-act=send]').addEventListener('click',async()=>{
+  try{await cloudSendConfirm(user.email);text.textContent='Письмо отправлено на '+user.email+'.'}
+  catch(err){text.textContent=gateErrText(err)}
+ });
+ bar.querySelector('[data-act=hide]').addEventListener('click',()=>bar.remove());
+ document.body.appendChild(bar);
+}
+async function gateRecheck(){
+ if(!GATE.uid||GATE.box||!cloudSession())return;
+ const had=GATE.account&&!GATE.account.confirmed;
+ GATE.account=await cloudAccountStatus();
+ if(cloudOverdue(GATE.account)){GATE.mode='confirm';gateShow();gateBanner()}
+ else if(had&&GATE.account.confirmed)gateBanner();
+}
+function gateWatch(){
+ gateBanner();
+ if(GATE.watching)return;GATE.watching=true;
+ document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')gateRecheck()});
+ setInterval(gateRecheck,600000);
 }
 function gateSay(msg,kind){
  const el=GATE.box&&GATE.box.querySelector('.gate-msg');
@@ -102,6 +180,7 @@ async function gateSubmit(ev){
  if(up&&pass.length<8)return gateSay('Пароль — не меньше 8 символов.','err');
  if(!pass)return gateSay('Введите пароль.','err');
  GATE.busy=true;gateSay('Подождите…');
+ cloudSetRemember(f.remember.checked);
  try{
   if(up){
    const r=await cloudSignUp(email,pass,f.name.value.trim());
@@ -117,8 +196,10 @@ async function gateEnter(){
  /* дневник уже открыт с чужими записями в памяти: начинаем заново */
  if(before&&(ok==='wiped'||before!==cloudUser().id)){location.reload();return}
  const running=!!before;
+ GATE.account=await cloudAccountStatus();
+ if(cloudOverdue(GATE.account)){GATE.mode='confirm';gateRender();return}
  gateClose();
- if(running){cloudSetState('sync');cloudSync({force:true})}
+ if(running){gateBanner();cloudSetState('sync');cloudSync({force:true})}
 }
 async function gateForgot(){
  const email=GATE.box.querySelector('[name=email]').value.trim();
@@ -127,11 +208,13 @@ async function gateForgot(){
  catch(err){gateSay(gateErrText(err),'err')}
 }
 /* Вышли из аккаунта или сессия истекла — дневник снова закрывается. */
-function gateLock(){if(CLOUD_ON&&GATE.uid&&!GATE.box){GATE.mode='in';gateShow()}}
+function gateLock(){if(CLOUD_ON&&GATE.uid&&!GATE.box){GATE.mode='in';gateShow();gateBanner()}}
 window.addEventListener('storage',ev=>{
+ /* в другой вкладке вошли под другим аккаунтом: записи в браузере уже его */
+ if(ev.key===GATE_OWNER_KEY&&GATE.uid&&ev.newValue&&ev.newValue!==GATE.uid){location.reload();return}
  if(ev.key!==CLOUD_SESSION_KEY||!GATE.uid)return;
  const user=cloudUser();
  if(!user)gateLock();
  else if(user.id!==GATE.uid)location.reload();
- else gateClose();
+ else if(GATE.mode!=='confirm')gateClose();
 });
