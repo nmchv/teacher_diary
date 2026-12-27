@@ -69,5 +69,6 @@ window.bootWatchdog=setTimeout(window.bootContacts,Math.max(0,5000-performance.n
 <script defer src="../js/40-snow.js?v=3"></script>
 <!-- m.js идёт последним: он заменяет функции отрисовки (render, page, closeModal). -->
 <script defer src="m.js?v=9"></script>
+<script>if('serviceWorker' in navigator&&location.protocol.startsWith('http'))window.addEventListener('load',function(){navigator.serviceWorker.register('../sw.js').catch(function(error){console.error('Не удалось включить офлайн-режим:',error)})})</script>
 </body>
 </html>

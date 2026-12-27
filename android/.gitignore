@@ -1,0 +1,9 @@
+.signing-password
+*.jks
+*.keystore
+.gradle/
+build/
+decompressed/
+*.apk
+*.aab
+*.idsig

@@ -1,0 +1,14 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.teacherdiary.app",
+      "sha256_cert_fingerprints": [
+        "04:C6:99:8D:C8:B9:E5:CF:8B:AE:10:DD:C0:82:5A:80:29:0B:8D:1C:7C:3A:E8:66:E2:82:C3:EB:99:CB:51:17"
+      ]
+    }
+  }
+]
