@@ -151,7 +151,7 @@ const tests={
    await page.evaluate(async()=>{save();await cloudSync()});
    assert.equal(state.pushes.length,0);
    assert.equal(await page.evaluate(()=>CLOUD.state),'unconfirmed');
-   if(!url)assert.equal(await page.getAttribute('#cloud-btn','data-state'),'unconfirmed');
+   assert.equal(await page.getAttribute('#cloud-btn','data-state'),'unconfirmed');
    await page.click('#confirm-bar [data-act=send]');
    await page.waitForFunction(()=>/отправлено/.test(document.getElementById('confirm-bar').textContent));
    assert.equal(sent,1);
@@ -168,8 +168,8 @@ const tests={
    await page.evaluate(async()=>{D.students.push({id:'s1',lastName:'А',firstName:'Б',middleName:'',classIds:[],status:'active',customFields:{}});save();await cloudSync()});
    await page.waitForFunction(()=>!cloudMeta().dirty&&CLOUD.state==='idle');
    assert.ok(state.pushes.length>0);
+   assert.equal(await page.getAttribute('#cloud-btn','data-state'),'idle');
    if(!url){
-    assert.equal(await page.getAttribute('#cloud-btn','data-state'),'idle');
     assert.equal(await page.locator('.side [data-view=account]').count(),0);
    }
    assert.deepEqual(errors,[]);

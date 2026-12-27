@@ -78,9 +78,7 @@ function accStatsHtml(){
  let s=CLOUD.stats;
  if(!s)return '<div class="card acc-card acc-skel"><div class="muted">'+(ACC.loading?'Загружаем статистику…':(navigator.onLine?'Статистика пока не загрузилась.':'Статистика появится, когда вернётся интернет.'))+'</div></div>';
  let per=accPeriod(s),streak=Number(s.streakCurrent)||0;
- return '<div class="card acc-card"><div class="acc-head"><h2>Активность</h2><div class="acc-seg" role="group" aria-label="Период">'+
-   [30,90,365].map(n=>'<button type="button" class="'+(ACC.days===n?'on':'')+'" onclick="accSetDays('+n+')">'+(n===365?'Год':n+' дней')+'</button>').join('')+
-  '</div></div><div class="acc-facts">'+
+ return '<div class="card acc-card"><div class="acc-head"><h2>Активность</h2>'+accSeg([[30,'30 дней'],[90,'90 дней'],[365,'Год']],ACC.days,'accDays','accSetDays','','Период')+'</div><div class="acc-facts">'+
    accFact(per.days,accPlural(per.days,'активный день','активных дня','активных дней'))+
    accFact(accFmtDur(per.seconds),'в дневнике')+
    accFact(per.sessions,accPlural(per.sessions,'заход','захода','заходов'))+
@@ -139,11 +137,30 @@ function accTab(){
  const t=S.accTab||'overview';
  return t==='admin'&&!isSuperAdmin()?'overview':t;
 }
-function accTabsHtml(){
- let tab=accTab();
- const tabs=isSuperAdmin()?ACC_TABS.concat([['admin','Админ']]):ACC_TABS;
- return '<div class="tabs acc-tabs" role="tablist">'+tabs.map(t=>'<button type="button" role="tab" aria-selected="'+(tab===t[0])+'" class="'+(tab===t[0]?'active':'')+'" onclick="accSetTab(\''+t[0]+'\')">'+t[1]+'</button>').join('')+'</div>';
+/* Переключатель с ползунком, как в статистике (statsPlaceThumbs двигает ползунок). */
+function accSeg(items,current,key,fn,cls,label){
+ return '<div class="st-seg'+(cls?' '+cls:'')+'" data-seg="'+key+'" role="group" aria-label="'+label+'"><span class="st-seg-thumb" aria-hidden="true"></span>'+
+  items.map(o=>'<button type="button" class="'+(current===o[0]?'on':'')+'" aria-pressed="'+(current===o[0])+'" onclick="'+fn+'('+(typeof o[0]==='number'?o[0]:"'"+o[0]+"'")+')">'+o[1]+'</button>').join('')+'</div>';
 }
+function accTabsHtml(){
+ const tabs=isSuperAdmin()?ACC_TABS.concat([['admin','Админ']]):ACC_TABS;
+ return accSeg(tabs,accTab(),'accTab','accSetTab','acc-tabs','Разделы кабинета');
+}
+/* Содержимое вкладки появляется плавно только при входе в кабинет и смене вкладки. */
+function accBody(html){
+ const main=document.querySelector('.main'),tab=accTab();
+ const go=!main||main._view!=='account'||ACC.shownTab!==tab;
+ ACC.shownTab=tab;
+ return '<div class="st-body'+(go?' st-go':'')+'">'+html+'</div>';
+}
+function accAfterRender(){
+ statsPlaceThumbs(false);
+ if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>statsPlaceThumbs(true));
+ /* дальше карточки обновляются на месте (статистика, синхронизация) — повторять появление не нужно */
+ const body=document.querySelector('.acc .st-go');
+ if(body)setTimeout(()=>body.classList.remove('st-go'),700);
+}
+window.addEventListener('resize',()=>{if(document.querySelector('.acc'))statsPlaceThumbs(true)});
 function accSetTab(t){S.accTab=t;render()}
 /* [ключ, подпись, тип, подсказка]; ФИО и школа лежат в общих настройках, остальное — в settings.profile */
 const PROFILE_FIELDS=[
@@ -259,7 +276,7 @@ function accountPage(){
  if(!CLOUD_ON){
   return '<div class="acc"><h1>Личный кабинет</h1><div class="card acc-card"><h2>Облако пока не подключено</h2>'+
    '<p class="muted">Чтобы данные хранились в облаке и синхронизировались между устройствами, подключите проект Supabase: заполните <code>js/cloud-config.js</code> (адрес проекта и публичный ключ). Инструкция — в <code>supabase/README.md</code>.</p>'+
-   '<p class="muted">Пока всё работает как раньше: данные хранятся в этом браузере, резервные копии можно делать вручную.</p></div>'+accTabsHtml()+(S.accTab==='profile'?accProfileHtml():S.accTab==='data'?accDataHtml():accLocalCard())+'</div>';
+   '<p class="muted">Пока всё работает как раньше: данные хранятся в этом браузере, резервные копии можно делать вручную.</p></div>'+accTabsHtml()+accBody(S.accTab==='profile'?accProfileHtml():S.accTab==='data'?accDataHtml():accLocalCard())+'</div>';
  }
  let u=cloudUser();
  if(!u)return '<div class="acc"><div class="acc-welcome"><div class="acc-pitch"><h1>Личный кабинет</h1><p class="acc-lead">Ваши данные всегда под рукой: на любом устройстве и даже без интернета.</p><ul class="acc-perks">'+
@@ -280,7 +297,7 @@ function accountPage(){
    '<div class="muted small">Данные в этом браузере при этом не удаляются.</div></div>';
  return '<div class="acc"><div class="top"><div><h1>Личный кабинет</h1><div class="muted">'+e(name?name+' · ':'')+e(u.email||'')+'</div></div>'+
   '<div class="toolbar"><button type="button" onclick="accSignOut()">'+icon('door')+'Выйти</button></div></div>'+
-  accTabsHtml()+body+'</div>';
+  accTabsHtml()+accBody(body)+'</div>';
 }
 function accAuthCard(){
  let up=ACC.mode==='up';
@@ -359,7 +376,7 @@ async function accSignOut(){
 }
 function accSyncNow(){cloudSync({force:true})}
 function accResolve(which){cloudSync({resolve:which,force:true})}
-function accSetDays(n){ACC.days=n;let host=document.getElementById('acc-stats');if(host)host.innerHTML=accStatsHtml();else render()}
+function accSetDays(n){ACC.days=n;let host=document.getElementById('acc-stats');if(host){host.innerHTML=accStatsHtml();statsPlaceThumbs(false)}else render()}
 async function accLoadStats(quiet){
  if(ACC.loading||!cloudSession()||!navigator.onLine)return;
  ACC.loading=true;
@@ -367,7 +384,7 @@ async function accLoadStats(quiet){
  catch(err){console.warn('Статистика:',err)}
  ACC.loading=false;
  let host=document.getElementById('acc-stats');
- if(host)host.innerHTML=accStatsHtml();
+ if(host){host.innerHTML=accStatsHtml();statsPlaceThumbs(false)}
 }
 async function accDeleteCloud(){
  if(!await uiConfirm('Удалить все данные из облака: классы, уроки, материалы и файлы? Данные в этом браузере останутся, и при следующей синхронизации загрузятся заново.'))return;

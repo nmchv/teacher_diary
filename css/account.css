@@ -1,6 +1,7 @@
 /* ===================== ЛИЧНЫЙ КАБИНЕТ ===================== */
 .acc{width:100%}
 .acc-tabs{margin-bottom:16px}
+@media(prefers-reduced-motion:reduce){.acc .st-seg-thumb,.acc .st-go .card{transition:none!important;animation:none!important}}
 .acc-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px 16px}
 .acc-grid label{margin:0}
 .acc-wide{grid-column:1/-1}

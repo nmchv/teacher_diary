@@ -96,6 +96,7 @@ function render(){
   if(main._view!==S.view){main.scrollTop=0;main._view=S.view}
   initAutosize();
   if(S.view==='stats')statsAfterRender();
+  if(S.view==='account')accAfterRender();
   if(S.view==='library')libAfterRender();
   if(S.view==='materials')materialsAfterRender();
   if(S.view==='planning'&&!S.tutorMode)planAfterRender();

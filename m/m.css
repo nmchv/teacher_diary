@@ -113,3 +113,13 @@ button.person,button.lesson{border-radius:12px}
 .notice-ic{color:var(--accent)}
 .notice-main{flex:1;min-width:180px;overflow-wrap:anywhere}
 .notice-main p{margin:4px 0;white-space:pre-line}
+/* значок состояния на кнопке личного кабинета */
+.header-account{position:relative;flex:none}
+.header-account .acc-dot{position:absolute;top:6px;right:6px;width:10px;height:10px;border-radius:50%;background:var(--muted-c)}
+.header-account[data-state="idle"] .acc-dot{background:#2fa56a}
+.header-account[data-state="wait"] .acc-dot,.header-account[data-state="offline"] .acc-dot,.header-account[data-state="sync"] .acc-dot{background:#e3a21a}
+.header-account[data-state="error"] .acc-dot,.header-account[data-state="conflict"] .acc-dot{background:#d9534f}
+.header-account[data-state="unconfirmed"] .acc-dot{background:#e5383b;box-shadow:0 0 6px #e5383b;animation:acc-blink 1s steps(1,end) infinite}
+.header-account[data-state="out"] .acc-dot{display:none}
+@keyframes acc-blink{50%{opacity:.15}}
+@media (prefers-reduced-motion:reduce){.header-account .acc-dot{animation:none!important}}

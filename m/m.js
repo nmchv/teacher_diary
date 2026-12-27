@@ -61,7 +61,7 @@ function render(){
  route=next;
  const s=screen();
  $('bar').innerHTML=(s.back?'<button class="back" onclick="goBack(\''+s.back+'\')" aria-label="Назад">‹</button>':'')+
-  '<div class="bar-title"><h1>'+s.title+'</h1>'+(s.sub?'<div class="muted">'+s.sub+'</div>':'')+'</div>'+(s.action||'');
+  '<div class="bar-title"><h1>'+s.title+'</h1>'+(s.sub?'<div class="muted">'+s.sub+'</div>':'')+'</div>'+(s.action||'')+accountButton();
  $('view').innerHTML=s.body;
  document.body.classList.toggle('framed',!!s.frame);
  if(s.frame){const h=()=>document.documentElement.style.setProperty('--frame-h',Math.max(200,innerHeight-$('bar').offsetHeight-$('tabs').offsetHeight)+'px');h();window.onresize=h}
@@ -72,6 +72,12 @@ function render(){
   ['more','Ещё','M5 12h.01M12 12h.01M19 12h.01']]
   .map(t=>'<a href="#'+t[0]+'"'+(t[0]===tab?' class="on" aria-current="page"':'')+'><svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+t[2]+'"/></svg><span>'+t[1]+'</span></a>').join('');
  if(changed&&!sameScreen)window.scrollTo(0,0);
+}
+/* Кнопка личного кабинета в шапке; цвет значка меняет cloudSetState (js/35-cloud.js). */
+function accountButton(){
+ if(!CLOUD_ON)return '';
+ const state=cloudUnconfirmed()?'unconfirmed':CLOUD.state;
+ return '<button type="button" id="cloud-btn" class="icon header-account" data-state="'+state+'" onclick="go(\'section/account\')" aria-label="Личный кабинет" title="'+e(cloudStateText())+'">'+icon('account')+'<span class="acc-dot" aria-hidden="true"></span></button>';
 }
 let visited=0;
 window.addEventListener('hashchange',()=>visited++);
