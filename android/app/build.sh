@@ -10,7 +10,7 @@ ROOT="$(cd "$APP/../.." && pwd)"
 export KEYSTORE_PASSWORD
 ANDROID_JAR="${ANDROID_JAR:-/usr/lib/android-sdk/platforms/android-23/android.jar}"
 VERSION="$(sed -n "s/^const APP_VERSION='\([^']*\)'.*/\1/p" "$ROOT/js/01-constants.js")"
-VERSION_CODE="${VERSION_CODE:-4}"
+VERSION_CODE="${VERSION_CODE:-5}"
 OUT="${OUT:-$ROOT/dist/TeacherDiary-A$VERSION.apk}"
 W="$(mktemp -d)"
 trap 'rm -rf "$W"' EXIT
