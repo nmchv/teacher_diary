@@ -196,14 +196,14 @@ const tests={
   assert.equal(await page.evaluate(()=>cloudUser().id),'vk1');
   assert.deepEqual(errors,[]);
  },
- async 'вход: виджет ВКонтакте и Одноклассников рисуется и пускает в дневник'(){
+ async 'вход: кнопка VK ID открывает окно и пускает в дневник'(){
   for(const url of ['','m/']){
    const real=await open({auth:false,ready:false,url,cloud:fakeCloud({})});
-   await real.page.waitForSelector('#gate [data-oauth=ok_ru]');
-   assert.equal(await real.page.locator('#gate [data-oauth=vkid]').count(),1);
-   assert.equal(await real.page.locator('#gate .gate-vk').count(),0);
+   await real.page.waitForFunction(()=>GATE.vkPopup);
+   assert.equal(await real.page.locator('#gate .gate-vk').count(),1);
+   assert.match(await real.page.textContent('#gate .gate-vk'),/VK ID/);
    /* настоящая библиотека должна уйти на VK ID с нашими проверочными значениями */
-   const [popup]=await Promise.all([real.ctx.waitForEvent('page'),real.page.click('#gate [data-oauth=ok_ru]')]);
+   const [popup]=await Promise.all([real.ctx.waitForEvent('page'),real.page.click('#gate .gate-vk')]);
    await popup.waitForURL(/.*/).catch(()=>{});
    const state=await real.page.evaluate(()=>JSON.parse(sessionStorage.getItem('teacher-diary-vk')).state);
    assert.equal(await real.page.evaluate(()=>VKIDSDK.Config.get().state),state);
@@ -221,10 +221,11 @@ const tests={
    return base(route);
   };
   /* подменная библиотека: сразу сообщает об успешном входе по нажатию */
-  const before=()=>{window.VKIDSDK={Config:{init(){}},ConfigResponseMode:{},ConfigSource:{},Scheme:{},WidgetEvents:{ERROR:'e'},OAuthListInternalEvents:{LOGIN_SUCCESS:'ok'},
-   OAuthList:class{render({container}){const on={},api={on:(k,f)=>{on[k]=f;return api}};const b=document.createElement('button');b.type='button';b.id='fake-ok';b.textContent='OK';b.onclick=()=>on.ok({code:'c',device_id:'d'});container.appendChild(b);return api}}}};
+  const before=()=>{window.VKIDSDK={Config:{init(){}},ConfigResponseMode:{},ConfigSource:{},
+   Auth:{login:p=>Promise.resolve({code:p.provider==='ok_ru'?'c':'',device_id:'d'})}}};
   const {page,errors}=await open({auth:false,ready:false,cloud,before});
-  await page.click('#fake-ok');
+  await page.waitForFunction(()=>GATE.vkPopup);
+  await page.click('#gate .gate-vk');
   await page.waitForSelector('html[data-ready]');
   assert.deepEqual([sent.code,sent.device_id,sent.redirect_uri],['c','d','http://app.test/']);
   assert.ok(sent.code_verifier.length>=43&&sent.state.length>=32);

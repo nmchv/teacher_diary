@@ -69,7 +69,7 @@ const CLOUD_ERR={
  over_email_send_rate_limit:'Письмо уже отправляли. Подождите минуту.',validation_failed:'Проверьте адрес почты.',same_password:'Новый пароль совпадает со старым.',
  signup_disabled:'Регистрация отключена.',
  email_blocked:'Эта почта заблокирована: её не подтвердили за 3 дня. Разблокировать может только администратор.',
- vk_email_taken:'Такая почта уже зарегистрирована. Войдите по почте и паролю.',vk_failed:'Вход через ВКонтакте или Одноклассники не подтверждён. Попробуйте ещё раз.'
+ vk_email_taken:'Такая почта уже зарегистрирована. Войдите по почте и паролю.',vk_failed:'Вход через VK ID или Одноклассники не подтверждён. Попробуйте ещё раз.'
 };
 async function cloudRaw(path,opts,token){
  opts=opts||{};
@@ -186,7 +186,7 @@ function cloudVkPrepare(){
  return v;
 }
 async function cloudVkStart(provider){
- if(!CLOUD_CFG.vkAppId)throw new CloudAuthError('Вход через ВКонтакте пока не настроен.','vk_off');
+ if(!CLOUD_CFG.vkAppId)throw new CloudAuthError('Вход через VK ID пока не настроен.','vk_off');
  if(!navigator.onLine)throw new CloudOffline('нет связи');
  const v=cloudVkPrepare();
  const challenge=cloudB64(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(v.verifier)));

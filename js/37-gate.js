@@ -97,8 +97,8 @@ function gateRender(msg,kind){
   '<button type="submit" class="gate-go">'+(up?'Создать аккаунт':'Войти')+'</button>'+
   (up?'':'<button type="button" class="gate-link">Забыли пароль?</button>')+
   '<p class="gate-or">или</p>'+
-  '<div class="gate-oauth"><button type="button" class="gate-vk">'+(up?'Регистрация':'Войти')+' через ВКонтакте</button>'+
-  (window.TDAndroid?'<button type="button" class="gate-vk" data-provider="ok_ru">'+(up?'Регистрация':'Войти')+' через Одноклассники</button>':'')+'</div>'+
+  '<div class="gate-oauth"><button type="button" class="gate-vk"><span>'+(up?'Регистрация':'Войти')+' через VK ID</span>'+
+  '<i class="gate-ico gate-ico-vk" aria-hidden="true"></i><i class="gate-ico gate-ico-ok" aria-hidden="true"></i></button></div>'+
   '</form>';
  const form=GATE.box.querySelector('form');
  form.elements.email.value=email;
@@ -106,15 +106,17 @@ function gateRender(msg,kind){
  form.addEventListener('submit',gateSubmit);
  form.querySelectorAll('[data-mode]').forEach(b=>b.addEventListener('click',()=>{if(GATE.busy)return;GATE.mode=b.dataset.mode;gateRender()}));
  const forgot=form.querySelector('.gate-link');if(forgot)forgot.addEventListener('click',gateForgot);
- form.querySelectorAll('.gate-vk').forEach(b=>b.addEventListener('click',async()=>{
+ form.querySelector('.gate-vk').addEventListener('click',async()=>{
   cloudSetRemember(form.elements.remember.checked);
-  try{await cloudVkStart(b.dataset.provider)}catch(err){gateSay(gateErrText(err),'err')}
- }));
+  if(GATE.vkPopup)return GATE.vkPopup(); /* окно входа надо открыть прямо по нажатию, без await */
+  try{await cloudVkStart('ok_ru')}catch(err){gateSay(gateErrText(err),'err')}
+ });
  gateSay(msg||(navigator.onLine?'':'Нет интернета. Чтобы войти, нужна связь.'),kind||(navigator.onLine?'':'err'));
  gateOAuth(form);
 }
-/* Кнопки VK ID и Одноклассников. Библиотека лежит у нас (js/vendor) и грузится только для окна входа.
-   Пока она не загрузилась или если не загрузится, остаётся обычная кнопка «через ВКонтакте». */
+/* Вход через VK ID одной кнопкой. Открываем тот же способ, что и кнопка «Одноклассники»: в окне VK ID
+   можно выбрать и ВКонтакте, и Одноклассники. Библиотека лежит у нас (js/vendor) и грузится только для окна входа;
+   пока её нет (и в приложении Android, где всплывающие окна не работают) кнопка переходит на сайт VK ID. */
 let _vkSdk=null;
 function gateVkSdk(){
  if(window.VKIDSDK)return Promise.resolve(window.VKIDSDK);
@@ -127,20 +129,17 @@ function gateVkSdk(){
  }));
 }
 async function gateOAuth(form){
- /* в приложении Android виджет не работает (ему нужно всплывающее окно) — остаются кнопки с переходом */
+ GATE.vkPopup=null;
  if(window.TDAndroid||!CLOUD_CFG.vkAppId||!navigator.onLine)return;
  try{
-  const VKID=await gateVkSdk(),box=form.querySelector('.gate-oauth');
+  const VKID=await gateVkSdk();
   if(!form.isConnected)return; /* пока грузилась, окно перерисовали */
   const v=cloudVkPrepare();
   VKID.Config.init({app:Number(CLOUD_CFG.vkAppId),redirectUrl:v.redirect,state:v.state,codeVerifier:v.verifier,
    responseMode:VKID.ConfigResponseMode.Callback,source:VKID.ConfigSource.LOWCODE,scope:'vkid.personal_info email'});
-  const list=document.createElement('div');box.appendChild(list);
-  new VKID.OAuthList().render({container:list,oauthList:['vkid','ok_ru'],scheme:VKID.Scheme.DARK})
-   .on(VKID.WidgetEvents.ERROR,err=>console.warn('VK ID:',err)) /* в том числе закрытое окно входа */
-   .on(VKID.OAuthListInternalEvents.LOGIN_SUCCESS,p=>gateOAuthDone(p,v,form.elements.remember.checked));
-  box.querySelector('.gate-vk').remove();
-  const or=form.querySelector('.gate-or');if(or)or.remove(); /* у виджета своё «или» */
+  GATE.vkPopup=()=>VKID.Auth.login({provider:'ok_ru'})
+   .then(p=>gateOAuthDone(p,v,form.elements.remember.checked))
+   .catch(err=>console.warn('VK ID:',err)); /* в том числе закрытое окно входа */
  }catch(err){console.warn('VK ID:',err)}
 }
 async function gateOAuthDone(payload,v,remember){
