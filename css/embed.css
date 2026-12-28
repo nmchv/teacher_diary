@@ -1,0 +1,46 @@
+/* Разделы внутри мобильной версии (?embed=…): всё ограничено html.embed. */
+html.embed .main{padding:12px 12px 28px}
+/* название раздела уже есть в мобильной шапке */
+html.embed:is([data-view=search],[data-view=stats],[data-view=reports],[data-view=materials],[data-view=library],[data-view=announcements],[data-view=work],[data-view=planning],[data-view=account],[data-view=finance]) .main .top h1{display:none}
+html.embed:is([data-view=search],[data-view=stats],[data-view=reports],[data-view=materials],[data-view=library],[data-view=announcements],[data-view=work],[data-view=planning]) .main .top .muted{display:none}
+html.embed .main .top{margin-bottom:10px;gap:8px}
+html.embed .main .top:not(:has(button,select,input,.muted:not(.mat-sub))){margin-bottom:0}
+html.embed .main .card{padding:14px}
+/* iPhone не приближает страницу, если в полях не меньше 16px */
+html.embed input:not([type=checkbox]):not([type=radio]):not([type=range]),html.embed select,html.embed textarea{font-size:16px}
+html.embed .main button,html.embed .modal button{min-height:40px;touch-action:manipulation}
+html.embed .main table{max-width:100%}
+html.embed .main .card:has(>table){overflow-x:auto}
+/* окна — листом снизу, на всю ширину */
+html.embed .modalbg{align-items:flex-end;padding:0}
+html.embed .modalbg .modal{width:100%;max-width:100%;max-height:94dvh;margin:0;border-radius:20px 20px 0 0}
+.desk-note{display:flex;gap:10px;align-items:flex-start;margin:0 0 12px;padding:11px 13px;border:1px dashed var(--color-accent);border-radius:12px;font-size:13.5px;line-height:1.4}
+.desk-note .ic{flex:none;width:18px;height:18px;margin:1px 0 0;color:var(--color-accent)}
+html.embed .pe>.desk-note{margin:8px 12px}
+html.embed .pe-side[hidden]{display:none}
+/* боковой панели и верхней полосы здесь нет — окно занимает всю рамку */
+html.embed .modalbg{top:0;left:0;z-index:90}
+/* «Программы» репетитора: тема на всю ширину, кнопки под ней (без наведения мышью) */
+html.embed .tu-prog-row{flex-wrap:wrap;justify-content:flex-end}
+html.embed .tu-prog-check{order:-1;flex:1 1 100%}
+html.embed .tu-prog-meta{margin-right:auto}
+html.embed .tu-prog-row .ibtn{opacity:1}
+/* КТП для чтения: каждая тема — блоком, а не строкой широкой таблицы */
+html.embed[data-view=planning] .pk-table-wrap{overflow:visible;max-height:none}
+html.embed[data-view=planning] .pk-table,html.embed[data-view=planning] .pk-table tbody{display:block;width:100%;min-width:0}
+html.embed[data-view=planning] .pk-table thead{display:none}
+html.embed[data-view=planning] .pk-table tr{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;padding:10px;border-bottom:1px solid var(--color-border)}
+html.embed[data-view=planning] .pk-table td{display:block;width:auto;padding:0;border:0;text-align:left}
+html.embed[data-view=planning] .pk-table td.pk-col-num{flex:0 0 24px}
+html.embed[data-view=planning] .pk-table td.pk-col-theme{flex:1 1 calc(100% - 40px);position:static}
+html.embed[data-view=planning] .pk-table td.pk-col-date{margin-left:34px;font-size:13px;color:var(--color-text-secondary)}
+html.embed[data-view=planning] .pk-table td.pk-col-note{flex:1 1 100%;padding-left:34px;font-size:13px;color:var(--color-text-secondary)}
+html.embed[data-view=planning] .pk-table td:is(.pk-col-note,.pk-col-lesson):empty,html.embed[data-view=planning] .pk-table td.is-empty{display:none}
+/* строки оценок и посещаемости в окне урока переносятся, а не уезжают за край */
+html.embed .modal .attrow,html.embed .modal .attrow .toolbar{flex-wrap:wrap;gap:6px}
+/* оценки в окне урока: имя строкой, под ним оценка, баллы и комментарий */
+html.embed .modal .grades.ghead{display:none}
+html.embed .modal .grades:not(.ghead){display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px;padding:10px 0;border-bottom:1px solid var(--color-border)}
+html.embed .modal .grades>*{min-width:0;width:100%}
+html.embed .modal .grades>input[data-g]{width:100%!important}
+html.embed .modal .grades>span,html.embed .modal .grades>.ptcell~*{grid-column:1/-1}

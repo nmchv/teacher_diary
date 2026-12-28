@@ -84,6 +84,26 @@ function makePdf(n){
  return Buffer.from(out,'latin1');
 }
 const tests={
+ async 'телефон: функции только для компьютера закрыты, режим репетитора и планирование есть'(){
+  const {page,errors}=await open({url:'?full=1',device:{viewport:{width:390,height:800},hasTouch:true,isMobile:true}});
+  await demo(page);
+  for(const [view,key] of [['materials','materials'],['library','library'],['students','import'],['reports','print'],['planning','ktp']]){
+   await page.goto('http://app.test/?embed='+view);await page.waitForSelector('html[data-ready]');
+   assert.equal(await page.locator('.main [data-desk="'+key+'"]').count(),1,view);
+   assert.equal(await page.locator('.main').locator('.mat-add,.mat-add-link,.lib-add,[onclick^="openStudentImport"],[onclick^="openAddTemplate"],[onclick^="openKtp"]').count(),0,view);
+  }
+  const before=await page.evaluate(()=>[D.materials.length,D.lessonTemplates.length]);
+  await page.evaluate(()=>{openAddTemplate();openAddLinkMaterial();openKtpEditor();openStudentImport()});
+  assert.equal(await page.locator('#modal #lm-name, #modal #import-file, #modal .ktp-editor').count(),0);
+  assert.deepEqual(await page.evaluate(()=>[D.materials.length,D.lessonTemplates.length]),before);
+  await page.goto('http://app.test/m/#more');await page.waitForSelector('html[data-ready]');
+  await page.click('.mode button:nth-child(2)');
+  assert.deepEqual(await page.locator('#tabs a').allInnerTexts(),['Главная','Ученики','Оплаты','Ещё']);
+  await page.click('#tabs a[href="#section/finance"]');
+  await page.frameLocator('.frame').locator('.main h1').first().waitFor({state:'attached'});
+  assert.equal(await page.evaluate(()=>D.settings.tutorMode),true);
+  assert.deepEqual(errors,[]);
+ },
  async 'вход: без аккаунта дневник закрыт, Esc не помогает, регистрация открывает'(){
   for(const url of ['','m/']){
    const state={};

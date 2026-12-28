@@ -13,7 +13,7 @@ let loaded=false;
 function start(){
  try{
   loadData();planDefaults();
-  S.tutorMode=false; /* в мобильной версии только режим учителя; настройку полной версии не меняем */
+  S.tutorMode=!!D.settings.tutorMode; /* режим общий с полной версией */
   tutorMigrate();
   repairMissingLessonTimes();
   wantMobile();
@@ -32,7 +32,7 @@ function wantMobile(){try{localStorage.removeItem('teacher-diary-full')}catch(er
 function reload(){uiWhenIdle(reloadNow)}
 function reloadNow(){
  if(!loaded)return;
- try{loadData();planDefaults()}catch(err){console.warn(err);location.reload();return}
+ try{loadData();planDefaults();S.tutorMode=!!D.settings.tutorMode}catch(err){console.warn(err);location.reload();return}
  /* раздел полной версии открыт в рамке: данные обновили, а саму рамку не перезагружаем */
  if(route[0]==='section'||route[0]==='full')return;
  /* открытую форму и поле ввода не трогаем, чтобы не потерять набранное */
@@ -65,12 +65,13 @@ function render(){
  $('view').innerHTML=s.body;
  document.body.classList.toggle('framed',!!s.frame);
  if(s.frame){const h=()=>document.documentElement.style.setProperty('--frame-h',Math.max(200,innerHeight-$('bar').offsetHeight-$('tabs').offsetHeight)+'px');h();window.onresize=h}
- const tab=route[0]==='full'?({class:'classes',student:'students'}[route[1]]||'day'):{day:'day',lesson:'day',classes:'classes',class:'classes',students:'students',student:'students',more:'more'}[route[0]]||'more';
- $('tabs').innerHTML=[['day','Расписание','M7 3v3M17 3v3M4 9h16M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1Z'],
-  ['classes','Классы','M3 9l9-5 9 5-9 5ZM7 12v5c3 2.5 7 2.5 10 0v-5'],
-  ['students','Ученики','M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7ZM2.5 20c.5-4 3-6 6.500-6s6 2 6.500 6M16 4.5a3.5 3.5 0 0 1 0 6.5M18 14c2 1 3.200 3 3.500 6'],
-  ['more','Ещё','M5 12h.01M12 12h.01M19 12h.01']]
-  .map(t=>'<a href="#'+t[0]+'"'+(t[0]===tab?' class="on" aria-current="page"':'')+'><svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+t[2]+'"/></svg><span>'+t[1]+'</span></a>').join('');
+ const tab=route[0]==='full'?({class:'classes',student:'students'}[route[1]]||'day')
+  :route[0]==='section'?(['students','finance'].includes(route[1])&&S.tutorMode?route[1]:'more')
+  :{day:'day',lesson:'day',classes:'classes',class:'classes',students:'students',student:'students',more:'more'}[route[0]]||'more';
+ const tabs=S.tutorMode
+  ?[['day','Главная','home','day'],['students','Ученики','students','section/students'],['finance','Оплаты','tag','section/finance'],['more','Ещё','','more']]
+  :[['day','Расписание','calendar','day'],['classes','Классы','classes','classes'],['students','Ученики','students','students'],['more','Ещё','','more']];
+ $('tabs').innerHTML=tabs.map(t=>'<a href="#'+t[3]+'"'+(t[0]===tab?' class="on" aria-current="page"':'')+'>'+(t[2]?icon(t[2]):'<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01"/></svg>')+'<span>'+t[1]+'</span></a>').join('');
  if(changed&&!sameScreen)window.scrollTo(0,0);
 }
 /* Кнопка личного кабинета в шапке; цвет значка меняет cloudSetState (js/35-cloud.js). */
@@ -81,19 +82,34 @@ function accountButton(){
 }
 let visited=0;
 window.addEventListener('hashchange',()=>visited++);
-function goBack(fallback){if(visited>0)history.back();else go(fallback,true)}
-/* Разделы полной версии. Они открываются в рамке и работают на тех же данных. Планирования уроков здесь нет. */
-const SECTIONS=[['search','Поиск','Найти урок, ученика или материал'],['stats','Статистика','Оценки и посещаемость по классам'],['reports','Ведомости','Печать ведомостей и планов'],
- ['materials','Материалы','Файлы и ссылки для уроков'],['library','Библиотека уроков','Готовые планы уроков'],['announcements','Объявления','Напоминания на уроки и недели'],
- ['work','Работа','Совещания, задачи, коллеги, документы'],['account','Личный кабинет','Синхронизация и выход из аккаунта'],['settings','Настройки','Профиль, вид, оценивание, поля']];
+function goBack(fallback){
+ const frame=document.querySelector('.frame');
+ try{if(frame&&frame.contentWindow.embedBack&&frame.contentWindow.embedBack())return}catch(err){console.warn(err)}
+ if(visited>0)history.back();else go(fallback,true);
+}
+/* Разделы полной версии. Они открываются в рамке и работают на тех же данных.
+   Что на телефоне недоступно, решает js/42-embed.js. Поля: адрес, название, значок, пометка. */
+const SECTIONS=[['planning','Планирование','planning','КТП: просмотр и отметки'],['search','Поиск','search','Уроки, ученики, файлы'],
+ ['stats','Статистика','stats','Оценки и посещаемость'],['reports','Ведомости','reports','PDF и печать'],
+ ['materials','Материалы','materials','Файлы и ссылки'],['library','Библиотека уроков','library','Готовые планы'],
+ ['announcements','Объявления','announcements','Напоминания на уроки'],['work','Работа','work','Совещания и задачи'],
+ ['settings','Настройки','settings','Профиль и оценивание'],['account','Личный кабинет','account','Синхронизация']];
+const TUTOR_SECTIONS=[['stats','Статистика','stats','Занятия и успехи'],['reports','Отчёты родителям','reports','Текст и печать'],
+ ['planning','Программы','planning','Темы учеников'],['materials','Материалы','materials','Файлы и ссылки'],
+ ['library','Библиотека уроков','library','Готовые планы'],['search','Поиск','search','Уроки, ученики, файлы'],
+ ['work','Задачи и документы','work','Рабочие дела'],['settings','Настройки','settings','Профиль и вид'],['account','Личный кабинет','account','Синхронизация']];
+/* вкладки нижней панели репетитора — тоже разделы, но в «Ещё» их нет */
+const TAB_SECTIONS=[['students','Ученики'],['finance','Оплаты']];
+const sectionList=()=>S.tutorMode?TUTOR_SECTIONS:SECTIONS;
 function frameScreen(title,sub,back,url){
  return {back,title,sub,frame:true,body:'<iframe class="frame" title="'+e(title)+'" src="'+e(url)+'"></iframe>'};
 }
 const FULL_KINDS={lesson:'Урок',class:'Класс',student:'Ученик'};
 function screen(){
  const [name,id,tab]=route;
- const sec=SECTIONS.find(x=>x[0]===(name==='section'?id:''));
- if(sec)return frameScreen(sec[1],'','more','../index.html?embed='+sec[0]);
+ const sec=name==='section'&&sectionList().concat(S.tutorMode?TAB_SECTIONS:[]).find(x=>x[0]===id);
+ if(sec)return frameScreen(sec[1],'',TAB_SECTIONS.some(x=>x[0]===sec[0])?'':'more','../index.html?embed='+sec[0]);
+ if(S.tutorMode&&name!=='more')return frameScreen('Главная','','','../index.html?embed=home');
  if(name==='full'&&FULL_KINDS[id]&&tab&&({lesson:L,class:C,student:P}[id])(tab)){
   const back=id==='lesson'?'lesson/'+tab:id+'/'+tab;
   return frameScreen(FULL_KINDS[id]+' — полная версия','',back,'../index.html?embed='+id+'&id='+encodeURIComponent(tab));
@@ -499,8 +515,9 @@ async function archiveToggle(id){
 function moreScreen(){
  const last=D.settings.lastBackupAt;
  return {title:'Ещё',body:
-  '<h3>Разделы</h3><div class="list">'+SECTIONS.map(x=>'<a class="person" href="#section/'+x[0]+'"><span>'+x[1]+'<small>'+x[2]+'</small></span><span class="muted">›</span></a>').join('')+'</div>'+
-  '<p class="muted hint">Не хватает только планирования уроков: оно есть в полной версии на компьютере.</p>'+
+  '<div class="seg mode" role="group" aria-label="Режим">'+[[false,'Учитель'],[true,'Репетитор']].map(m=>'<button class="'+(S.tutorMode===m[0]?'on':'')+'" aria-pressed="'+(S.tutorMode===m[0])+'" onclick="setMode('+m[0]+')">'+m[1]+'</button>').join('')+'</div>'+
+  '<div class="tiles">'+sectionList().map(x=>'<a class="tile" href="#section/'+x[0]+'">'+icon(x[2])+'<b>'+x[1]+'</b><small>'+x[3]+'</small></a>').join('')+'</div>'+
+  '<div class="card desk-only"><h2>Только на компьютере</h2><p class="muted">Эти функции доступны в полной версии сайта на десктопе:</p><ul><li>редактор ведомостей</li><li>импорт из Excel и CSV</li><li>создание уроков и материалов для библиотек</li><li>редактирование КТП</li></ul></div>'+
   '<div class="card"><h2>Перенос данных</h2><p class="muted">Пока данные хранятся только на этом устройстве. Чтобы перенести их с компьютера: там скачайте резервную копию, перешлите файл на телефон и загрузите здесь. Обратно — так же.</p>'+
    '<div class="notice">Загрузка копии заменяет всё, что есть на этом устройстве. Изменения с двух устройств не объединяются.</div>'+
    '<button class="wide primary" onclick="doBackup()">Скачать копию с телефона</button>'+
@@ -509,6 +526,10 @@ function moreScreen(){
    '<p class="muted hint">'+(last?'Последняя копия: '+fmtDate(last):'Копия ещё не создавалась.')+'</p></div>'+
   '<div class="card"><h2>На главный экран</h2><p class="muted">iPhone: «Поделиться» → «На экран „Домой“». Android: меню браузера → «Добавить на главный экран». На iPhone у такого значка своё хранилище, отдельное от Safari: выберите что-то одно.</p></div>'+
   '<div class="card"><button class="wide" onclick="toggleTheme()">Сменить тему: светлая / тёмная</button><button class="wide" onclick="toggleSnow()">Снег: включить / выключить</button><a class="wide btn" href="../?full=1">Открыть полную версию</a></div>'};
+}
+function setMode(tutor){
+ if(S.tutorMode===tutor)return;
+ S.tutorMode=tutor;D.settings.tutorMode=tutor;save();render();window.scrollTo(0,0);
 }
 function toggleTheme(){
  const dark=document.documentElement.classList.toggle('dark');
