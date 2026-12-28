@@ -84,6 +84,21 @@ function makePdf(n){
  return Buffer.from(out,'latin1');
 }
 const tests={
+ async 'телефон: «Главная» репетитора не перезагружается после сохранения, кнопки полной версии нет'(){
+  const {page,errors}=await open({url:'?full=1',device:{viewport:{width:390,height:800},hasTouch:true,isMobile:true}});
+  await demo(page);
+  await page.goto('http://app.test/m/#more');await page.waitForSelector('html[data-ready]');
+  assert.equal(await page.locator('a[href*="full=1"]').count(),0);
+  await page.click('.mode button:nth-child(2)');
+  await page.click('#tabs a[href="#day"]');
+  const frame=await (await page.waitForSelector('.frame')).contentFrame();
+  await frame.waitForSelector('html[data-ready]');
+  await frame.evaluate(()=>{window.__same=1;save()});
+  await page.waitForTimeout(800);
+  assert.equal(await frame.evaluate(()=>window.__same),1);
+  await page.goto('http://app.test/');await page.waitForURL(/\/m\//);
+  assert.deepEqual(errors,[]);
+ },
  async 'телефон: функции только для компьютера закрыты, режим репетитора и планирование есть'(){
   const {page,errors}=await open({url:'?full=1',device:{viewport:{width:390,height:800},hasTouch:true,isMobile:true}});
   await demo(page);

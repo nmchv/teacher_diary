@@ -4,10 +4,9 @@
 if(/[?&]embed=/.test(location.search))document.documentElement.classList.add('embed');
 </script>
 <script>
-/* Телефон открывает мобильную версию. Выбор «полная версия» (?full=1) запоминается, пока не вернутся в /m. */
+/* Телефон открывает мобильную версию. ?full=1 действует только на этот заход и нужен для восстановления данных. */
 (function(){
 var q=location.search,full=/[?&]full=1(&|$)/.test(q),embed=/[?&]embed=/.test(q);
-try{if(full)localStorage.setItem('teacher-diary-full','1');else full=localStorage.getItem('teacher-diary-full')==='1'}catch(e){}
 full=full||embed;
 if(!full&&!/access_token=/.test(location.hash)&&matchMedia('(pointer:coarse)').matches&&Math.min(screen.width,screen.height)<=600)location.replace('m/'+(/[?&](code|payload)=/.test(q)?q:''));
 })();
@@ -101,7 +100,7 @@ window.bootWatchdog=setTimeout(window.bootContacts,Math.max(0,5000-performance.n
 <script defer src="js/34-tour.js?v=3"></script>
 <script defer src="js/cloud-config.js?v=4"></script>
 <script defer src="js/35a-merge.js?v=1"></script>
-<script defer src="js/35-cloud.js?v=11"></script>
+<script defer src="js/35-cloud.js?v=12"></script>
 <script defer src="js/36-account.js?v=8"></script>
 <script defer src="js/38-notices.js?v=1"></script>
 <script defer src="js/39-admin.js?v=2"></script>

@@ -16,7 +16,6 @@ function start(){
   S.tutorMode=!!D.settings.tutorMode; /* режим общий с полной версией */
   tutorMigrate();
   repairMissingLessonTimes();
-  wantMobile();
   loaded=true;
  }catch(err){
   console.warn(err);D=null;
@@ -26,15 +25,16 @@ function start(){
  window.addEventListener('hashchange',()=>{closeModal();render()});
  render();
 }
-/* Открыли мобильную версию — значит, снова переходим на неё с главного адреса. */
-function wantMobile(){try{localStorage.removeItem('teacher-diary-full')}catch(err){}}
+/* Раздел в рамке не перерисовываем: рамка загрузилась бы заново. Исключение — сменился режим
+   учитель/репетитор. По этой функции js/35-cloud.js узнаёт и мобильную версию. */
+let shownMode;
+function keepFrame(){return !!document.querySelector('.frame')&&shownMode===S.tutorMode}
 /* Данные могли изменить в полной версии: в соседней вкладке или пока страница лежала в кэше «Назад». */
 function reload(){uiWhenIdle(reloadNow)}
 function reloadNow(){
  if(!loaded)return;
  try{loadData();planDefaults();S.tutorMode=!!D.settings.tutorMode}catch(err){console.warn(err);location.reload();return}
- /* раздел полной версии открыт в рамке: данные обновили, а саму рамку не перезагружаем */
- if(route[0]==='section'||route[0]==='full')return;
+ if(keepFrame())return;
  /* открытую форму и поле ввода не трогаем, чтобы не потерять набранное */
  if($('modal').firstElementChild)return;
  const a=document.activeElement;
@@ -42,7 +42,7 @@ function reloadNow(){
  render();
 }
 window.addEventListener('storage',ev=>{if(ev.key===LS_KEY&&ev.newValue)reload()});
-window.addEventListener('pageshow',ev=>{if(ev.persisted){wantMobile();reload()}});
+window.addEventListener('pageshow',ev=>{if(ev.persisted)reload()});
 
 /* ---------- навигация ---------- */
 function go(hash,replace){
@@ -59,6 +59,7 @@ function render(){
  const next=parseRoute(),changed=next.join('/')!==route.join('/');
  const sameScreen=next[0]===route[0]&&next[1]===route[1];
  route=next;
+ shownMode=S.tutorMode;
  const s=screen();
  $('bar').innerHTML=(s.back?'<button class="back" onclick="goBack(\''+s.back+'\')" aria-label="Назад">‹</button>':'')+
   '<div class="bar-title"><h1>'+s.title+'</h1>'+(s.sub?'<div class="muted">'+s.sub+'</div>':'')+'</div>'+(s.action||'')+accountButton();
@@ -525,7 +526,7 @@ function moreScreen(){
    '<input id="restore-input" type="file" accept=".json,application/json" hidden onchange="doRestore(this)">'+
    '<p class="muted hint">'+(last?'Последняя копия: '+fmtDate(last):'Копия ещё не создавалась.')+'</p></div>'+
   '<div class="card"><h2>На главный экран</h2><p class="muted">iPhone: «Поделиться» → «На экран „Домой“». Android: меню браузера → «Добавить на главный экран». На iPhone у такого значка своё хранилище, отдельное от Safari: выберите что-то одно.</p></div>'+
-  '<div class="card"><button class="wide" onclick="toggleTheme()">Сменить тему: светлая / тёмная</button><button class="wide" onclick="toggleSnow()">Снег: включить / выключить</button><a class="wide btn" href="../?full=1">Открыть полную версию</a></div>'};
+  '<div class="card"><button class="wide" onclick="toggleTheme()">Сменить тему: светлая / тёмная</button><button class="wide" onclick="toggleSnow()">Снег: включить / выключить</button></div>'};
 }
 function setMode(tutor){
  if(S.tutorMode===tutor)return;

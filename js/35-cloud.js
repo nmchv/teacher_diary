@@ -468,16 +468,15 @@ async function cloudApply(payload){
   let x=payload.extras||{};
   if(x.printPrefs&&typeof x.printPrefs==='object'&&Object.keys(x.printPrefs).length)localStorage.setItem('teacher-diary-print-prefs',JSON.stringify(x.printPrefs));
   if(x.tourSeen){try{localStorage.setItem('teacher-diary-tour','seen')}catch(err){}}
-  /* мобильная версия всегда в режиме учителя и не должна менять настройку полной */
-  if(typeof wantMobile==='function'){D.settings.tutorMode=!!(payload.D.settings||{}).tutorMode;save()}
+  /* режим учитель/репетитор у мобильной версии общий с полной: берём его из облака */
+  if(typeof keepFrame==='function'){S.tutorMode=D.settings.tutorMode=!!(payload.D.settings||{}).tutorMode;save()}
   S.view=view;S.classId=cls;S.studentId=stu;
   if(S.view==='class'&&!C(S.classId)||S.view==='student'&&!P(S.studentId))S.view='home';
  }finally{CLOUD.applying=false}
 }
 function cloudRedraw(){
  if(typeof initWeather==='function')try{initWeather()}catch(err){}
- /* в мобильной версии раздел в рамке не перерисовываем: рамка загрузилась бы заново */
- if(typeof wantMobile==='function'&&(route[0]==='section'||route[0]==='full'))return;
+ if(typeof keepFrame==='function'&&keepFrame())return;
  render();
 }
 async function cloudPull(){
