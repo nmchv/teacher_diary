@@ -65,9 +65,9 @@ class CloudAuthError extends Error{constructor(m,code){super(m);this.code=code||
 const CLOUD_ERR={
  invalid_credentials:'Неверная почта или пароль.',user_already_exists:'Такая почта уже зарегистрирована. Войдите.',
  email_exists:'Такая почта уже зарегистрирована. Войдите.',weak_password:'Пароль слишком простой: нужно не меньше 8 символов.',
- email_not_confirmed:'Почта не подтверждена. Откройте письмо со ссылкой.',over_request_rate_limit:'Слишком много попыток. Подождите минуту.',
+ email_not_confirmed:'Почта не подтверждена. Введите код из письма.',over_request_rate_limit:'Слишком много попыток. Подождите минуту.',
  over_email_send_rate_limit:'Письмо уже отправляли. Подождите минуту.',validation_failed:'Проверьте адрес почты.',same_password:'Новый пароль совпадает со старым.',
- signup_disabled:'Регистрация отключена.',
+ signup_disabled:'Регистрация отключена.',otp_expired:'Код неверный или устарел. Запросите новый.',
  email_blocked:'Эта почта заблокирована: её не подтвердили за 3 дня. Разблокировать может только администратор.',
  vk_email_taken:'Такая почта уже зарегистрирована. Войдите по почте и паролю.',vk_failed:'Вход через VK ID или Одноклассники не подтверждён. Попробуйте ещё раз.'
 };
@@ -141,6 +141,16 @@ async function cloudSignIn(email,password){
 async function cloudSendConfirm(email){
  let resp=await cloudRaw('/auth/v1/otp?redirect_to='+encodeURIComponent(cloudSiteUrl()),{method:'POST',body:{email,create_user:false}});
  if(!resp.ok)throw await cloudErrFrom(resp);
+}
+/* Подтверждение почты: код из письма доказывает доступ к ящику, пароль — что аккаунт ваш. */
+async function cloudConfirmEmail(email,code,password){
+ let resp=await cloudRaw('/auth/v1/verify',{method:'POST',body:{type:'email',email,token:code}});
+ if(!resp.ok)throw await cloudErrFrom(resp);
+ cloudStoreSession(await resp.json(),true);
+ const st=await cloudRpc('account_status');
+ if(st&&st.confirmed)return; /* сервер без миграции 20261229: подтверждает по самому коду */
+ try{await cloudRpc('confirm_email',{p_password:password})}
+ catch(err){if(/wrong_password/.test(err.message))throw new CloudAuthError('Неверный пароль. Забыли его — выйдите и нажмите «Забыли пароль?».','wrong_password');throw err}
 }
 /* Проверяет у сервера, что сохранённая сессия ещё действует. Без сети верим сохранённой. */
 function cloudWithin(ms,promise){return Promise.race([promise,new Promise((r,no)=>setTimeout(()=>no(new CloudOffline('долго нет ответа')),ms))])}
@@ -224,6 +234,8 @@ async function cloudSetPassword(password){
  let token=await cloudToken();
  let resp=await cloudRaw('/auth/v1/user',{method:'PUT',body:{password}},token);
  if(!resp.ok)throw await cloudErrFrom(resp);
+ /* пароль сменили по ссылке из письма: доступ к почте и пароль есть, можно подтвердить */
+ if(cloudUnconfirmed())try{await cloudRpc('confirm_email',{p_password:password})}catch(err){console.warn('Подтверждение почты:',err)}
 }
 async function cloudSignOut(){
  let s=cloudSession();

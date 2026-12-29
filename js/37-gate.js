@@ -91,7 +91,7 @@ function gateRender(msg,kind){
   (up?'<label>Как к вам обращаться<input name="name" type="text" autocomplete="name" maxlength="60"></label>':'')+
   '<label>Почта<input name="email" type="email" autocomplete="email" required></label>'+
   '<label>Пароль'+(up?' (от 8 символов)':'')+'<input name="password" type="password" autocomplete="'+(up?'new-password':'current-password')+'" required></label>'+
-  (up?'<p class="gate-hint">Подтвердите почту в течение 3 дней по ссылке из письма. До этого в облако не сохраняется, а после 3 дней почта блокируется.</p>':'')+
+  (up?'<p class="gate-hint">Подтвердите почту в течение 3 дней кодом из письма. До этого в облако не сохраняется, а после 3 дней почта блокируется.</p>':'')+
   '<label class="gate-check"><input name="remember" type="checkbox">Оставаться в системе</label>'+
   '<p class="gate-msg" role="status"></p>'+
   '<button type="submit" class="gate-go">'+(up?'Создать аккаунт':'Войти')+'</button>'+
@@ -180,12 +180,27 @@ function gateBanner(){
  if(!st||st.confirmed||!user||GATE.box||typeof EMBED!=='undefined'&&EMBED){if(bar)bar.remove();return}
  if(bar)return;
  bar=document.createElement('div');bar.id='confirm-bar';bar.className='confirm-bar';bar.setAttribute('role','status');
- bar.innerHTML='<span></span><button type="button" data-act="send">Отправить письмо ещё раз</button>';
+ bar.innerHTML='<span></span><form novalidate><input name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="10" placeholder="Код из письма" aria-label="Код из письма">'+
+  '<input name="password" type="password" autocomplete="current-password" placeholder="Ваш пароль" aria-label="Пароль">'+
+  '<button type="submit">Подтвердить</button></form><button type="button" data-act="send">Отправить код ещё раз</button>';
  const text=bar.querySelector('span');
  const until=new Date(st.deadline).toLocaleString('ru-RU',{day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'});
- text.textContent='Подтвердите почту '+user.email+(st.exempt?'.':' до '+until+', иначе она будет заблокирована.')+' Пока в облако не сохраняется.';
+ text.textContent='Подтвердите почту '+user.email+(st.exempt?'.':' до '+until+', иначе она будет заблокирована.')+' Введите код из письма и пароль. Пока в облако не сохраняется.';
+ const form=bar.querySelector('form');
+ form.addEventListener('submit',async ev=>{
+  ev.preventDefault();
+  const code=form.elements.code.value.replace(/\s/g,''),pass=form.elements.password.value;
+  if(!/^\d{6,10}$/.test(code)||!pass){text.textContent='Введите код из письма и пароль.';return}
+  text.textContent='Проверяем…';
+  try{
+   await cloudConfirmEmail(user.email,code,pass);
+   GATE.account=await cloudAccountStatus();
+   if(GATE.account&&GATE.account.confirmed){gateBanner();cloudSetState('sync');cloudSync({force:true})}
+   else text.textContent='Подтвердить не получилось. Запросите новый код.';
+  }catch(err){text.textContent=gateErrText(err)}
+ });
  bar.querySelector('[data-act=send]').addEventListener('click',async()=>{
-  try{await cloudSendConfirm(user.email);text.textContent='Письмо отправлено на '+user.email+'. Перейдите по ссылке из него.'}
+  try{await cloudSendConfirm(user.email);text.textContent='Код отправлен на '+user.email+'. Введите его и пароль.'}
   catch(err){text.textContent=gateErrText(err)}
  });
  document.body.appendChild(bar);

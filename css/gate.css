@@ -30,4 +30,6 @@
 .confirm-bar{position:fixed;left:50%;bottom:84px;transform:translateX(-50%);z-index:2147481000;box-sizing:border-box;width:min(640px,calc(100vw - 24px));display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 14px;border:1px solid #5B8DEF;border-radius:12px;background:#111318;color:#F4F5F7;font:500 13px/1.4 Manrope,"Segoe UI",system-ui,sans-serif}
 .confirm-bar span{flex:1 1 220px;overflow-wrap:anywhere}
 .confirm-bar button{margin:0;min-height:32px;padding:4px 12px;border:1px solid #252A34;border-radius:999px;background:transparent;color:#F4F5F7;font:600 13px/1.4 inherit;cursor:pointer}
+.confirm-bar form{display:flex;flex-wrap:wrap;gap:8px;flex:1 1 100%;margin:0}
+.confirm-bar input{flex:1 1 130px;min-width:0;margin:0;padding:6px 10px;border:1px solid #252A34;border-radius:8px;background:#08090b;color:#F4F5F7;font:inherit;font-size:16px}
 @media print{.confirm-bar{display:none}}

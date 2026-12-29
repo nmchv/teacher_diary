@@ -185,7 +185,7 @@ const tests={
  async 'почта: до подтверждения нет сохранения в облако, через три дня дневник закрыт'(){
   for(const url of ['','m/']){
    const status={confirmed:false,deadline:new Date(Date.now()+2*864e5).toISOString()};
-   let sent=0;
+   let sent=0;const calls=[];
    const state={},base=fakeCloud(state);
    const cloud=async route=>{
     const p=new URL(route.request().url()).pathname;
@@ -193,6 +193,8 @@ const tests={
     if(route.request().method()!=='OPTIONS'){
      if(p.endsWith('account_status'))return json(status);
      if(p.endsWith('/otp')){sent++;return json({})}
+     if(p.endsWith('/verify')){calls.push('verify');return json({access_token:'t2',refresh_token:'r2',expires_in:3600,user:{id:'u1',email:'a@b.ru'}})}
+     if(p.endsWith('confirm_email')){calls.push('confirm:'+route.request().postDataJSON().p_password);return json({confirmed:false})}
     }
     return base(route);
    };
@@ -204,8 +206,13 @@ const tests={
    assert.equal(await page.evaluate(()=>CLOUD.state),'unconfirmed');
    assert.equal(await page.getAttribute('#cloud-btn','data-state'),'unconfirmed');
    await page.click('#confirm-bar [data-act=send]');
-   await page.waitForFunction(()=>/отправлено/.test(document.getElementById('confirm-bar').textContent));
+   await page.waitForFunction(()=>/отправлен/.test(document.getElementById('confirm-bar').textContent));
    assert.equal(sent,1);
+   await page.fill('#confirm-bar [name=code]','123456');
+   await page.fill('#confirm-bar [name=password]','goodpass1');
+   await page.click('#confirm-bar [type=submit]');
+   await page.waitForFunction(()=>/не получилось/.test(document.getElementById('confirm-bar').textContent));
+   assert.deepEqual(calls,['verify','confirm:goodpass1']);
    status.deadline=new Date(Date.now()-1000).toISOString();
    await page.reload();
    await page.waitForSelector('#gate [data-act=check]');
@@ -594,18 +601,18 @@ const tests={
   await page.evaluate(()=>{for(let i=0;i<2;i++){for(const [v] of navItems())goto(v);toggleTutorMode()}});
   assert.deepEqual(errors,[]);
  },
- async 'версия 1.0: буква зависит от того, где открыт дневник'(){
+ async 'версия 1.1: буква зависит от того, где открыт дневник'(){
   const {page,errors}=await open();
   const r=await page.evaluate(()=>({cur:APP_CHANGELOG.filter(x=>x.current).map(x=>x.v),ver:APP_VERSION_LABEL}));
-  assert.deepEqual(r.cur,['1.0']);
-  assert.equal(r.ver,'1.0');
+  assert.deepEqual(r.cur,['1.1']);
+  assert.equal(r.ver,'1.1');
   await page.evaluate(()=>{S.view='settings';S.settingsTab='versions';render()});
   assert.equal(await page.locator('.ver-current').count(),1);
   assert.deepEqual(errors,[]);
   const apps=[
-   ['W1.0',{device:{userAgent:'Mozilla/5.0 (Windows NT 10.0) Electron/33.0.0'}}],
-   ['P1.0',{before:()=>Object.defineProperty(navigator,'standalone',{value:true}),device:{userAgent:'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)'}}],
-   ['A1.0',{before:()=>Object.defineProperty(document,'referrer',{get:()=>'android-app://com.teacherdiary.app/'})}]
+   ['W1.1',{device:{userAgent:'Mozilla/5.0 (Windows NT 10.0) Electron/33.0.0'}}],
+   ['P1.1',{before:()=>Object.defineProperty(navigator,'standalone',{value:true}),device:{userAgent:'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)'}}],
+   ['A1.1',{before:()=>Object.defineProperty(document,'referrer',{get:()=>'android-app://com.teacherdiary.app/'})}]
   ];
   for(const [label,opts] of apps){
    const app=await open(opts);

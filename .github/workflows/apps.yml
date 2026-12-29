@@ -1,0 +1,60 @@
+# Сборка приложений и выкладка в релиз apps-v<версия>. Для Android нужны секреты репозитория
+# ANDROID_KEYSTORE_BASE64 (ключ подписи в base64) и ANDROID_KEYSTORE_PASSWORD.
+name: Apps
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/apps.yml', 'main.js', 'package.json', 'js/01-constants.js', 'android/app/**']
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.v.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: v
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="apps-v$(sed -n "s/^const APP_VERSION='\([^']*\)'.*/\1/p" js/01-constants.js)"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          gh release view "$tag" >/dev/null 2>&1 || gh release create "$tag" --target "$GITHUB_SHA" --title "$tag" --notes "Приложения для Windows и Android"
+  windows:
+    needs: release
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install
+      - run: npm run build:win -- --publish never
+      - shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "${{ needs.release.outputs.tag }}" dist/TeacherDiary-Setup-W*.exe --clobber
+  android:
+    needs: release
+    runs-on: ubuntu-22.04
+    env:
+      KEY64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+      KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Нет ключа подписи
+        if: env.KEY64 == ''
+        run: echo "::warning::APK не собран. Добавьте секреты ANDROID_KEYSTORE_BASE64 и ANDROID_KEYSTORE_PASSWORD и запустите сборку снова."
+      - name: Сборка APK
+        if: env.KEY64 != ''
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq aapt dalvik-exchange android-sdk-platform-23 zipalign apksigner
+          echo "$KEY64" | base64 -d > "$RUNNER_TEMP/key.jks"
+          KEYSTORE="$RUNNER_TEMP/key.jks" OUT="$PWD/teacher-diary-android.apk" bash android/app/build.sh
+          # тот же ключ, что у прежнего APK, иначе обновление не установится поверх
+          apksigner verify --print-certs teacher-diary-android.apk | grep -q 97c87814eeb7826c18ba9662ab43902dbe0bd32ae70e5738e796adbb9a7beca8
+          gh release upload "${{ needs.release.outputs.tag }}" teacher-diary-android.apk --clobber
