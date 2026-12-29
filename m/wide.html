@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Мобильная версия — Дневник учителя</title>
+<meta name="robots" content="noindex">
+<link rel="icon" href="../favicon.svg">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700&amp;display=swap" media="print" onload="this.media='all'">
+<style>
+:root{--bg:#f5f7fa;--card:#fff;--text:#12161d;--muted:#566070;--accent:#2c5fd0;--on-accent:#fff;--border:#d3d9e3;color-scheme:light}
+html.dark{--bg:#08090b;--card:#111318;--text:#f2f4f7;--muted:#969eab;--accent:#5b8def;--on-accent:#06080c;--border:#292e38;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px;background:var(--bg);color:var(--text);font:16px/1.6 Manrope,system-ui,sans-serif}
+main{width:100%;max-width:460px;padding:36px 32px;text-align:center;background:var(--card);border:1px solid var(--border);border-radius:16px}
+img{display:block;margin:0 auto 20px}
+h1{margin:0;font-size:1.5rem;line-height:1.25}
+p{margin:12px 0 28px;color:var(--muted)}
+a{display:flex;align-items:center;justify-content:center;min-height:48px;margin-top:12px;padding:8px 20px;border:1px solid var(--accent);border-radius:8px;background:var(--accent);color:var(--on-accent);font-weight:600;text-decoration:none}
+a.ghost{background:transparent;color:var(--text);border-color:var(--border)}
+a.ghost:hover{border-color:var(--accent)}
+a:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+</style>
+<script>
+(function(){var t='dark';try{t=localStorage.getItem('teacher-diary-theme')||'dark'}catch(e){}
+document.documentElement.classList.toggle('dark',!/^(light|korean|holo)$/.test(t))})();
+</script>
+</head>
+<body>
+<main>
+<img src="../favicon.svg" alt="" width="56" height="56">
+<h1>Вы заходите на мобильную версию</h1>
+<p>У вас широкий экран. На нём удобнее полная версия дневника: в ней доступны все разделы.</p>
+<a id="full" href="../">Перейти на полную версию</a>
+<a id="mobile" class="ghost" href="./">Продолжить на мобильной</a>
+</main>
+<script>
+/* Параметры входа (письмо, ВКонтакте) передаём дальше; разделы мобильной версии (#…) полной не нужны. */
+(function(){
+var q=location.search,h=location.hash;
+document.getElementById('full').href='../'+q+(/access_token=/.test(h)?h:'');
+var m=document.getElementById('mobile');m.href='./'+q+h;
+m.addEventListener('click',function(){try{sessionStorage.setItem('teacher-diary-mobile-ok','1')}catch(e){}});
+})();
+</script>
+</body>
+</html>

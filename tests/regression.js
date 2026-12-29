@@ -30,7 +30,7 @@ async function fillGate(page,email,register){
  await page.fill('#gate [name=password]','password1');
  await page.click('#gate .gate-go');
 }
-async function open({before,ready=true,block,tour,api,auth=true,cloud,url='',device}={}){
+async function open({before,ready=true,block,tour,api,auth=true,cloud,url='',device,ask}={}){
  const ctx=await browser.newContext({...device,timezoneId:'Europe/Moscow',acceptDownloads:true});
  await ctx.route('**/*',route=>{
   const u=new URL(route.request().url());
@@ -46,6 +46,8 @@ async function open({before,ready=true,block,tour,api,auth=true,cloud,url='',dev
  /* библиотека VK ID шлёт статистику на свои адреса — в проверках отвечаем пустым */
  await ctx.route(/^https:\/\/([\w-]+\.)*(vk\.(ru|com)|mail\.ru|ok\.ru)\//,route=>route.fulfill({contentType:'application/json',headers:{'access-control-allow-origin':'http://app.test','access-control-allow-credentials':'true','access-control-allow-headers':'*'},body:'{}'}));
  if(auth)await ctx.addInitScript(signedIn);
+ /* окно проверок широкое: выбор «мобильная версия» считаем сделанным, кроме проверки самой заглушки */
+ if(!ask)await ctx.addInitScript(()=>{try{sessionStorage.setItem('teacher-diary-mobile-ok','1')}catch(e){}});
  /* приветственный тур перекрывает страницу, поэтому в обычных проверках он «уже показан» */
  if(!tour)await ctx.addInitScript(()=>{try{localStorage.setItem('teacher-diary-tour','seen')}catch(e){}});
  if(before)await ctx.addInitScript(before);
@@ -84,6 +86,18 @@ function makePdf(n){
  return Buffer.from(out,'latin1');
 }
 const tests={
+ async 'мобильная версия на широком экране: сначала заглушка с выбором, на телефоне её нет'(){
+  for(const [button,path] of [['#mobile','/m/'],['#full','/']]){
+   const {page,errors}=await open({ask:true,ready:false,url:'m/'});
+   await page.waitForURL(/\/m\/wide\.html/);
+   await page.click(button);
+   await page.waitForSelector('html[data-ready]');
+   assert.equal(new URL(page.url()).pathname,path);
+   assert.deepEqual(errors,[]);
+  }
+  const {page}=await open({ask:true,url:'m/',device:{viewport:{width:390,height:800},hasTouch:true,isMobile:true}});
+  assert.equal(new URL(page.url()).pathname,'/m/');
+ },
  async 'телефон: «Главная» репетитора не перезагружается после сохранения, кнопки полной версии нет'(){
   const {page,errors}=await open({url:'?full=1',device:{viewport:{width:390,height:800},hasTouch:true,isMobile:true}});
   await demo(page);

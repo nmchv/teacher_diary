@@ -2,6 +2,17 @@
 <html lang="ru" data-theme="dark" class="dark">
 <head>
 <meta charset="utf-8">
+<script>
+/* Широкий экран (ноутбук, планшет): сначала спрашиваем, нужна ли мобильная версия (wide.html).
+   Не спрашиваем на телефоне, в APK, в установленном веб-приложении и после «Продолжить» в этой вкладке. */
+(function(){
+var phone=matchMedia('(pointer:coarse)').matches&&Math.min(screen.width,screen.height)<=600;
+var app=window.TDAndroid||navigator.standalone||matchMedia('(display-mode: standalone)').matches;
+if(phone||app||innerWidth<768)return;
+try{if(sessionStorage.getItem('teacher-diary-mobile-ok'))return}catch(e){return}
+location.replace('wide.html'+location.search+location.hash);
+})();
+</script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Дневник учителя</title>
 <meta name="theme-color" content="#08090b">
