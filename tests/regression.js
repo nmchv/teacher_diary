@@ -1184,6 +1184,21 @@ const tests={
   assert.ok(await page.evaluate(()=>D.students.some(s=>s.lastName==='Жуков')));
   assert.deepEqual(errors,[]);
  },
+ async 'исследование: без согласия ничего не записывается, с согласием — только счётчики'(){
+  const {page,errors}=await open();
+  const r=await page.evaluate(()=>{
+   researchStart();
+   const count=()=>Object.values((researchLoad()||{}).days||{}).map(d=>d.events);
+   openNewLesson();closeModal();
+   const off=count();
+   researchSet(true);openNewLesson();closeModal();
+   const on=count();
+   researchSet(false);
+   return {off,on,after:count()};
+  });
+  assert.deepEqual(r,{off:[],on:[{lesson_new:1}],after:[]});
+  assert.deepEqual(errors,[]);
+ },
  async 'часовой пояс: по порядку, по-русски, без повторов'(){
   const {page}=await open();
   const r=await page.evaluate(()=>['', 'Europe/Moscow','America/Toronto','Asia/Krasnoyarsk'].map(v=>{
@@ -1203,7 +1218,8 @@ const tests={
 };
 
 (async()=>{
- browser=await chromium.launch();
+ /* без локали UTF-8 Chromium заменяет русское имя скачиваемого файла на «download» */
+ browser=await chromium.launch({env:{...process.env,LC_ALL:'C.UTF-8'}});
  let failed=0;
  for(const [name,run] of Object.entries(tests)){
   try{await run();console.log('OK   '+name)}

@@ -447,6 +447,7 @@ async function cloudSyncInner(opts){
   await cloudSyncFiles(!!replace);
   if(replace&&cloudMeta().replace===replace)cloudSetMeta({replace:0});
   await cloudSendActivity();
+  if(typeof researchSend==='function')await researchSend();
  }
  /* всё совпадает с облаком, а основы для слияния ещё нет (дневник обновился) — запоминаем */
  const now=cloudMeta();
@@ -681,6 +682,7 @@ function cloudStart(){
     Здесь только помогаем отправить — иначе вкладки по кругу пересылали бы полученное из облака. */
  window.addEventListener('storage',ev=>{if(ev.key===LS_KEY&&ev.newValue&&cloudSession()&&cloudMeta().dirty)cloudSchedule(1500)});
  actStart();
+ if(typeof researchStart==='function')researchStart();
  if(!CLOUD_ON)return;
  if(typeof noticeStart==='function')noticeStart();
  if(typeof adminCheck==='function')adminCheck();
