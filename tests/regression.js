@@ -211,6 +211,11 @@ const tests={
    await page.waitForFunction(()=>/отправлен/.test(document.getElementById('confirm-bar').textContent));
    assert.equal(sent,1);
    await page.fill('#confirm-bar [name=code]','123456');
+   assert.equal(await page.locator('#confirm-bar [type=password]').count(),0,'пароль рядом с полем кода');
+   await page.click('#confirm-bar [type=submit]');
+   await page.waitForSelector('#confirm-bar [name=password]');
+   assert.equal(await page.locator('#confirm-bar [name=code]').count(),0);
+   assert.equal(await page.inputValue('#confirm-bar [name=username]'),'t@example.com');
    await page.fill('#confirm-bar [name=password]','goodpass1');
    await page.click('#confirm-bar [type=submit]');
    await page.waitForFunction(()=>/не получилось/.test(document.getElementById('confirm-bar').textContent));

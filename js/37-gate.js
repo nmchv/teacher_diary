@@ -197,27 +197,53 @@ function gateBanner(){
  if(!st||st.confirmed||!user||GATE.box||typeof EMBED!=='undefined'&&EMBED){if(bar)bar.remove();return}
  if(bar)return;
  bar=document.createElement('div');bar.id='confirm-bar';bar.className='confirm-bar';bar.setAttribute('role','status');
+ /* Код и пароль — на разных шагах: если поля стоят рядом, менеджер паролей принимает поле кода за логин
+    и вписывает туда почту, а клавиатура не предлагает код из письма. */
  bar.innerHTML='<span></span><form novalidate><input name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="10" placeholder="Код из письма" aria-label="Код из письма">'+
-  '<input name="password" type="password" autocomplete="current-password" placeholder="Ваш пароль" aria-label="Пароль">'+
   '<button type="submit">Подтвердить</button></form><button type="button" data-act="send">Отправить код</button>';
  const text=bar.querySelector('span');
  const until=new Date(st.deadline).toLocaleString('ru-RU',{day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'});
- text.textContent='Подтвердите почту '+user.email+(st.exempt?'.':' до '+until+', иначе она будет заблокирована.')+' Введите код из письма и пароль. Письма нет — нажмите «Отправить код». Пока в облако не сохраняется.';
+ text.textContent='Подтвердите почту '+user.email+(st.exempt?'.':' до '+until+', иначе она будет заблокирована.')+' Введите код из письма. Письма нет — нажмите «Отправить код». Пока в облако не сохраняется.';
  const form=bar.querySelector('form');
+ let step='code';
+ const done=async()=>{
+  GATE.account=await cloudAccountStatus(true);
+  if(!GATE.account||!GATE.account.confirmed)return false;
+  gateBanner();cloudSetState('sync');cloudSync({force:true});return true;
+ };
+ const askPassword=()=>{
+  step='password';
+  /* скрытое поле с почтой: менеджер паролей знает, от какого аккаунта нужен пароль */
+  form.innerHTML='<input class="confirm-user" type="email" name="username" autocomplete="username" readonly tabindex="-1" aria-hidden="true">'+
+   '<input name="password" type="password" autocomplete="current-password" placeholder="Ваш пароль" aria-label="Пароль">'+
+   '<button type="submit">Подтвердить</button>';
+  form.elements.username.value=user.email;
+  bar.querySelector('[data-act=send]').hidden=true;
+  text.textContent='Код принят. Теперь введите пароль от аккаунта '+user.email+'.';
+  form.elements.password.focus();
+ };
  form.addEventListener('submit',async ev=>{
   ev.preventDefault();
-  const code=form.elements.code.value.replace(/\s/g,''),pass=form.elements.password.value;
-  if(!/^\d{6,10}$/.test(code)||!pass){text.textContent='Введите код из письма и пароль.';return}
+  if(step==='code'){
+   const code=form.elements.code.value.replace(/\s/g,'');
+   if(!/^\d{6,10}$/.test(code)){text.textContent='Введите код из письма.';return}
+   text.textContent='Проверяем…';
+   try{
+    await cloudVerifyCode(user.email,code);
+    if(!await done())askPassword(); /* сервер без миграции 20261229 подтверждает по самому коду */
+   }catch(err){text.textContent=gateErrText(err)}
+   return;
+  }
+  const pass=form.elements.password.value;
+  if(!pass){text.textContent='Введите пароль.';return}
   text.textContent='Проверяем…';
   try{
-   await cloudConfirmEmail(user.email,code,pass);
-   GATE.account=await cloudAccountStatus();
-   if(GATE.account&&GATE.account.confirmed){gateBanner();cloudSetState('sync');cloudSync({force:true})}
-   else text.textContent='Подтвердить не получилось. Запросите новый код.';
+   await cloudConfirmPassword(pass);
+   if(!await done())text.textContent='Подтвердить не получилось. Обновите страницу и запросите новый код.';
   }catch(err){text.textContent=gateErrText(err)}
  });
  bar.querySelector('[data-act=send]').addEventListener('click',async()=>{
-  try{await cloudSendConfirm(user.email);text.textContent='Код отправлен на '+user.email+'. Введите его и пароль.'}
+  try{await cloudSendConfirm(user.email);text.textContent='Код отправлен на '+user.email+'. Введите его.'}
   catch(err){text.textContent=gateErrText(err)}
  });
  document.body.appendChild(bar);

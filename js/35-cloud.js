@@ -147,13 +147,13 @@ async function cloudSendConfirm(email){
  let resp=await cloudRaw('/auth/v1/otp?redirect_to='+encodeURIComponent(cloudSiteUrl()),{method:'POST',body:{email,create_user:false}});
  if(!resp.ok)throw await cloudErrFrom(resp);
 }
-/* Подтверждение почты: код из письма доказывает доступ к ящику, пароль — что аккаунт ваш. */
-async function cloudConfirmEmail(email,code,password){
+/* Подтверждение почты в два шага: код из письма доказывает доступ к ящику, пароль — что аккаунт ваш. */
+async function cloudVerifyCode(email,code){
  let resp=await cloudRaw('/auth/v1/verify',{method:'POST',body:{type:'email',email,token:code}});
  if(!resp.ok)throw await cloudErrFrom(resp);
  cloudStoreSession(await resp.json(),true);
- const st=await cloudRpc('account_status');
- if(st&&st.confirmed)return; /* сервер без миграции 20261229: подтверждает по самому коду */
+}
+async function cloudConfirmPassword(password){
  try{await cloudRpc('confirm_email',{p_password:password})}
  catch(err){if(/wrong_password/.test(err.message))throw new CloudAuthError('Неверный пароль. Забыли его — выйдите и нажмите «Забыли пароль?».','wrong_password');throw err}
 }
