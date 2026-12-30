@@ -291,7 +291,6 @@ function accountPage(){
  let body=tab==='profile'?accProfileHtml():tab==='data'?accDataHtml():tab==='admin'?adminTabHtml():
   '<div class="card acc-card" id="acc-status">'+accStatusHtml()+'</div>'+
   '<div id="acc-stats">'+accStatsHtml()+'</div>'+
-  (typeof researchCardHtml==='function'?researchCardHtml():'')+
   '<div class="card acc-card"><h2>Аккаунт</h2><div class="acc-actions">'+
    '<button type="button" onclick="accPasswordDialog()">Сменить пароль</button>'+
    '<button type="button" class="danger" onclick="accDeleteAccount()">Удалить аккаунт</button></div>'+

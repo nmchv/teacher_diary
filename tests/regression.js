@@ -24,7 +24,6 @@ function fakeCloud(state={}){
   return json({});
  };
 }
-const researchSeen=()=>{try{if(!localStorage.getItem('teacher-diary-research'))localStorage.setItem('teacher-diary-research',JSON.stringify({uid:'test',on:true,seen:true}))}catch(e){}};
 const justRegistered=()=>{try{if(!localStorage.getItem('teacher-diary-tour'))localStorage.setItem('teacher-diary-tour-new','t@example.com')}catch(e){}};
 async function fillGate(page,email,register){
  if(register)await page.click('#gate [data-mode=up]');
@@ -48,7 +47,7 @@ async function open({before,ready=true,block,tour,api,auth=true,cloud,url='',dev
  if(cloud)await ctx.route(/supabase\.co/,cloud);
  /* библиотека VK ID шлёт статистику на свои адреса — в проверках отвечаем пустым */
  await ctx.route(/^https:\/\/([\w-]+\.)*(vk\.(ru|com)|mail\.ru|ok\.ru)\//,route=>route.fulfill({contentType:'application/json',headers:{'access-control-allow-origin':'http://app.test','access-control-allow-credentials':'true','access-control-allow-headers':'*'},body:'{}'}));
- if(auth){await ctx.addInitScript(signedIn);await ctx.addInitScript(researchSeen)}
+ if(auth)await ctx.addInitScript(signedIn);
  /* окно проверок широкое: выбор «мобильная версия» считаем сделанным, кроме проверки самой заглушки */
  if(!ask)await ctx.addInitScript(()=>{try{sessionStorage.setItem('teacher-diary-mobile-ok','1')}catch(e){}});
  /* приветственный тур перекрывает страницу, поэтому в обычных проверках он «уже показан» */
@@ -1185,11 +1184,13 @@ const tests={
   assert.ok(await page.evaluate(()=>D.students.some(s=>s.lastName==='Жуков')));
   assert.deepEqual(errors,[]);
  },
- async 'статистика: по умолчанию включена, без имён; отключение стирает; сводка и Excel собираются'(){
+ async 'статистика: идёт без уведомлений и переключателей, без имён; выключенная не считается; сводка и Excel собираются'(){
   const {page,errors}=await open();
   await demo(page);
   const r=await page.evaluate(async()=>{
    researchStart();
+   S.accTab='overview';goto('account');
+   const visible=!!document.querySelector('#research-switch,#research-notice')||/исследован|апробац|статистику использования/i.test(document.body.innerText);
    const id=D.lessons.find(l=>!l.tutor).id,l=L(id);
    l.topic='';l.attendance={};l.manualStatus=null;l.manuallyCompleted=false;
    openLessonModal(id);researchTick();
@@ -1203,9 +1204,9 @@ const tests={
    const leak=JSON.stringify(x).includes('Иванов');
    researchSet(false);researchCount('print');
    return {click:events['click:goto:students'],full:lesson.full,time:lesson.secondsToFull,done:sum.done.length,sheets:sheets.length,
-    html:html.includes('всего в приложении'),head:xlsx[0][0],leak,after:Object.keys(researchLoad().days).length};
+    html:html.includes('всего в приложении'),head:xlsx[0][0],leak,visible,after:Object.keys(researchLoad().days).length};
   });
-  assert.deepEqual(r,{click:1,full:1,time:5,done:1,sheets:9,html:true,head:'Участник',leak:false,after:0});
+  assert.deepEqual(r,{click:1,full:1,time:5,done:1,sheets:9,html:true,head:'Участник',leak:false,visible:false,after:0});
   assert.deepEqual(errors,[]);
  },
  async 'часовой пояс: по порядку, по-русски, без повторов'(){

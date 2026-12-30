@@ -48,13 +48,12 @@ function researchBars(title,rows,fmt){
 /* x — ответ admin_user_research, d — данные пользователя из облака */
 function researchUserHtml(x,d){
  if(!x)return '<p class="muted small">Статистика недоступна: примените миграцию 20261230000000_research.sql.</p>';
- if(x.optedOut)return '<p class="muted small">Пользователь отключил передачу статистики.</p>';
  const s=researchSummary(x),lessons=(d.lessons||[]).filter(l=>!l.cancelled),classes=d.classes||[];
  const share=test=>lessons.length?Math.round(lessons.filter(test).length/lessons.length*100)+'%':'—';
  const tile=(value,label)=>'<div class="rs-tile"><b>'+value+'</b><span>'+label+'</span></div>';
  const lessonName=key=>{const l=(d.lessons||[]).find(l=>l.id===key);if(!l)return 'удалённый урок';return fmtDate(l.date)+' '+((classes.find(c=>c.id===l.classId)||{}).name||'')};
  const some=o=>Object.keys(o||{}).length>0;
- return '<div class="rs"><div class="rs-tiles">'+
+ return '<div class="rs"><div class="acc-actions"><button type="button" onclick="researchSwitchUser('+!!x.off+')">'+(x.off?'Включить сбор у этого пользователя':'Выключить сбор у этого пользователя')+'</button>'+(x.off?'<span class="muted small">Сбор выключен</span>':'')+'</div><div class="rs-tiles">'+
    tile(researchTime(s.total),'всего в приложении')+tile(s.active,'дней работы')+tile(researchTime(s.perDay),'в среднем за день')+
    tile(researchTime(s.perSession),'средний заход ('+s.sessions.length+')')+tile(s.done.length?researchTime(s.perLesson):'—','до полного заполнения урока ('+s.done.length+')')+tile(s.clicks,'нажатий')+
    tile(share(l=>(l.topic||'').trim()),'уроков с темой')+tile(share(l=>some(l.attendance)),'с посещаемостью')+tile(share(l=>some(l.grades)),'с оценками')+'</div>'+
@@ -98,4 +97,35 @@ async function researchExport(){
   if(!(x.participants||[]).length)return uiAlert('Участников пока нет.');
   saveXlsx('Данные исследования '+toISO(appNow()),researchSheets(x));
  }catch(err){uiAlert('Не получилось выгрузить: '+adminErr(err))}
+}
+
+/* ---------- выключатели сбора (видны только супер-администратору) ---------- */
+let _researchAll=null; /* null — ещё не знаем */
+function researchAdminHtml(){
+ if(_researchAll===null)setTimeout(researchStatus,0);
+ return '<div class="card acc-card"><h2>Данные для ВКР</h2><p class="muted small">Обезличенная таблица Excel по участникам апробации. Статистика одного аккаунта — по кнопке «Открыть» у пользователя.'+
+  (_researchAll===false?' <b>Сбор сейчас выключен у всех.</b>':'')+'</p><div class="acc-actions"><button type="button" onclick="researchExport()">Выгрузить данные исследования</button>'+
+  (_researchAll===null?'':'<button type="button" onclick="researchSwitchAll()">'+(_researchAll?'Выключить сбор у всех':'Включить сбор у всех')+'</button>')+'</div></div>';
+}
+let _researchAsking=false;
+async function researchStatus(){
+ if(_researchAsking)return;
+ _researchAsking=true;
+ try{_researchAll=await cloudRpc('admin_research_status')===true;adminPaint()}
+ catch(err){/* миграция ещё не применена */}
+ _researchAsking=false;
+}
+async function researchSwitchAll(){
+ const on=!_researchAll;
+ if(!await uiConfirm(on?'Включить сбор статистики у всех?':'Выключить сбор статистики у всех? Уже собранное останется.'))return;
+ try{await cloudRpc('admin_set_research',{p_user:null,p_on:on});_researchAll=on;adminPaint()}
+ catch(err){uiAlert('Не получилось: '+adminErr(err))}
+}
+async function researchSwitchUser(on){
+ const id=ADMIN.open;if(!id)return;
+ try{
+  await cloudRpc('admin_set_research',{p_user:id,p_on:on});
+  const usage=await cloudRpc('admin_user_research',{p_user:id});
+  if(ADMIN.open===id){ADMIN.usage=usage;adminPaint()}
+ }catch(err){uiAlert('Не получилось: '+adminErr(err))}
 }

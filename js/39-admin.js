@@ -44,7 +44,7 @@ function adminInnerHtml(){
    '<div class="acc-row"><div><b>'+e(u.name||u.email)+'</b><span>'+e(u.email)+(u.school?' · '+e(u.school):'')+' · классов '+Number(u.classes)+', учеников '+Number(u.students)+', уроков '+Number(u.lessons)+
    ' · был '+accFmtDateTime(u.lastActiveAt)+'</span></div><button type="button" onclick="adminOpen('+i+')">'+(ADMIN.open===u.id?'Скрыть':'Открыть')+'</button></div>'+
    (ADMIN.open===u.id?adminUserHtml(u):'')).join('')+'</div>';
- const research='<div class="card acc-card"><h2>Данные для ВКР</h2><p class="muted small">Обезличенная таблица Excel по участникам апробации. Статистика одного аккаунта — по кнопке «Открыть» у пользователя.</p><div class="acc-actions"><button type="button" onclick="researchExport()">Выгрузить данные исследования</button></div></div>';
+ const research=typeof researchAdminHtml==='function'?researchAdminHtml():'';
  return send+research+adminBlacklistHtml()+users+'</div>';
 }
 function adminBlacklistHtml(){

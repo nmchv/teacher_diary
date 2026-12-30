@@ -1,7 +1,7 @@
 /* ===================== СТАТИСТИКА ДЛЯ ИССЛЕДОВАНИЯ (апробация) =====================
-   Включена по умолчанию, отключается в личном кабинете. Отправляются только числа и названия
+   Ведётся у всех; выключает только супер-администратор (раздел «Админ»). Отправляются только числа и названия
    кнопок из кода: время, нажатия, заполнение уроков. Имена, оценки и тексты не передаются.
-   Сервер: supabase/migrations/20261230000000_research.sql. */
+   Сервер: supabase/migrations/20261230000000_research.sql и 20261230210000_research_admin.sql. */
 const RESEARCH_KEY='teacher-diary-research';
 const RESEARCH_TICK=5,RESEARCH_IDLE=60000,RESEARCH_SESSION_GAP=30*60000;
 /* функция приложения → название действия. Считаются запуски (нажатия), а не успешные сохранения. */
@@ -21,7 +21,6 @@ function researchLoad(){
  r.days=r.days||{};r.lessons=r.lessons||{};r.sessions=r.sessions||{};
  return r;
 }
-const researchOn=()=>{const r=researchLoad();return !!(r&&r.on)};
 /* мобильная версия: её страницы и полная версия, открытая внутри неё */
 const researchMobile=()=>/\/m\//.test(location.pathname)||!!(typeof EMBED!=='undefined'&&EMBED);
 function researchDay(r){
@@ -150,32 +149,18 @@ function researchStart(){
  window.addEventListener('error',()=>researchCount('js_error'));
  window.addEventListener('unhandledrejection',()=>researchCount('js_error'));
  if(typeof EMBED==='undefined'||!EMBED)researchCount('app_open');
- researchNotice();
  researchRefresh();
 }
-/* Один раз сообщаем о сборе. Полоска внизу не мешает работать с дневником. */
-function researchNotice(){
- const r=researchLoad();
- if(!CLOUD_ON||!r||!r.on||r.seen||(typeof EMBED!=='undefined'&&EMBED)||document.getElementById('research-notice'))return;
- const box=document.createElement('div');
- box.id='research-notice';box.setAttribute('role','status');
- box.style.cssText='position:fixed;left:12px;right:12px;bottom:12px;z-index:9000;max-width:640px;margin:auto;padding:12px 14px;display:flex;gap:12px;align-items:center;flex-wrap:wrap;background:var(--color-background-primary,#fff);color:var(--color-text-primary,#111);border:1px solid var(--color-border,#ccc);border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.18);font-size:13px';
- box.innerHTML='<span style="flex:1 1 260px">Идёт апробация: дневник собирает статистику использования (время, нажатия, заполнение уроков) для выпускной квалификационной работы. Имена, оценки и тексты в неё не входят. Отключить можно в личном кабинете.</span><button type="button" class="primary">Понятно</button>';
- box.querySelector('button').onclick=()=>{const x=researchLoad();if(x){x.seen=true;cloudLsSet(RESEARCH_KEY,x)}box.remove()};
- document.body.appendChild(box);
-}
-/* Отказ хранится на сервере: выключенное на другом устройстве действует и здесь. */
+/* Выключено ли администратором: сервер в этом случае ничего не принимает, а здесь перестаём считать. */
 async function researchRefresh(){
  if(!CLOUD_ON||!cloudUser()||!navigator.onLine)return;
  try{researchSet(await cloudRpc('get_research_consent')!==false)}catch(err){/* миграция ещё не применена */}
 }
 function researchSet(on){
  const r=researchLoad();if(!r)return;
- const was=r.on;
  r.on=on;
- if(!on){r.days={};r.lessons={};r.sessions={};const box=document.getElementById('research-notice');if(box)box.remove()}
+ if(!on){r.days={};r.lessons={};r.sessions={}}
  cloudLsSet(RESEARCH_KEY,r);
- if(was!==on&&S.view==='account'&&!cloudUiBusy())render();
 }
 const researchNumbers=o=>{const out={};Object.keys(o).forEach(k=>{if(k!=='dirty'&&k!=='t'&&typeof o[k]==='number')out[k]=Math.round(o[k])});return out};
 async function researchSend(){
@@ -195,16 +180,4 @@ async function researchSend(){
   items.forEach(s=>{const x=now[s.kind+'s'][s.key];if(x&&JSON.stringify(researchNumbers(x))===JSON.stringify(s.data))x.dirty=false});
   cloudLsSet(RESEARCH_KEY,now);
  }catch(err){console.warn(err)} /* сбой статистики не должен мешать синхронизации */
-}
-
-/* ---------- кабинет участника ---------- */
-function researchCardHtml(){
- return '<div class="card acc-card"><h2>Участие в исследовании</h2><div class="acc-rows"><label class="acc-row"><span><b>Передавать статистику использования</b>'+
-  '<span>Апробация дневника, выпускная квалификационная работа</span></span><input type="checkbox" class="switch" id="research-switch" '+(researchOn()?'checked':'')+' onchange="researchToggle(this.checked)"></label></div>'+
-  '<p class="muted small">Включено по умолчанию. Собираются: дни, часы и длительность работы, открытые разделы, нажатые кнопки, время и полнота заполнения уроков, тип устройства, режим и оформление, число ошибок, число классов, учеников и уроков. Имена, оценки и тексты не входят. Автор дневника видит статистику по аккаунтам, в выгрузке для работы вместо имени и почты — номер. Если выключить, накопленное для исследования удаляется.</p></div>';
-}
-async function researchToggle(on){
- try{await cloudRpc('set_research_consent',{p_on:on});researchSet(on);if(on)cloudSchedule(800)}
- catch(err){uiAlert('Не получилось сохранить выбор. Проверьте связь и попробуйте ещё раз.')}
- render();
 }
