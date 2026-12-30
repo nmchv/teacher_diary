@@ -44,7 +44,7 @@ function adminInnerHtml(){
    '<div class="acc-row"><div><b>'+e(u.name||u.email)+'</b><span>'+e(u.email)+(u.school?' · '+e(u.school):'')+' · классов '+Number(u.classes)+', учеников '+Number(u.students)+', уроков '+Number(u.lessons)+
    ' · был '+accFmtDateTime(u.lastActiveAt)+'</span></div><button type="button" onclick="adminOpen('+i+')">'+(ADMIN.open===u.id?'Скрыть':'Открыть')+'</button></div>'+
    (ADMIN.open===u.id?adminUserHtml(u):'')).join('')+'</div>';
- const research='<div class="card acc-card"><h2>Данные для ВКР</h2><p class="muted small">Обезличенная таблица Excel по тем, кто включил участие в исследовании.</p><div class="acc-actions"><button type="button" onclick="researchExport()">Выгрузить данные исследования</button></div></div>';
+ const research='<div class="card acc-card"><h2>Данные для ВКР</h2><p class="muted small">Обезличенная таблица Excel по участникам апробации. Статистика одного аккаунта — по кнопке «Открыть» у пользователя.</p><div class="acc-actions"><button type="button" onclick="researchExport()">Выгрузить данные исследования</button></div></div>';
  return send+research+adminBlacklistHtml()+users+'</div>';
 }
 function adminBlacklistHtml(){
@@ -71,6 +71,7 @@ function adminUserHtml(u){
    '<button type="button" onclick="document.getElementById(\'adm-file\').click()">Заменить из копии</button>'+
    '<input id="adm-file" type="file" accept=".json,application/json" hidden onchange="adminReplace(this)">'+
    (self?'':'<button type="button" class="danger" onclick="adminDeleteUser()">Удалить аккаунт</button>')+'</div>'+
+  (typeof researchUserHtml==='function'?'<details open><summary>Работа в приложении</summary>'+researchUserHtml(ADMIN.usage,d)+'</details>':'')+
   classes.map(c=>'<details><summary>'+e(c.name)+'</summary><p>'+names(students.filter(s=>(s.classIds||[]).includes(c.id)))+'</p></details>').join('')+
   (students.some(s=>!(s.classIds||[]).length)?'<details><summary>Ученики без класса</summary><p>'+names(students.filter(s=>!(s.classIds||[]).length))+'</p></details>':'')+
   (recent.length?'<details><summary>Последние уроки</summary><ul>'+recent.map(l=>'<li>'+e(l.date)+' '+e(clsName(l.classId))+' — '+e(l.topic||'без темы')+'</li>').join('')+'</ul></details>':'')+
@@ -115,7 +116,9 @@ async function adminOpen(i){
  try{
   const data=await cloudRpc('admin_get_user',{p_user:u.id});
   const names=await adminListFiles(u.id);
+  const usage=await cloudRpc('admin_user_research',{p_user:u.id}).catch(()=>null);
   if(ADMIN.open!==u.id)return;
+  ADMIN.usage=usage;
   const d=(data.payload||{}).D||{},known=new Map((d.materials||[]).concat(d.documents||[]).map(m=>[String(m.id),m.filename||m.name||m.title]));
   ADMIN.data=data;
   ADMIN.files=names.map(n=>({name:n,label:known.get(cloudSafeDecode(n))||cloudSafeDecode(n)}));

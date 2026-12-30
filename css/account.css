@@ -122,3 +122,15 @@
 .notice-ic{color:var(--color-accent)}
 .notice-main{flex:1;min-width:180px;overflow-wrap:anywhere}
 .notice-main p{margin:4px 0;white-space:pre-line}
+
+/* статистика участника в разделе «Админ» */
+.rs-tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px;margin:12px 0}
+.rs-tile{border:1px solid var(--color-border);border-radius:10px;padding:8px 10px}
+.rs-tile b{display:block;font-size:17px}.rs-tile span{font-size:12px;color:var(--color-text-secondary)}
+.rs-cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:4px 18px}
+.rs h3{font-size:13.5px;margin:12px 0 6px}
+.rs-bar{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,2fr) auto;gap:8px;align-items:center;font-size:12.5px;margin:3px 0}
+.rs-bar span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rs-bar i{height:8px;border-radius:4px;background:var(--color-border);overflow:hidden}
+.rs-bar b{display:block;height:100%;background:var(--color-accent,#4f6bed)}
+.rs-bar em{font-style:normal;color:var(--color-text-secondary);text-align:right}
