@@ -24,10 +24,12 @@ function fakeCloud(state={}){
   return json({});
  };
 }
+const justRegistered=()=>{try{if(!localStorage.getItem('teacher-diary-tour'))localStorage.setItem('teacher-diary-tour-new','t@example.com')}catch(e){}};
 async function fillGate(page,email,register){
  if(register)await page.click('#gate [data-mode=up]');
  await page.fill('#gate [name=email]',email);
  await page.fill('#gate [name=password]','password1');
+ if(register)for(const box of await page.locator('#gate [data-agree]').all())await box.check();
  await page.click('#gate .gate-go');
 }
 async function open({before,ready=true,block,tour,api,auth=true,cloud,url='',device,ask}={}){
@@ -247,7 +249,7 @@ const tests={
   const before=`sessionStorage.setItem('teacher-diary-vk',sessionStorage.getItem('teacher-diary-vk')||JSON.stringify({verifier:'ver',state:'st',redirect:'http://app.test/'}))`;
   const {page,errors}=await open({auth:false,ready:false,cloud,before,url:'?code=abc&device_id=dev&state=st'});
   await page.waitForSelector('html[data-ready]');
-  assert.deepEqual(sent,{code:'abc',device_id:'dev',state:'st',code_verifier:'ver',redirect_uri:'http://app.test/'});
+  assert.deepEqual(sent,{code:'abc',device_id:'dev',state:'st',code_verifier:'ver',redirect_uri:'http://app.test/',accept:false});
   assert.equal(await page.evaluate(()=>location.search),'');
   assert.equal(await page.evaluate(()=>cloudUser().id),'vk1');
   assert.deepEqual(errors,[]);
@@ -606,7 +608,7 @@ const tests={
   const r=await page.evaluate(()=>({cur:APP_CHANGELOG.filter(x=>x.current).map(x=>x.v),ver:APP_VERSION_LABEL}));
   assert.deepEqual(r.cur,['1.1']);
   assert.equal(r.ver,'1.1');
-  await page.evaluate(()=>{S.view='settings';S.settingsTab='versions';render()});
+  await page.evaluate(()=>{S.view='settings';S.settingsTab='other';render()});
   assert.equal(await page.locator('.ver-current').count(),1);
   assert.deepEqual(errors,[]);
   const apps=[
@@ -619,8 +621,8 @@ const tests={
    assert.equal(await app.page.evaluate(()=>APP_VERSION_LABEL),label);
   }
  },
- async 'тур: сам запускается при первом заходе, проходит все шаги и возвращает на место'(){
-  const {page,errors}=await open({tour:true});
+ async 'тур: сам запускается после регистрации, проходит все шаги и возвращает на место'(){
+  const {page,errors}=await open({tour:true,before:justRegistered});
   await page.waitForSelector('#tour',{timeout:5000});
   const total=await page.evaluate(()=>tour.steps.length);
   assert.ok(total>=15,'шагов мало: '+total);
@@ -647,7 +649,7 @@ const tests={
   assert.deepEqual(errors,[]);
  },
  async 'тур: Esc закрывает его, и после перезагрузки он сам больше не появляется'(){
-  const {page,errors}=await open({tour:true});
+  const {page,errors}=await open({tour:true,before:justRegistered});
   await page.waitForSelector('#tour',{timeout:5000});
   await page.keyboard.press('ArrowRight');
   assert.equal(await page.evaluate(()=>tour.i),1);
@@ -678,7 +680,7 @@ const tests={
   assert.deepEqual(errors,[]);
  },
  async 'тур: в режиме репетитора идёт по его разделам'(){
-  const before=()=>localStorage.setItem('teacherDiaryV3',JSON.stringify({version:3,settings:{tutorMode:true}}));
+  const before=()=>{localStorage.setItem('teacherDiaryV3',JSON.stringify({version:3,settings:{tutorMode:true}}));if(!localStorage.getItem('teacher-diary-tour'))localStorage.setItem('teacher-diary-tour-new','t@example.com')};
   const {page,errors}=await open({before,tour:true});
   await page.waitForSelector('#tour',{timeout:5000});
   const titles=await page.evaluate(()=>tour.steps.map(s=>s.title));
@@ -687,6 +689,81 @@ const tests={
   while(await page.locator('#tour').count()){await page.click('.tour-next');await page.waitForTimeout(80)}
   assert.equal(await page.evaluate(()=>S.tutorMode),true);
   assert.deepEqual(errors,[]);
+ },
+ async 'регистрация: без отметок о документах аккаунт не создать, затем сразу экскурсия с кнопками звука и снега'(){
+  for(const url of ['','m/']){
+   const state={};
+   const {page,errors}=await open({auth:false,ready:false,url,tour:true,cloud:fakeCloud(state)});
+   await page.waitForSelector('#gate[open]');
+   await page.click('#gate [data-mode=up]');
+   assert.equal(await page.locator('#gate [data-agree]').count(),3);
+   await page.fill('#gate [name=email]','new@example.com');
+   await page.fill('#gate [name=password]','password1');
+   await page.check('#gate [data-agree=terms]');
+   await page.click('#gate .gate-go');
+   await page.waitForSelector('#gate .gate-msg.err');
+   await page.click('#gate .gate-vk');
+   assert.match(await page.textContent('#gate .gate-msg'),/отметьте/);
+   assert.ok(!state.user,'аккаунт создан без согласия');
+   await page.click('#gate [data-doc=privacy]');
+   await page.waitForFunction(()=>/Ничего не найдено/.test(document.querySelector('.gate-doc').textContent));
+   await page.click('.gate-doc .gate-go');
+   await page.waitForSelector('.gate-doc',{state:'detached'});
+   await page.check('#gate [data-agree=privacy]');
+   await page.check('#gate [data-agree=consent]');
+   await page.click('#gate .gate-go');
+   await page.waitForSelector('#tour',{timeout:8000});
+   assert.equal(state.user,'new@example.com');
+   const total=await page.evaluate(()=>tour.steps.length);
+   for(let i=0;i<total-1;i++){
+    assert.equal(await page.isVisible('.tour-extra'),false);
+    await page.click('.tour-next');await page.waitForTimeout(650);
+    assert.ok(await page.evaluate(()=>{const g=tour.guide.getBoundingClientRect();return g.left>=0&&g.top>=0&&g.right<=innerWidth+1&&g.bottom<=innerHeight+1}),'подсказка вылезла за экран');
+   }
+   assert.equal(await page.isVisible('.tour-extra'),true);
+   for(const [key,read] of [['sound','soundEnabled()'],['snow','snowEnabled()']]){
+    const was=await page.evaluate(read);
+    await page.click('[data-extra='+key+']');
+    assert.equal(await page.evaluate(read),!was);
+    assert.match(await page.textContent('[data-extra='+key+']'),was?/Включить/:/Выключить/);
+   }
+   await page.click('.tour-next');
+   assert.equal(await page.locator('#tour').count(),0);
+   await page.reload();await page.waitForSelector('html[data-ready]');
+   await page.waitForTimeout(2000);
+   assert.equal(await page.locator('#tour').count(),0);
+   assert.deepEqual(errors,[]);
+  }
+ },
+ async 'звуки и кастомизация: выключатель в настройках, отдельной вкладки журнала версий нет'(){
+  const {page,errors}=await open({before:()=>{window.__notes=0;const C=window.AudioContext,make=C.prototype.createOscillator;C.prototype.createOscillator=function(){window.__notes++;return make.call(this)}}});
+  await page.evaluate(()=>{S.view='settings';S.settingsTab='appearance';render()});
+  const tabs=await page.locator('.settings-tabs [role=tab]').allInnerTexts();
+  assert.ok(tabs.includes('Кастомизация'));
+  assert.ok(!tabs.includes('Журнал версий'));
+  await page.click('.settings-tabs [role=tab]:has-text("Другое")');
+  assert.ok(await page.evaluate(()=>__notes)>0,'кнопка без звука');
+  await page.click('.settings-tabs [role=tab]:has-text("Кастомизация")');
+  await page.click('text=Звуки кнопок и действий');
+  const was=await page.evaluate(()=>__notes);
+  await page.click('.settings-tabs [role=tab]:has-text("Другое")');
+  assert.equal(await page.evaluate(()=>__notes),was);
+  assert.equal(await page.evaluate(()=>localStorage.getItem('teacher-diary-sound')),'off');
+  assert.deepEqual(errors,[]);
+ },
+ async 'почта: сброшенное подтверждение замечается при запуске'(){
+  for(const url of ['','m/']){
+   const base=fakeCloud({});
+   const cloud=async route=>{
+    if(route.request().method()!=='OPTIONS'&&new URL(route.request().url()).pathname.endsWith('account_status'))
+     return route.fulfill({contentType:'application/json',headers:{'access-control-allow-origin':'*'},body:JSON.stringify({confirmed:false,deadline:new Date(Date.now()+3*864e5).toISOString()})});
+    return base(route);
+   };
+   const before=()=>localStorage.setItem('teacher-diary-account',JSON.stringify({uid:'test',confirmed:true}));
+   const {page,errors}=await open({url,cloud,before});
+   await page.waitForSelector('#confirm-bar [name=code]');
+   assert.deepEqual(errors,[]);
+  }
  },
  async 'город для погоды: поиск по слову, выбор из подсказок и погода по координатам найденного места'(){
   const seen={geo:[],forecast:[]};

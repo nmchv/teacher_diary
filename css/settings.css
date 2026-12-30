@@ -19,10 +19,6 @@ html.dark .settings-page{--set-shadow:0 1px 2px rgb(0 0 0 / .3),0 10px 28px rgb(
 .set-hero-side{display:flex;flex-direction:column;align-items:stretch;gap:8px}
 .set-ver-pill{display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:6px 14px;border:1px solid color-mix(in srgb,var(--color-accent) 35%,transparent);border-radius:999px;background:color-mix(in srgb,var(--color-accent) 14%,transparent);color:var(--color-accent);font-size:13px;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}
 .set-ver-pill .ic{flex:0 0 auto;width:15px;height:15px;stroke-width:2}
-.set-ver-btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:38px;padding:0 16px;border:1px solid var(--color-border);border-radius:999px;background:var(--color-surface-elevated);color:var(--color-text-primary);font-size:13.5px;font-weight:700;white-space:nowrap;cursor:pointer;transition:border-color .25s var(--set-ease),transform .35s var(--set-spring),color .25s var(--set-ease)}
-.set-ver-btn .ic{width:16px;height:16px;stroke-width:1.9;color:var(--color-accent)}
-.set-ver-btn:hover{border-color:var(--color-accent);color:var(--color-accent);transform:translateY(-1px)}
-.set-ver-btn:active{transform:none}
 
 /* ---- Вкладки-пилюли с иконками ---- */
 .settings-page .settings-tabs{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:16px;padding:5px;border:1px solid var(--color-border);border-radius:999px;background:var(--color-surface);box-shadow:var(--set-shadow)}
@@ -65,12 +61,6 @@ html.dark .settings-page{--set-shadow:0 1px 2px rgb(0 0 0 / .3),0 10px 28px rgb(
 .set-app-row{display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px}
 
 /* ---- Журнал версий ---- */
-.ver-intro{display:flex;align-items:center;flex-wrap:wrap;gap:16px;margin-bottom:18px;padding:18px 20px;border:1px solid color-mix(in srgb,var(--color-accent) 28%,var(--color-border));border-radius:18px;background:radial-gradient(120% 160% at 0% 0%,color-mix(in srgb,var(--color-accent) 10%,transparent),transparent 55%),var(--color-surface);box-shadow:var(--set-shadow)}
-.ver-intro-ic{display:grid;place-items:center;flex:0 0 auto;width:52px;height:52px;border-radius:17px;background:color-mix(in srgb,var(--color-accent) 14%,transparent);color:var(--color-accent)}
-.ver-intro-ic .ic{width:25px;height:25px;stroke-width:1.8}
-.ver-intro-main{flex:1;min-width:220px}
-.ver-intro-t{margin-bottom:2px;font-size:17px;font-weight:800;letter-spacing:-.01em}
-.ver-intro-main p{margin:0;line-height:1.5}
 
 /* Линия времени: карточки версий со смещением и точками на рельсе */
 .ver-list{position:relative;display:flex;flex-direction:column;margin-left:28px}
@@ -89,7 +79,6 @@ html.dark .ver-kind.k-improved{color:#b49af5}
 .ver-text{font-size:13.5px;line-height:1.5;color:var(--color-text-primary)}
 
 /* Появление журнала при входе во вкладку */
-.settings-pane.is-entering .ver-intro{animation:fadeUp .38s var(--set-ease) both}
 .settings-pane.is-entering .ver-list>.settings-section{animation:fadeUp .38s var(--set-ease) both}
 .settings-pane.is-entering .ver-list>.settings-section:nth-child(2){animation-delay:.05s}
 .settings-pane.is-entering .ver-list>.settings-section:nth-child(3){animation-delay:.1s}
@@ -108,8 +97,8 @@ html.dark .ver-kind.k-improved{color:#b49af5}
 }
 
 @media(prefers-reduced-motion:reduce){
- .settings-page .set-hero-ic,.settings-page .settings-ic,.settings-page .set-ver-btn,.settings-page .settings-tabs button,.settings-page .tabs-sub button{transition:none!important}
- .settings-pane.is-entering .ver-intro,.settings-pane.is-entering .ver-list>.settings-section{animation:none!important}
+ .settings-page .set-hero-ic,.settings-page .settings-ic,.settings-page .settings-tabs button,.settings-page .tabs-sub button{transition:none!important}
+ .settings-pane.is-entering .ver-list>.settings-section{animation:none!important}
 }
 /* Форма обратной связи внутри дневника */
 .feedback-frame{position:relative;height:min(620px,calc(90vh - var(--header-h,60px) - 150px));min-height:280px;border:1px solid var(--color-border);border-radius:14px;overflow:hidden}

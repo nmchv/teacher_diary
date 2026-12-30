@@ -1,6 +1,7 @@
 /* ===================== ЗНАКОМСТВО С ДНЕВНИКОМ (ТУР) =====================
    Ассистент-помощник сам переходит по разделам и рассказывает, где что находится.
-   Запуск: сам при первом заходе (пустой дневник) и кнопкой «Настройки → Другое».
+   Запуск: сам сразу после регистрации и кнопкой «Настройки → Другое» (на телефоне — «Ещё»).
+   Общий файл полной и мобильной версий: мобильная задаёт свои шаги в window.TOUR_MOBILE_STEPS.
    Тур ничего не меняет в данных: он только открывает разделы и подсвечивает элементы,
    а в конце возвращает пользователя туда, где он был. */
 
@@ -29,9 +30,9 @@ const TOUR_STEPS=[
  {section:true,view:'announcements',text:'Сохраните объявление один раз и расставьте его на нужные уроки или на всю неделю — оно появится вверху режима урока.'},
  {section:true,view:'work',text:'Отдельное пространство для административных дел: совещания, задачи, коллеги и документы.',tutor:'Ваши задачи и документы.'},
  {section:true,view:'backup',target:'.bk',full:true,text:'Данные хранятся в вашем браузере, поэтому время от времени скачивайте резервную копию: она сохраняет всё, включая файлы материалов. Рядом с кнопкой резервной копии есть кнопка «Очистить всё»: она удаляет все данные разом, так что демонстрационные данные можно убрать одним нажатием и начать с чистого дневника. Учтите, что удаляется вообще всё, в том числе ваши собственные записи, поэтому свои данные сначала сохраните копией.'},
- {section:true,view:'settings',tab:'main',target:'.settings-page .set-hero',text:'Профиль, тема, расписание звонков, четверти, шкала оценок, свои поля для учеников и уроков — всё настраивается здесь. Рядом — журнал версий: что нового в каждом выпуске.'},
+ {section:true,view:'settings',tab:'main',target:'.settings-page .set-hero',text:'Профиль, тема, расписание звонков, четверти, шкала оценок, свои поля для учеников и уроков — всё настраивается здесь. В «Другом» есть журнал версий: что нового в каждом выпуске.'},
  {view:'settings',tab:'assistant',open:['Ассистент'],target:'.settings-pane',title:'Ассистент — это я',text:'Меня можно перетаскивать по экрану, а щелчок по мне — новый совет. Здесь выбирают персонажа и частоту советов, а при желании меня можно выключить.'},
- {view:'settings',tab:'other',target:'.tour-anchor',title:'Рассказ можно повторить',text:'Если что-то забудется — зайдите в «Настройки → Другое» и нажмите «Показать, как пользоваться». Я с радостью проведу по дневнику ещё раз.'}
+ {view:'settings',tab:'other',target:'.tour-anchor',title:'Рассказ можно повторить',text:'Если что-то забудется — зайдите в «Настройки → Другое» и нажмите «Показать, как пользоваться». А здесь можно сразу выбрать, нужны ли вам звуки и падающий снег.'}
 ];
 
 let tour=null;
@@ -41,12 +42,12 @@ const TOUR_SEEN_KEY='teacher-diary-tour';
 function tourSeen(){try{return localStorage.getItem(TOUR_SEEN_KEY)==='seen'}catch(err){return false}}
 function tourMarkSeen(){try{localStorage.setItem(TOUR_SEEN_KEY,'seen')}catch(err){}}
 function tourActive(){return !!tour}
-function tourGuide(){return ASSISTANT_CHARACTERS[assistantSettings().character]||ASSISTANT_CHARACTERS.dog}
+function tourGuide(){return typeof assistantSettings==='function'&&ASSISTANT_CHARACTERS[assistantSettings().character]||ASSISTANT_CHARACTERS.dog}
 function tourGuideName(){return tourGuide().name}
 
 function tourSteps(){
- const mode=S.tutorMode?'tutor':'school',nav=navItems();
- return TOUR_STEPS.filter(s=>(!s.only||s.only===mode)&&(!s.section||nav.some(n=>n[0]===s.view))).map(s=>{
+ const mode=S.tutorMode?'tutor':'school',nav=window.TOUR_MOBILE_STEPS?[]:navItems();
+ return (window.TOUR_MOBILE_STEPS||TOUR_STEPS).filter(s=>(!s.only||s.only===mode)&&(!s.section||nav.some(n=>n[0]===s.view))).map(s=>{
   const item=s.section?nav.find(n=>n[0]===s.view):null;
   const text=(S.tutorMode&&s.tutor)||(typeof s.text==='function'?s.text():s.text);
   return Object.assign({},s,{title:s.title||(item?item[1]:''),text});
@@ -75,6 +76,7 @@ function startTour(){
   '<div class="tour-guide no-anim"><div class="tour-bubble">'+
    '<div class="tour-head"><div class="tour-char" aria-hidden="true"></div><div><div class="tour-prog"></div><h3 class="tour-title"></h3></div></div>'+
    '<p class="tour-text" aria-live="polite"></p>'+
+   '<div class="tour-extra" hidden><button type="button" data-extra="sound"></button><button type="button" data-extra="snow"></button></div>'+
    '<div class="tour-bar" aria-hidden="true"><i></i></div>'+
    '<div class="tour-actions"><button type="button" class="tour-skip">Пропустить</button><span class="tour-gap"></span>'+
     '<button type="button" class="tour-prev">Назад</button><button type="button" class="primary tour-next">Далее</button></div>'+
@@ -83,7 +85,7 @@ function startTour(){
  tour={
   i:0,steps:tourSteps(),key:null,posTimer:null,layer,
   guide:q('.tour-guide'),spot:q('.tour-spot'),
-  saved:{view:S.view,classId:S.classId,studentId:S.studentId,tab:S.tab,settingsTab:S.settingsTab,alt:altNav,open:S.settingsOpen?Object.assign({},S.settingsOpen):undefined}
+  saved:{hash:location.hash,view:S.view,classId:S.classId,studentId:S.studentId,tab:S.tab,settingsTab:S.settingsTab,alt:typeof altNav!=='undefined'&&altNav,open:S.settingsOpen?Object.assign({},S.settingsOpen):undefined}
  };
  /* клики и прокрутка не должны доходить до страницы под рассказом; без этого
     боковая панель закрылась бы от нажатия на кнопку «Далее» */
@@ -92,6 +94,8 @@ function startTour(){
  q('.tour-skip').onclick=()=>tourEnd();
  q('.tour-prev').onclick=()=>tourGo(-1);
  q('.tour-next').onclick=()=>tourGo(1);
+ q('[data-extra=sound]').onclick=()=>{toggleSound();tourExtras()};
+ q('[data-extra=snow]').onclick=()=>{toggleSnow();tourExtras()};
  document.body.appendChild(layer);
  document.body.classList.add('tour-open');
  document.addEventListener('keydown',tourKey,true);
@@ -119,10 +123,19 @@ function tourFocusGuard(ev){
 }
 function tourOnResize(){tourPlace(false)}
 
+/* Кнопки последнего шага: подпись говорит, что произойдёт по нажатию. */
+function tourExtras(){
+ if(!tour)return;
+ const q=k=>tour.layer.querySelector('[data-extra='+k+']');
+ q('sound').textContent=soundEnabled()?'🔊 Выключить звук':'🔇 Включить звук';
+ q('snow').textContent=snowEnabled()?'❄ Выключить снежинки':'❄ Включить снежинки';
+}
+
 /* Открывает раздел шага. Ошибка в одном разделе не должна ломать весь рассказ. */
 function tourNavigate(st){
  const t=tour;
  try{
+  if(window.TOUR_MOBILE_STEPS){if(location.hash.slice(1)!==st.view)go(st.view,true);return}
   const key=st.view+'|'+(st.tab||'');
   if(st.tab)S.settingsTab=st.tab;
   if(st.open){S.settingsOpen=S.settingsOpen||{};st.open.forEach(k=>{S.settingsOpen[k]=true})}
@@ -145,6 +158,8 @@ function tourShow(i,first){
  L.querySelector('.tour-prev').disabled=t.i===0;
  L.querySelector('.tour-next').textContent=last?'Готово':'Далее';
  L.querySelector('.tour-skip').style.visibility=last?'hidden':'visible';
+ L.querySelector('.tour-extra').hidden=!last;
+ if(last)tourExtras();
  clearTimeout(t.posTimer);
  tourPlace(true,first);
  /* боковая панель раскрывается плавно, а страница могла дорисоваться: чуть позже подсветка уточняется */
@@ -215,22 +230,29 @@ function tourEnd(){
  document.body.classList.remove('tour-open');
  /* возвращаем человека туда, где он был до рассказа */
  try{
-  altNav=!!t.saved.alt;
-  setSideOpen(false);
-  S.view=t.saved.view;S.classId=t.saved.classId;S.studentId=t.saved.studentId;S.tab=t.saved.tab;S.settingsTab=t.saved.settingsTab;S.settingsOpen=t.saved.open;
-  syncSidebar();render();
+  if(window.TOUR_MOBILE_STEPS)go(t.saved.hash.slice(1)||'day',true);
+  else{
+   altNav=!!t.saved.alt;
+   setSideOpen(false);
+   S.view=t.saved.view;S.classId=t.saved.classId;S.studentId=t.saved.studentId;S.tab=t.saved.tab;S.settingsTab=t.saved.settingsTab;S.settingsOpen=t.saved.open;
+   syncSidebar();render();
+  }
  }catch(err){console.warn('Знакомство с дневником: не удалось вернуть экран',err)}
  tourMarkSeen();
+ try{localStorage.removeItem(CLOUD_TOUR_KEY)}catch(err){}
  try{if(assistantSettings().enabled)assistantSpeak('Вот и всё! Если что-то забудется — щёлкните по мне или загляните в «Настройки → Другое»: там рассказ можно включить снова.')}catch(err){}
 }
 
-/* Первый заход: рассказ запускается сам, но только в пустом дневнике.
-   Если данные уже есть, это не новый пользователь — ему рассказ доступен кнопкой в настройках. */
+/* Сам рассказ запускается только у того, кто только что зарегистрировался, при первом входе в дневник. */
+function tourPending(){
+ let email='';try{email=localStorage.getItem(CLOUD_TOUR_KEY)||''}catch(err){}
+ const user=cloudUser();
+ return !!(email&&user&&String(user.email||'').toLowerCase()===email);
+}
 function tourAutoStart(){
  if(typeof EMBED!=='undefined'&&EMBED)return;
- if(!D||tourSeen())return;
- if(D.classes.length||D.students.length||D.lessons.length)return;
- setTimeout(()=>{
-  if(!tour&&D&&!tourSeen()&&!document.body.classList.contains('present-open')&&!document.querySelector('dialog[open]'))startTour();
- },1200);
+ if(!D||!tourPending())return;
+ setTimeout(()=>uiWhenIdle(()=>{
+  if(!tour&&tourPending()&&!document.body.classList.contains('present-open')&&!document.querySelector('dialog[open]'))startTour();
+ }),1200);
 }

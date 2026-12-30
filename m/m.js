@@ -128,6 +128,7 @@ function page(){return dayScreen(toISO(appNow())).body}
 
 /* ---------- общие куски ---------- */
 function toast(text){
+ if(window.soundPlay)soundPlay('success');
  const t=$('toast');t.textContent=text;t.className='show';
  clearTimeout(toast.timer);toast.timer=setTimeout(()=>t.className='',1800);
 }
@@ -526,7 +527,7 @@ function moreScreen(){
    '<input id="restore-input" type="file" accept=".json,application/json" hidden onchange="doRestore(this)">'+
    '<p class="muted hint">'+(last?'Последняя копия: '+fmtDate(last):'Копия ещё не создавалась.')+'</p></div>'+
   '<div class="card"><h2>На главный экран</h2><p class="muted">iPhone: «Поделиться» → «На экран „Домой“». Android: меню браузера → «Добавить на главный экран». На iPhone у такого значка своё хранилище, отдельное от Safari: выберите что-то одно.</p></div>'+
-  '<div class="card"><button class="wide" onclick="toggleTheme()">Сменить тему: светлая / тёмная</button><button class="wide" onclick="toggleSnow()">Снег: включить / выключить</button></div>'};
+  '<div class="card"><button class="wide" onclick="toggleTheme()">Сменить тему: светлая / тёмная</button><button class="wide" onclick="toggleSnow()">Снег: включить / выключить</button><button class="wide" onclick="toggleSound()">Звуки: включить / выключить</button><button class="wide" id="tour-again" onclick="startTour()">Показать, как пользоваться</button></div>'};
 }
 function setMode(tutor){
  if(S.tutorMode===tutor)return;
@@ -539,12 +540,23 @@ function toggleTheme(){
  save();
 }
 
+/* Шаги экскурсии на телефоне (движок — js/34-tour.js). view здесь — адрес после #. */
+window.TOUR_MOBILE_STEPS=[
+ {view:'day',title:'Добро пожаловать!',text:()=>'Я — '+tourGuideName()+', ваш помощник. За минуту покажу, где что находится. Листайте кнопками «Далее» и «Назад».'},
+ {only:'school',view:'day',target:'.week',title:'Расписание дня',text:'Выберите день недели — ниже появятся уроки. Нажмите на свободный номер, чтобы добавить урок, или на урок, чтобы отметить посещаемость и оценки.'},
+ {view:'day',target:'#tabs',title:'Нижняя панель',text:'Здесь главные разделы. В «Ещё» — всё остальное.'},
+ {only:'school',view:'classes',target:'#tabs a[href="#classes"]',title:'Классы',text:'Добавьте классы и кружки — с них удобно начинать.'},
+ {only:'school',view:'students',target:'#tabs a[href="#students"]',title:'Ученики',text:'Список учеников и их карточки с оценками и посещаемостью.'},
+ {view:'more',target:'#view .tiles',title:'Остальные разделы',text:'Планирование, статистика, ведомости, материалы, настройки и личный кабинет.'},
+ {view:'more',target:'#tour-again',title:'Рассказ можно повторить',text:'Кнопка «Показать, как пользоваться» в разделе «Ещё» запустит его снова. А здесь можно сразу выбрать, нужны ли вам звуки и падающий снег.'}
+];
+
 /* Сначала вход в аккаунт, потом данные. */
 (async function(){
  cloudInitEarly();
  await authGate();
  start();
- if(loaded)cloudStart();
+ if(loaded){cloudStart();tourAutoStart()}
  /* Экран загрузки лежит в m/index.html — убираем, когда страница нарисована (или показана ошибка). */
  clearTimeout(window.bootWatchdog);
  document.documentElement.dataset.ready='1';

@@ -69,6 +69,7 @@ const CLOUD_ERR={
  over_email_send_rate_limit:'Письмо уже отправляли. Подождите минуту.',validation_failed:'Проверьте адрес почты.',same_password:'Новый пароль совпадает со старым.',
  signup_disabled:'Регистрация отключена.',otp_expired:'Код неверный или устарел. Запросите новый.',
  email_blocked:'Эта почта заблокирована: её не подтвердили за 3 дня. Разблокировать может только администратор.',
+ consent_required:'Такого аккаунта ещё нет. Отметьте согласие с документами и нажмите «Регистрация через VK ID».',
  vk_email_taken:'Такая почта уже зарегистрирована. Войдите по почте и паролю.',vk_failed:'Вход через VK ID или Одноклассники не подтверждён. Попробуйте ещё раз.'
 };
 async function cloudRaw(path,opts,token){
@@ -119,12 +120,16 @@ async function cloudRpc(name,args){
 }
 
 /* ---------- вход, регистрация, выход ---------- */
+/* Кому показать экскурсию: тому, кто только что зарегистрировался (отметку снимает сам рассказ). */
+const CLOUD_TOUR_KEY='teacher-diary-tour-new';
+function cloudMarkNewUser(email){try{localStorage.setItem(CLOUD_TOUR_KEY,String(email||'').toLowerCase())}catch(err){}}
 async function cloudSignUp(email,password,name){
  const check=await cloudRaw('/rest/v1/rpc/email_blocked',{method:'POST',body:{p_email:email}});
  if(check.ok&&await check.json()===true)throw new CloudAuthError(CLOUD_ERR.email_blocked,'email_blocked');
- let resp=await cloudRaw('/auth/v1/signup',{method:'POST',body:{email,password,data:{display_name:name||''}}});
+ let resp=await cloudRaw('/auth/v1/signup',{method:'POST',body:{email,password,data:{display_name:name||'',agreements_accepted_at:new Date().toISOString()}}});
  if(!resp.ok)throw await cloudErrFrom(resp);
  let j=await resp.json();
+ cloudMarkNewUser(email);
  if(j&&j.access_token){
   cloudStoreSession(j);
   /* пустили сразу — отправляем письмо, по ссылке из которого почта считается подтверждённой */
@@ -165,11 +170,12 @@ async function cloudCheckSession(){
  }catch(err){console.warn('Проверка входа:',err)}
 }
 /* Подтверждена ли почта. null — узнать не у кого, ограничений нет. */
-async function cloudAccountStatus(){
+async function cloudAccountStatus(fresh){
  const user=cloudUser();if(!user)return null;
  let saved=cloudLsGet(CLOUD_ACCOUNT_KEY);
  if(!saved||saved.uid!==user.id)saved=null;
- if(!navigator.onLine||saved&&saved.confirmed)return saved;
+ /* fresh: спросить сервер, даже если раньше почта была подтверждена — подтверждение могли сбросить */
+ if(!navigator.onLine||!fresh&&saved&&saved.confirmed)return saved;
  try{
   const r=await cloudWithin(6000,cloudRpc('account_status'));
   if(!r||typeof r.confirmed!=='boolean')return saved;
@@ -189,16 +195,16 @@ function cloudUnconfirmed(){
 const cloudB64=bytes=>btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
 /* Проверочные значения одного входа. Лежат в sessionStorage: если VK вернёт не в окно виджета,
    а переходом на сайт, вход завершит cloudVkFinish. */
-function cloudVkPrepare(){
+function cloudVkPrepare(accept){
  const random=()=>cloudB64(crypto.getRandomValues(new Uint8Array(48)));
- const v={verifier:random(),state:random(),redirect:cloudSiteUrl()};
+ const v={verifier:random(),state:random(),redirect:cloudSiteUrl(),accept:!!accept};
  sessionStorage.setItem(CLOUD_VK_KEY,JSON.stringify(v));
  return v;
 }
-async function cloudVkStart(provider){
+async function cloudVkStart(provider,accept){
  if(!CLOUD_CFG.vkAppId)throw new CloudAuthError('Вход через VK ID пока не настроен.','vk_off');
  if(!navigator.onLine)throw new CloudOffline('нет связи');
- const v=cloudVkPrepare();
+ const v=cloudVkPrepare(accept);
  const challenge=cloudB64(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(v.verifier)));
  location.assign('https://id.vk.ru/authorize?'+new URLSearchParams({response_type:'code',client_id:CLOUD_CFG.vkAppId,redirect_uri:v.redirect,
   state:v.state,code_challenge:challenge,code_challenge_method:'S256',scope:'vkid.personal_info email',
@@ -207,12 +213,14 @@ async function cloudVkStart(provider){
 }
 /* Код VK ID (ВКонтакте или Одноклассники) меняет на сессию только сервер: браузеру он на слово не верит. */
 async function cloudVkLogin(code,deviceId,v){
- let resp=await cloudRaw('/functions/v1/vk-auth',{method:'POST',body:{code,device_id:deviceId,state:v.state,code_verifier:v.verifier,redirect_uri:v.redirect}});
+ let resp=await cloudRaw('/functions/v1/vk-auth',{method:'POST',body:{code,device_id:deviceId,state:v.state,code_verifier:v.verifier,redirect_uri:v.redirect,accept:!!v.accept}});
  if(!resp.ok)throw await cloudErrFrom(resp);
  const link=await resp.json();
  resp=await cloudRaw('/auth/v1/verify',{method:'POST',body:{type:'magiclink',token_hash:link.token_hash}});
  if(!resp.ok)throw await cloudErrFrom(resp);
- cloudStoreSession(await resp.json());
+ const session=await resp.json(),made=Date.parse(session.user&&session.user.created_at);
+ cloudStoreSession(session);
+ if(Math.abs(Date.now()-made)<120000)cloudMarkNewUser(session.user.email);
 }
 /* Вернулись с сайта ВК. false — это обычный заход. */
 async function cloudVkFinish(){
@@ -367,7 +375,7 @@ async function cloudSync(opts){
  }catch(err){
   if(err instanceof CloudPostponed){/* состояние «нужно решение» уже выставлено */}
   else if(err instanceof CloudOffline)cloudSetState('offline');
-  else if(/email_not_confirmed/.test(err&&err.message))cloudSetState('unconfirmed');
+  else if(/email_not_confirmed/.test(err&&err.message)){cloudSetState('unconfirmed');if(typeof gateRecheck==='function')gateRecheck()}
   else if(err instanceof CloudAuthError&&(err.code==='session_expired'||err.code==='no_session'))cloudSetState('out');
   else{console.warn('Синхронизация:',err);cloudSetState('error',err&&err.message||'сбой')}
  }finally{_cloudBusy=false}

@@ -38,6 +38,7 @@ function uiDialog({kind,message,value,okLabel,danger}){
   });
   document.body.appendChild(box);
   box.showModal();
+  if(window.soundPlay)soundPlay('alert');
   if(input){input.focus();input.select()}
   else (danger&&cancel?cancel:ok).focus();
  });

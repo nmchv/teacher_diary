@@ -4,7 +4,15 @@
    Если сессия уже есть, дневник открывается и без интернета.
    Это защита интерфейса: данные в облаке защищают правила доступа в базе. */
 const GATE_OWNER_KEY='teacher-diary-owner'; /* чьи записи лежат в этом браузере */
-const GATE={box:null,mode:'in',busy:false,uid:null,waiting:[],account:null,note:''};
+const GATE={box:null,mode:'in',busy:false,uid:null,waiting:[],account:null,note:'',agreed:{}};
+/* Документы, без согласия с которыми аккаунт не создать. Файлы кладутся в docs/ (см. docs/README.md). */
+const GATE_DOCS=[
+ {key:'terms',file:'terms.pdf',title:'Пользовательское соглашение',label:'Принимаю пользовательское соглашение'},
+ {key:'privacy',file:'privacy.pdf',title:'Политика обработки персональных данных',label:'Ознакомлен(а) с политикой обработки персональных данных'},
+ {key:'consent',file:'consent.pdf',title:'Согласие на обработку персональных данных',label:'Даю согласие на обработку персональных данных'}
+];
+const gateAgreed=()=>GATE_DOCS.every(d=>GATE.agreed[d.key]);
+const GATE_AGREE_MSG='Чтобы создать аккаунт, отметьте все три пункта о документах.';
 
 function gateHasLocalData(){
  let raw=null;
@@ -42,7 +50,7 @@ async function gateClaim(){
 async function authGate(){
  if(!CLOUD_ON)return;
  let failed='';
- try{await cloudVkFinish()}catch(err){failed=gateErrText(err)}
+ try{await cloudVkFinish()}catch(err){failed=gateErrText(err);if(err.code==='consent_required')GATE.mode='up'}
  if(cloudSession())await cloudCheckSession();
  if(cloudSession()){
   const ok=await gateClaim();
@@ -77,6 +85,7 @@ function gateShow(){
 function gateClose(){
  const box=GATE.box;if(!box)return;
  GATE.box=null;box.close();box.remove();
+ document.querySelectorAll('.gate-doc').forEach(d=>d.remove());
  delete document.documentElement.dataset.locked;
  GATE.waiting.splice(0).forEach(done=>done());
 }
@@ -93,6 +102,7 @@ function gateRender(msg,kind){
   '<label>Пароль'+(up?' (от 8 символов)':'')+'<input name="password" type="password" autocomplete="'+(up?'new-password':'current-password')+'" required></label>'+
   (up?'<p class="gate-hint">Подтвердите почту в течение 3 дней кодом из письма. До этого в облако не сохраняется, а после 3 дней почта блокируется.</p>':'')+
   '<label class="gate-check"><input name="remember" type="checkbox">Оставаться в системе</label>'+
+  (up?'<fieldset class="gate-docs"><legend>Документы</legend>'+GATE_DOCS.map(d=>'<div class="gate-agree"><label class="gate-check"><input type="checkbox" data-agree="'+d.key+'"'+(GATE.agreed[d.key]?' checked':'')+'>'+d.label+'</label><button type="button" class="gate-link" data-doc="'+d.key+'" aria-label="Открыть: '+d.title+'">Открыть</button></div>').join('')+'</fieldset>':'')+
   '<p class="gate-msg" role="status"></p>'+
   '<button type="submit" class="gate-go">'+(up?'Создать аккаунт':'Войти')+'</button>'+
   (up?'':'<button type="button" class="gate-link">Забыли пароль?</button>')+
@@ -104,12 +114,15 @@ function gateRender(msg,kind){
  form.elements.email.value=email;
  form.elements.remember.checked=remember;
  form.addEventListener('submit',gateSubmit);
+ form.querySelectorAll('[data-agree]').forEach(c=>c.addEventListener('change',()=>{GATE.agreed[c.dataset.agree]=c.checked;if(gateAgreed())gateSay('')}));
+ form.querySelectorAll('[data-doc]').forEach(b=>b.addEventListener('click',()=>gateShowDoc(GATE_DOCS.find(d=>d.key===b.dataset.doc))));
  form.querySelectorAll('[data-mode]').forEach(b=>b.addEventListener('click',()=>{if(GATE.busy)return;GATE.mode=b.dataset.mode;gateRender()}));
  const forgot=form.querySelector('.gate-link');if(forgot)forgot.addEventListener('click',gateForgot);
  form.querySelector('.gate-vk').addEventListener('click',async()=>{
   cloudSetRemember(form.elements.remember.checked);
+  if(up&&!gateAgreed())return gateSay(GATE_AGREE_MSG,'err');
   if(GATE.vkPopup)return GATE.vkPopup(); /* окно входа надо открыть прямо по нажатию, без await */
-  try{await cloudVkStart('ok_ru')}catch(err){gateSay(gateErrText(err),'err')}
+  try{await cloudVkStart('ok_ru',up&&gateAgreed())}catch(err){gateSay(gateErrText(err),'err')}
  });
  gateSay(msg||(navigator.onLine?'':'Нет интернета. Чтобы войти, нужна связь.'),kind||(navigator.onLine?'':'err'));
  gateOAuth(form);
@@ -135,10 +148,11 @@ async function gateOAuth(form){
   const VKID=await gateVkSdk();
   if(!form.isConnected)return; /* пока грузилась, окно перерисовали */
   const v=cloudVkPrepare();
+  const accept=()=>GATE.mode==='up'&&gateAgreed();
   VKID.Config.init({app:Number(CLOUD_CFG.vkAppId),redirectUrl:v.redirect,state:v.state,codeVerifier:v.verifier,
    responseMode:VKID.ConfigResponseMode.Callback,source:VKID.ConfigSource.LOWCODE,scope:'vkid.personal_info email'});
   GATE.vkPopup=()=>VKID.Auth.login({provider:'ok_ru'})
-   .then(p=>gateOAuthDone(p,v,form.elements.remember.checked))
+   .then(p=>gateOAuthDone(p,Object.assign(v,{accept:accept()}),form.elements.remember.checked))
    .catch(err=>console.warn('VK ID:',err)); /* в том числе закрытое окно входа */
  }catch(err){console.warn('VK ID:',err)}
 }
@@ -149,7 +163,10 @@ async function gateOAuthDone(payload,v,remember){
  try{
   await cloudVkLogin(payload.code,payload.device_id,v);
   await gateEnter();
- }catch(err){if(GATE.box)gateRender(gateErrText(err),'err')}
+ }catch(err){
+  if(err.code==='consent_required')GATE.mode='up';
+  if(GATE.box)gateRender(gateErrText(err),'err');
+ }
  finally{GATE.busy=false}
 }
 /* Три дня прошли, а почта не подтверждена: она в чёрном списке, дневник закрыт, пока её не уберёт администратор. */
@@ -182,10 +199,10 @@ function gateBanner(){
  bar=document.createElement('div');bar.id='confirm-bar';bar.className='confirm-bar';bar.setAttribute('role','status');
  bar.innerHTML='<span></span><form novalidate><input name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="10" placeholder="Код из письма" aria-label="Код из письма">'+
   '<input name="password" type="password" autocomplete="current-password" placeholder="Ваш пароль" aria-label="Пароль">'+
-  '<button type="submit">Подтвердить</button></form><button type="button" data-act="send">Отправить код ещё раз</button>';
+  '<button type="submit">Подтвердить</button></form><button type="button" data-act="send">Отправить код</button>';
  const text=bar.querySelector('span');
  const until=new Date(st.deadline).toLocaleString('ru-RU',{day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'});
- text.textContent='Подтвердите почту '+user.email+(st.exempt?'.':' до '+until+', иначе она будет заблокирована.')+' Введите код из письма и пароль. Пока в облако не сохраняется.';
+ text.textContent='Подтвердите почту '+user.email+(st.exempt?'.':' до '+until+', иначе она будет заблокирована.')+' Введите код из письма и пароль. Письма нет — нажмите «Отправить код». Пока в облако не сохраняется.';
  const form=bar.querySelector('form');
  form.addEventListener('submit',async ev=>{
   ev.preventDefault();
@@ -205,18 +222,22 @@ function gateBanner(){
  });
  document.body.appendChild(bar);
 }
-async function gateRecheck(){
+/* timer: по расписанию спрашиваем только неподтверждённого; при запуске и возврате на вкладку — всегда,
+   потому что администратор мог сбросить подтверждение. */
+async function gateRecheck(timer){
  if(!GATE.uid||GATE.box||!cloudSession())return;
- const had=GATE.account&&!GATE.account.confirmed;
- GATE.account=await cloudAccountStatus();
- if(cloudOverdue(GATE.account)){GATE.mode='confirm';gateShow();gateBanner()}
- else if(had&&GATE.account.confirmed)gateBanner();
+ if(timer===true&&GATE.account&&GATE.account.confirmed)return;
+ GATE.account=await cloudAccountStatus(true);
+ if(cloudOverdue(GATE.account)){GATE.mode='confirm';gateShow();gateBanner();return}
+ gateBanner();
+ if(GATE.account&&!GATE.account.confirmed)cloudSetState('unconfirmed');
 }
 function gateWatch(){
  gateBanner();
+ gateRecheck();
  if(GATE.watching)return;GATE.watching=true;
  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')gateRecheck()});
- setInterval(gateRecheck,30000); /* подтвердить могли на другом устройстве; после подтверждения запросов нет */
+ setInterval(()=>gateRecheck(true),30000); /* подтвердить могли на другом устройстве */
 }
 function gateSay(msg,kind){
  const el=GATE.box&&GATE.box.querySelector('.gate-msg');
@@ -230,6 +251,7 @@ async function gateSubmit(ev){
  if(!gateEmailOk(email))return gateSay('Введите адрес почты.','err');
  if(up&&pass.length<8)return gateSay('Пароль — не меньше 8 символов.','err');
  if(!pass)return gateSay('Введите пароль.','err');
+ if(up&&!gateAgreed())return gateSay(GATE_AGREE_MSG,'err');
  GATE.busy=true;gateSay('Подождите…');
  cloudSetRemember(f.remember.checked);
  try{
@@ -250,7 +272,28 @@ async function gateEnter(){
  GATE.account=await cloudAccountStatus();
  if(cloudOverdue(GATE.account)){GATE.mode='confirm';gateRender();return}
  gateClose();
- if(running){gateBanner();cloudSetState('sync');cloudSync({force:true})}
+ if(running){gateBanner();cloudSetState('sync');cloudSync({force:true});if(typeof tourAutoStart==='function')tourAutoStart()}
+}
+/* Документ открывается прямо здесь, поверх окна регистрации. Пока файла нет — так и пишем. */
+async function gateShowDoc(doc){
+ const box=document.createElement('dialog');
+ box.className='gate gate-doc';box.setAttribute('aria-label',doc.title);
+ box.innerHTML='<div class="gate-card"><h2></h2><div class="gate-doc-body"><p class="gate-hint" role="status">Ищем документ…</p></div><button type="button" class="gate-go">Закрыть</button></div>';
+ box.querySelector('h2').textContent=doc.title;
+ box.querySelector('.gate-go').addEventListener('click',()=>box.close());
+ box.addEventListener('close',()=>box.remove());
+ document.body.appendChild(box);box.showModal();
+ const url=cloudSiteUrl()+'docs/'+doc.file,body=box.querySelector('.gate-doc-body');
+ let found=false;
+ try{found=(await fetch(url,{method:'HEAD',cache:'no-cache'})).ok}catch(err){}
+ if(!found){body.firstElementChild.textContent='Ничего не найдено.';return}
+ const link=document.createElement('a');
+ link.href=url;link.target='_blank';link.rel='noopener';link.textContent='Открыть в отдельной вкладке';
+ body.textContent='';body.append(link);
+ /* встроенный просмотр PDF есть не везде (многие телефоны): там остаётся ссылка */
+ if(navigator.pdfViewerEnabled!==false&&matchMedia('(min-width:700px)').matches){
+  const frame=document.createElement('iframe');frame.src=url;frame.title=doc.title;body.append(frame);
+ }
 }
 async function gateForgot(){
  const email=GATE.box.querySelector('[name=email]').value.trim();

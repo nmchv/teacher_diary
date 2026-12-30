@@ -47,7 +47,7 @@ async function handle(req: Request): Promise<Response> {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return reply(405, { code: "vk_failed" });
   try {
-    const { code, device_id, state, code_verifier, redirect_uri } = await req.json();
+    const { code, device_id, state, code_verifier, redirect_uri, accept } = await req.json();
     if (!code || !device_id || !state || !code_verifier || redirect_uri !== SITE) return reply(400, { code: "vk_failed" });
 
     const client_id = env("VK_APP_ID");
@@ -63,13 +63,18 @@ async function handle(req: Request): Promise<Response> {
     if (found) {
       email = must(await admin("/auth/v1/admin/users/" + found)).email;
     } else {
+      // Новый аккаунт — только с отмеченным согласием с документами.
+      if (accept !== true) return reply(403, { code: "consent_required" });
       // Без почты от ВК заводим служебный адрес. С чужим аккаунтом по совпадению почты не объединяем.
       email = (user.email || `vk${vkId}.${crypto.randomUUID().slice(0, 8)}@vk.teacher.nmchv.ru`).toLowerCase();
       if (must(await admin("/rest/v1/rpc/email_blocked", { p_email: email }))) return reply(403, { code: "email_blocked" });
       const created = await admin("/auth/v1/admin/users", {
         email,
         email_confirm: true,
-        user_metadata: { display_name: [user.first_name, user.last_name].filter(Boolean).join(" ") },
+        user_metadata: {
+          display_name: [user.first_name, user.last_name].filter(Boolean).join(" "),
+          agreements_accepted_at: new Date().toISOString(),
+        },
       });
       if (!created.ok) {
         if (/email_exists|already/.test(JSON.stringify(created.data))) return reply(409, { code: "vk_email_taken" });
