@@ -90,6 +90,7 @@ async function removeStudentsBulk(ids,label){
  if(!await uiConfirm('Удалить '+label+' ('+ids.length+' чел.)? Рекомендуется использовать архив вместо полного удаления. Действие необратимо.'))return;
  let idSet=new Set(ids);
  D.students=D.students.filter(s=>!idSet.has(s.id));
+ D.transfers=D.transfers.filter(t=>!idSet.has(t.studentId));
  D.lessons.forEach(l=>{idSet.forEach(id=>{if(l.attendance)delete l.attendance[id];if(l.grades)delete l.grades[id];if(l.behaviorNotes)delete l.behaviorNotes[id]})});
  S.selectedStudentIds=new Set();
  save();render();
@@ -133,7 +134,7 @@ function studentStats(sid){
  if(hit)return hit;
  let s=P(sid),byClass=lessonsByClass(),ls;
  if(S.tutorMode)ls=byClass.get(sid)||[];
- else{ls=[];new Set(s.classIds||[]).forEach(cid=>{(byClass.get(cid)||[]).forEach(l=>{if(!l.cancelled)ls.push(l)})})}
+ else{ls=[];classIdsEver(s).forEach(cid=>{(byClass.get(cid)||[]).forEach(l=>{if(!l.cancelled&&enrolledOn(s,cid,l.date))ls.push(l)})})}
  let gradeVals=[];ls.forEach(l=>{let g=(l.grades||{})[sid];if(g){let n=gradeNumericValue(g.value);if(n!==null)gradeVals.push(n)}});
  let att=studentAttendance(sid,ls);
  let behaviorCount=0;ls.forEach(l=>{if((l.behaviorNotes||{})[sid])behaviorCount++});
@@ -144,7 +145,9 @@ function studentStats(sid){
 function studentPage(){
   let s=P(S.studentId);
   if(!s)return '<div class="empty">Ученик не найден.</div>';
-  let ls=S.tutorMode?tutorLessons(s.id):activeLessons().filter(l=>(s.classIds||[]).includes(l.classId)).sort((a,b)=>b.date.localeCompare(a.date));
+  let ls=S.tutorMode?tutorLessons(s.id):studentLessons(s,activeLessons()).sort((a,b)=>b.date.localeCompare(a.date));
+  /* в истории остаются и отметки вне периодов обучения: ничего из записанного не пропадает */
+  let history=S.tutorMode?ls:ls.concat(activeLessons().filter(l=>!ls.includes(l)&&((l.grades||{})[s.id]||(l.attendance||{})[s.id]==='н'||(l.behaviorNotes||{})[s.id]))).sort((a,b)=>b.date.localeCompare(a.date));
   let clsNames=S.tutorMode?studentFio(s):studentClassNames(s);
   let st=studentStats(s.id);
  let baseline=avg(modeStudents().filter(x=>x.status!=='archived').map(x=>studentStats(x.id).avgGrade).filter(x=>x!==null));
@@ -153,13 +156,15 @@ function studentPage(){
  return '<div class="top"><div>'+textIconBtn('arrowLeft','goto(\'students\')','Все ученики','btn-back')+'<h1>'+studentFio(s)+studentBadgeHtml(st,baseline)+'</h1><div class="muted">'+e(clsNames)+' · '+age(s.customFields.birthDate)+' лет'+(s.status==='archived'?' · <span class="badge red">Архив</span>':'')+(s.homeschool?' · <span class="badge blue">'+icon('home')+'Домашнее/семейное обучение</span>':'')+'</div>'+
   (badgeInfo.reasons.length?'<div class="small muted" style="margin-top:4px">'+(badgeInfo.top?icon('trophy')+' ':'')+(badgeInfo.attention?icon('alert')+' ':'')+e(badgeInfo.reasons.join(' · '))+'</div>':'')+'</div>'+
   '<div class="toolbar">'+editTextBtn('openEditStudent(\''+s.id+'\')','Редактировать','primary')+'<button onclick="openPrintStudentOptions(\''+s.id+'\')">'+icon('print')+'Печать табеля</button><button onclick="toggleHomeschool(\''+s.id+'\')">'+icon('home')+''+(s.homeschool?'Снять «домашнее обучение»':'Отметить «домашнее обучение»')+'</button>'+
+  (S.tutorMode?'':'<button onclick="openTransfer(\''+s.id+'\')">Перевести в другой класс</button>')+
   (s.status==='archived'?'<button onclick="restoreStudent(\''+s.id+'\')">Восстановить из архива</button>':'<button onclick="archiveStudent(\''+s.id+'\')">В архив</button>')+'</div></div>'+
   '<div class="grid">'+stat(st.gradesCount,'Оценок')+stat(round2(st.avgGrade),'Средняя оценка')+stat(st.attendancePct===null?'—':st.attendancePct+'%','Посещаемость')+stat(st.absences,'Пропусков')+stat(st.behaviorCount,'Заметок о поведении')+'</div>'+
   '<div class="card field-view"><h2>Карточка ученика</h2><div class="grid"><div><b>ФИО</b><br>'+studentFio(s)+'</div><div><b>Дата рождения</b><br>'+fmtDate(s.customFields.birthDate)+' · '+age(s.customFields.birthDate)+' лет</div><div><b>Классы</b><br>'+e(clsNames)+'</div></div>'+
   sf.filter(f=>f.key!=='birthDate').map(f=>section(e(f.label),customFieldView(f,s.customFields[f.key]))).join('')+'</div>'+
+  studyHistoryHtml(s)+
   studentChartsCard(s.id,ls)+
-  '<div class="card"><h2>История уроков</h2>'+(ls.length?'<table class="table"><tr><th>Дата</th><th>Класс</th><th>Тема</th><th>Оценка</th><th>Присутствие</th><th>Заметка о поведении</th></tr>'+
-   ls.map(l=>{let g=(l.grades||{})[s.id];let a=(l.attendance||{})[s.id];let bn=(l.behaviorNotes||{})[s.id];return '<tr class="click" onclick="openLessonModal(\''+l.id+'\')"'+(l.cancelled?' style="opacity:.5"':'')+'><td>'+fmtDate(l.date)+'</td><td>'+(S.tutorMode?studentFio(s):e(C(l.classId)?.name||'—'))+'</td><td>'+(l.cancelled?icon('ban')+' Отменён':e(l.topic||'(без темы)'))+'</td><td>'+(g?e(gradeText(g)||'—'):'—')+'</td><td>'+(a?(a==='н'?'Отсутствовал':'Присутствовал'):'—')+'</td><td class="muted">'+(bn?e(bn):'—')+'</td></tr>'}).join('')+'</table>':'<div class="empty">Уроков пока нет.</div>')+'</div>';
+  '<div class="card"><h2>История уроков</h2>'+(history.length?'<table class="table"><tr><th>Дата</th><th>Класс</th><th>Тема</th><th>Оценка</th><th>Присутствие</th><th>Заметка о поведении</th></tr>'+
+   history.map(l=>{let g=(l.grades||{})[s.id];let a=(l.attendance||{})[s.id];let bn=(l.behaviorNotes||{})[s.id];return '<tr class="click" onclick="openLessonModal(\''+l.id+'\')"'+(l.cancelled?' style="opacity:.5"':'')+'><td>'+fmtDate(l.date)+'</td><td>'+(S.tutorMode?studentFio(s):e(C(l.classId)?.name||'—'))+'</td><td>'+(l.cancelled?icon('ban')+' Отменён':e(l.topic||'(без темы)'))+(outOfPeriod(s.id,l)?' <span class="badge">вне периода</span>':'')+'</td><td>'+(g?e(gradeText(g)||'—'):'—')+'</td><td>'+(a?(a==='н'?'Отсутствовал':'Присутствовал'):'—')+'</td><td class="muted">'+(bn?e(bn):'—')+'</td></tr>'}).join('')+'</table>':'<div class="empty">Уроков пока нет.</div>')+'</div>';
 }
 function studentChartsCard(sid,lsDesc){
  let range=chartPeriodRange('student');
@@ -219,8 +224,9 @@ function openEditStudent(id){
    '<div class="toolbar" style="margin-top:14px"><button class="primary" onclick="saveEditStudent(\''+id+'\')">Сохранить</button><button class="danger" onclick="removeStudentConfirm(\''+id+'\')">Удалить ученика</button><button onclick="closeModal()">Отмена</button></div>');
   initAutosize();
 }
-function saveEditStudent(id){
+async function saveEditStudent(id){
   let s=P(id);
+  if(!S.tutorMode&&!await classEditAllowed(s,readCheckedClassIds()))return;
   s.lastName=document.getElementById('s-last').value.trim();s.firstName=document.getElementById('s-first').value.trim();s.middleName=document.getElementById('s-mid').value.trim();
   s.classIds=S.tutorMode?[s.id]:readCheckedClassIds();
   s.homeschool=document.getElementById('s-homeschool').checked;
@@ -237,6 +243,7 @@ function toggleHomeschool(id){
 async function removeStudentConfirm(id){
  if(!await uiConfirm('Полностью удалить ученика и всю его историю? Рекомендуется вместо этого использовать «Архив». Действие необратимо.'))return;
  D.students=D.students.filter(s=>s.id!==id);
+ D.transfers=D.transfers.filter(t=>t.studentId!==id);
  D.lessons.forEach(l=>{if(l.attendance)delete l.attendance[id];if(l.grades)delete l.grades[id];if(l.behaviorNotes)delete l.behaviorNotes[id]});
  save();closeModal();goto('students');
 }

@@ -264,7 +264,8 @@ const tests={
    const real=await open({auth:false,ready:false,url,cloud:fakeCloud({})});
    await real.page.waitForFunction(()=>GATE.vkPopup);
    assert.equal(await real.page.locator('#gate .gate-vk').count(),1);
-   assert.match(await real.page.textContent('#gate .gate-vk'),/VK ID/);
+   assert.match(await real.page.textContent('#gate .gate-vk'),/ВКонтакте/);
+   assert.match(await real.page.textContent('#gate .gate-okru'),/Одноклассники/);
    /* настоящая библиотека должна уйти на VK ID с нашими проверочными значениями */
    const [popup]=await Promise.all([real.ctx.waitForEvent('page'),real.page.click('#gate .gate-vk')]);
    await popup.waitForURL(/.*/).catch(()=>{});
@@ -272,6 +273,7 @@ const tests={
    assert.equal(await real.page.evaluate(()=>VKIDSDK.Config.get().state),state);
    assert.deepEqual(real.errors,[]);
   }
+  for(const [button,provider] of [['.gate-vk','vkid'],['.gate-okru','ok_ru']]){
   let sent;
   const base=fakeCloud({});
   const cloud=async route=>{
@@ -285,14 +287,130 @@ const tests={
   };
   /* подменная библиотека: сразу сообщает об успешном входе по нажатию */
   const before=()=>{window.VKIDSDK={Config:{init(){}},ConfigResponseMode:{},ConfigSource:{},
-   Auth:{login:p=>Promise.resolve({code:p.provider==='ok_ru'?'c':'',device_id:'d'})}}};
+   Auth:{login:p=>{sessionStorage.setItem('asked',p.provider);return Promise.resolve({code:'c-'+p.provider,device_id:'d'})}}}};
   const {page,errors}=await open({auth:false,ready:false,cloud,before});
   await page.waitForFunction(()=>GATE.vkPopup);
-  await page.click('#gate .gate-vk');
+  await page.click('#gate '+button);
   await page.waitForSelector('html[data-ready]');
-  assert.deepEqual([sent.code,sent.device_id,sent.redirect_uri],['c','d','http://app.test/']);
+  assert.equal(await page.evaluate(()=>sessionStorage.getItem('asked')),provider);
+  assert.deepEqual([sent.code,sent.device_id,sent.redirect_uri],['c-'+provider,'d','http://app.test/']);
   assert.ok(sent.code_verifier.length>=43&&sent.state.length>=32);
   assert.equal(await page.evaluate(()=>cloudUser().id),'ok1');
+  assert.deepEqual(errors,[]);
+  }
+ },
+ async 'вход: отмена на сайте VK ID показывает сообщение, привязка не меняет сессию'(){
+  const before=`sessionStorage.getItem('teacher-diary-vk')||sessionStorage.setItem('teacher-diary-vk',JSON.stringify({verifier:'ver',state:'st',redirect:'http://app.test/'}))`;
+  const cancel=await open({auth:false,ready:false,cloud:fakeCloud({}),before,url:'?error=access_denied&state=st'});
+  await cancel.page.waitForSelector('#gate .gate-msg.err');
+  assert.match(await cancel.page.textContent('#gate .gate-msg'),/отменён/);
+  let sent,auth,verified=0;
+  const base=fakeCloud({});
+  const cloud=async route=>{
+   const req=route.request(),p=new URL(req.url()).pathname;
+   if(req.method()!=='OPTIONS'){
+    if(p.endsWith('/vk-auth')){sent=req.postDataJSON();auth=req.headers().authorization;return route.fulfill({contentType:'application/json',headers:{'access-control-allow-origin':'*'},body:'{"linked":true}'})}
+    if(p.endsWith('/verify'))verified++;
+   }
+   return base(route);
+  };
+  const linking=`sessionStorage.getItem('teacher-diary-vk')||sessionStorage.setItem('teacher-diary-vk',JSON.stringify({verifier:'ver',state:'st',redirect:'http://app.test/',link:'test',provider:'ok_ru'}))`;
+  const {page,errors}=await open({cloud,before:linking,url:'?code=abc&device_id=dev&state=st',ready:false});
+  await page.waitForSelector('dialog.ui-dialog');
+  assert.match(await page.textContent('dialog.ui-dialog'),/привязан/);
+  assert.deepEqual([sent.link,sent.provider,auth,verified],[true,'ok_ru','Bearer t',0]);
+  assert.deepEqual(errors,[]);
+ },
+ async 'конфликты: разные поля объединяются, одинаковые ждут решения, выбор переживает перезапуск'(){
+  const state={};
+  const {page,errors}=await open({cloud:fakeCloud(state)});
+  await demo(page);
+  await page.evaluate(async()=>{await cloudSync();await cloudSync()});
+  /* «другое устройство»: меняет темы 40 уроков и телефон; «это» — те же темы и имя */
+  const other=()=>{
+   const d=state.payload.D;
+   d.lessons.filter(l=>!l.tutor).slice(0,40).forEach((l,i)=>l.topic='Облако '+i);
+   d.students[0].customFields.phone='89999999999';
+   state.revision++;
+  };
+  other();
+  const ids=await page.evaluate(()=>{
+   const ls=D.lessons.filter(l=>!l.tutor).slice(0,40);
+   ls.forEach((l,i)=>l.topic='Здесь '+i);
+   D.students[0].firstName='Иван';
+   save();cloudSync();return ls.map(l=>l.id);
+  });
+  await page.waitForSelector('.merge-dialog');
+  assert.equal(await page.locator('.merge-item').count(),40);
+  assert.equal(await page.locator('.merge-apply').isDisabled(),true);
+  const pushes=state.pushes.length;
+  await page.click('.merge-all-mine');
+  for(let i=0;i<7;i++)await page.locator('.merge-item').nth(i).locator('input[value=theirs]').check();
+  await page.click('.merge-later');
+  await page.waitForFunction(()=>CLOUD.state==='conflict');
+  /* окно само не возвращается, ничего не отправлено и не заменено */
+  await page.evaluate(async()=>{save();await cloudSync()});
+  assert.equal(await page.locator('.merge-dialog').count(),0);
+  assert.equal(state.pushes.length,pushes);
+  assert.equal(await page.evaluate(id=>L(id).topic,ids[0]),'Здесь 0');
+  /* перезапуск: тот же выбор на месте */
+  await page.reload();await page.waitForSelector('html[data-ready]');
+  await page.waitForSelector('.merge-dialog',{timeout:15000});
+  assert.equal(await page.locator('.merge-item input[value=theirs]:checked').count(),7);
+  assert.equal(await page.locator('.merge-item input[value=mine]:checked').count(),33);
+  await page.click('.merge-apply');
+  await page.waitForFunction(()=>CLOUD.state==='idle');
+  const r=await page.evaluate(ids=>({t:[L(ids[0]).topic,L(ids[6]).topic,L(ids[7]).topic],name:D.students[0].firstName,phone:D.students[0].customFields.phone}),ids);
+  assert.deepEqual(r,{t:['Облако 0','Облако 6','Здесь 7'],name:'Иван',phone:'89999999999'});
+  assert.equal(state.payload.D.lessons.find(l=>l.id===ids[7]).topic,'Здесь 7');
+  await page.evaluate(async()=>{await cloudSync();await cloudSync()});
+  assert.equal(await page.locator('.merge-dialog').count(),0);
+  assert.deepEqual(errors,[]);
+ },
+ async 'конфликты: удалённый и изменённый ученик — выбор решает, отметки не теряются'(){
+  const {page}=await open();
+  const r=await page.evaluate(()=>{
+   const base={classes:[{id:'c'}],students:[{id:'s',classIds:['c'],firstName:'А'}],lessons:[{id:'l',classId:'c',attendance:{s:'+'},grades:{s:{value:'5'}}}]};
+   const mine=JSON.parse(JSON.stringify(base)),theirs=JSON.parse(JSON.stringify(base));
+   mine.students=[];mine.lessons[0].attendance={};mine.lessons[0].grades={};
+   theirs.students[0].firstName='Б';
+   const keep=mergeData(base,mine,theirs,'theirs').data,drop=mergeData(base,mine,theirs,'mine').data;
+   return [keep.students.length,keep.lessons[0].grades.s.value,keep.lessons[0].attendance.s,drop.students.length,Object.keys(drop.lessons[0].grades||{}).length];
+  });
+  assert.deepEqual(r,[1,'5','+',0,0]);
+ },
+ async 'перевод: уроки и статистика по периодам, правка даты, отмена, повторный перевод'(){
+  const {page,errors}=await open();
+  await page.evaluate(()=>{
+   D=defaultData();normalizeData();
+   D.classes.push({id:'a',type:'class',name:'7А',customFields:{}},{id:'b',type:'class',name:'7Б',customFields:{}},{id:'v',type:'class',name:'7В',customFields:{}});
+   D.students.push({id:'s',lastName:'Иванов',firstName:'Иван',classIds:['a'],status:'active',customFields:{}},{id:'p',lastName:'Петров',firstName:'Пётр',classIds:['b'],status:'active',customFields:{}});
+   const lesson=(id,classId,date,grade)=>D.lessons.push({id,classId,date,topic:id,startTime:'09:00',endTime:'09:40',manuallyCompleted:true,customFields:{},materialIds:[],
+    attendance:classId==='a'?{s:'+'}:{p:'+'},grades:grade?{s:{value:grade}}:{}});
+   lesson('a1','a','2025-09-10','5');lesson('a2','a','2025-11-20','');lesson('b1','b','2025-09-10','');lesson('b2','b','2025-11-20','');
+   save();
+  });
+  const look=()=>page.evaluate(()=>({
+   now:['a','b','v'].map(c=>peopleGroup(c).some(s=>s.id==='s')?c:'').join(''),
+   seen:['a1','a2','b1','b2'].filter(id=>{const l=L(id);return lessonRoster(l,people(l.classId,l.date)).some(s=>s.id==='s')}).join(' '),
+   stats:(s=>[s.lessonsCount,s.gradesCount,s.attTotal])(studentStats('s')),copies:D.students.filter(s=>s.lastName==='Иванов').length}));
+  await page.evaluate(()=>{openStudentPage('s')});
+  await page.click('button:has-text("Перевести в другой класс") >> nth=0');
+  await page.selectOption('.transfer-dialog [name=to]','b');
+  await page.fill('.transfer-dialog [name=date]','2025-11-15');
+  await page.click('.transfer-dialog button[type=submit]');
+  await page.waitForSelector('.transfer-dialog',{state:'detached'});
+  assert.deepEqual(await look(),{now:'b',seen:'a1 b2',stats:[2,1,2],copies:1});
+  assert.match(await page.textContent('.study-history'),/7А.*Завершено.*7Б.*Текущий/s);
+  await page.evaluate(()=>changeTransferDate(D.transfers[0].id,'2025-09-01'));
+  assert.deepEqual(await look(),{now:'b',seen:'b1 b2',stats:[2,0,2],copies:1});
+  assert.ok(await page.evaluate(()=>L('a1').grades.s.value==='5'),'оценка сохранена');
+  await page.evaluate(()=>{changeTransferDate(D.transfers[0].id,'2025-11-15');applyTransfer('s','b','v','2025-12-01','')});
+  assert.equal((await look()).now,'v');
+  assert.match(await page.evaluate(()=>cancelTransfer(D.transfers[0].id)),/поздние/);
+  assert.match(await page.evaluate(()=>transferError(P('s'),'v','a','2025-01-01')),/не может быть раньше/);
+  await page.evaluate(()=>{cancelTransfer(D.transfers[1].id);cancelTransfer(D.transfers[0].id)});
+  assert.deepEqual(await look(),{now:'a',seen:'a1 a2',stats:[2,1,2],copies:1});
   assert.deepEqual(errors,[]);
  },
  async 'вход: выход закрывает дневник, чужие записи другому аккаунту не уходят'(){
@@ -1125,7 +1243,8 @@ const tests={
   assert.equal(await page.locator('dialog.ui-dialog').count(),0,'без спора вопрос не нужен');
   other(d=>{d.students[0].lastName='Облачный'});
   await page.evaluate(()=>{P('s1').lastName='Местный';save()});
-  await page.click('dialog.ui-dialog button[value=ok]');
+  await page.click('.merge-all-mine');
+  await page.click('.merge-apply');
   await page.waitForFunction(()=>!cloudMeta().dirty);
   assert.equal(state.payload.D.students.find(x=>x.id==='s1').lastName,'Местный');
   assert.deepEqual(errors,[]);
@@ -1156,9 +1275,10 @@ const tests={
    mine.lessons.push({id:'l',classId:'c'});
    mine.workTasks.push({id:'x',t:3});
    const m=mergeData(base,mine,theirs);
-   return {s:m.data.students.map(x=>x.firstName),c:m.data.classes.length,w:m.data.workTasks.length,n:m.conflicts.length};
+   return {s:m.data.students.map(x=>x.firstName),c:m.data.classes.length,w:m.data.workTasks.length,n:m.conflicts.length,
+    del:mergeData(base,mine,theirs,'theirs').data.students.length};
   });
-  assert.deepEqual(r,{s:['Б2'],c:1,w:3,n:0});
+  assert.deepEqual(r,{s:['Б2'],c:1,w:3,n:1,del:0});
  },
  async 'таблицы: выгрузка читается обратно, импорт из CSV не дублирует'(){
   const {page,errors}=await open();

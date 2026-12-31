@@ -300,13 +300,13 @@ function exportTables(){
  }else{
   sortedClasses(D.classes).forEach(c=>{
    const lessons=activeLessons().filter(l=>l.classId===c.id&&!l.cancelled&&l.date<=today).sort(byDate);
-   const pupils=people(c.id);
+   const pupils=peopleInPeriod(c.id,lessons).filter(s=>classIdsEver(s).includes(c.id));
    if(!lessons.length||!pupils.length)return;
    const rows=[['Ученик',...lessons.map(l=>fmtDate(l.date)),'Средняя','Пропусков']];
    pupils.forEach(s=>{
     const nums=[];let missed=0;
     const cells=lessons.map(l=>{
-     const g=(l.grades||{})[s.id],n=g?gradeNumericValue(g.value):null,away=(l.attendance||{})[s.id]==='н',val=gradeCell(g);
+     const g=inPeriod(l,l.grades)[s.id],n=g?gradeNumericValue(g.value):null,away=inPeriod(l,l.attendance)[s.id]==='н',val=gradeCell(g);
      if(n!==null)nums.push(n);if(away)missed++;
      return away?(val===''?'н':'н, '+val):val;
     });

@@ -89,7 +89,7 @@ function openPrintLesson(id){
     extra:document.getElementById('po-extra').checked,results:document.getElementById('po-results').checked,
     comments:document.getElementById('po-comments').checked,behavior:document.getElementById('po-behavior')?document.getElementById('po-behavior').checked:true};
   }
-  let l=L(id),cls=C(l.classId),student=S.tutorMode?P(l.classId):null,ps=people(l.classId);
+  let l=L(id),cls=C(l.classId),student=S.tutorMode?P(l.classId):null,ps=people(l.classId,l.date);
   let grades=l.grades||{},att=l.attendance||{},behaviorNotes=l.behaviorNotes||{};
   let body='<h1>'+e(l.topic||'Урок без темы')+'</h1><p class="muted">'+e(S.tutorMode?(student?studentFio(student):'—'):(cls?cls.name:'—'))+' · '+fmtDate(l.date)+(l.lessonNumber?' · '+l.lessonNumber+'-й урок':'')+'</p>'+
   (l.customFields&&l.customFields.ktpNumber?'<p class="muted">№ по КТП: '+e(l.customFields.ktpNumber)+(l.customFields.ktpDate?' · дата по КТП: '+fmtDate(l.customFields.ktpDate):'')+'</p>':'')+
@@ -130,7 +130,7 @@ function openPrintStudent(id){
    attendance:document.getElementById('po-attendance').checked,behavior:document.getElementById('po-behavior')?document.getElementById('po-behavior').checked:true,onlyGraded:document.getElementById('po-onlygraded').checked};
  }
  let s=P(id);
- let ls=activeLessons().filter(l=>(s.classIds||[]).includes(l.classId)&&!l.cancelled).sort((a,b)=>a.date.localeCompare(b.date));
+ let ls=(S.tutorMode?activeLessons().filter(l=>l.classId===id):studentLessons(s,activeLessons())).filter(l=>!l.cancelled).sort((a,b)=>a.date.localeCompare(b.date));
  let st=studentStats(id);
  let trendPoints=ls.filter(l=>(l.grades||{})[id]&&gradeNumericValue(l.grades[id].value)!==null).map(l=>({y:gradeNumericValue(l.grades[id].value),label:fmtDateShort(l.date)}));
  let rowsSrc=ls.filter(l=>opts.onlyGraded?(l.grades||{})[id]:((l.grades||{})[id]||(l.attendance||{})[id]||(l.behaviorNotes||{})[id]));

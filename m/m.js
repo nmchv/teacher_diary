@@ -215,7 +215,7 @@ async function createLesson(){
 
 /* ---------- урок ---------- */
 /* Кого показывать в уроке: состав класса без «домашников» плюс те, у кого уже есть записи. */
-function roster(l){return lessonRoster(l,attendablePeople(l.classId))}
+function roster(l){return lessonRoster(l,attendablePeople(l.classId,l.date))}
 function lessonScreen(l,tab){
  const c=realClass(l);
  const tabs='<div class="seg" role="tablist">'+[['info','Урок'],['att','Посещаемость'],['grades','Оценки']]
@@ -419,7 +419,7 @@ function classScreen(c){
  const ps=peopleGroup(c.id);
  const ls=groupLessons(c.id).sort((a,b)=>b.date.localeCompare(a.date)||byTime(b,a));
  const counted=ls.filter(l=>!l.cancelled);
- const grades=[];counted.forEach(l=>Object.values(l.grades).forEach(g=>{const n=gradeNumericValue(g.value);if(n!==null)grades.push(n)}));
+ const grades=[];counted.forEach(l=>Object.values(inPeriod(l,l.grades)).forEach(g=>{const n=gradeNumericValue(g.value);if(n!==null)grades.push(n)}));
  const att=avgAttendance(counted);
  return {back:'classes',title:e(c.name),sub:e([c.subject,c.academicYear].filter(Boolean).join(' · ')),
   action:'<button class="small-btn" onclick="classForm(\''+e(c.id)+'\')">Изменить</button>',
@@ -480,6 +480,7 @@ function studentScreen(s){
    '<h3>Оценки, пропуски, замечания</h3>'+(ls.length?'<div class="list">'+ls.slice(0,50).map(l=>{const g=l.grades[s.id],c=C(l.classId);
      const note=[g&&g.comment,(l.behaviorNotes||{})[s.id],l.attendance[s.id]==='н'&&'Не был'].filter(Boolean).join(' · ');
      return '<a class="person" href="#lesson/'+e(l.id)+'/grades"><span>'+fmtDate(l.date)+' · '+e(c?c.name:'—')+'<small>'+e(l.topic||'(без темы)')+(note?' — '+e(note):'')+'</small></span><span class="mark '+(g?'grade':'')+'">'+(g?e(gradeText(g)):'')+'</span></a>'}).join('')+'</div>':'<p class="empty">Пока ничего нет.</p>')+
+   (s.tutor?'':'<button class="wide" onclick="openTransfer(\''+e(s.id)+'\')">Перевести в другой класс</button>')+
    '<button class="wide" onclick="go(\'full/student/'+e(s.id)+'\')">Полная карточка ученика</button>'+
    '<button class="wide" onclick="archiveToggle(\''+e(s.id)+'\')">'+(s.status==='archived'?'Вернуть из архива':'В архив')+'</button>'};
 }
@@ -495,11 +496,12 @@ function studentForm(id,classId){
   fields.map(f=>fieldHtml('pf_'+f.key,f,s?s.customFields[f.key]:'')).join('')+
   '<button class="wide primary" onclick="saveStudent(\''+e(id||'')+'\')">Сохранить</button>');
 }
-function saveStudent(id){
+async function saveStudent(id){
  const last=val('s-last'),first=val('s-first');
  if(!last||!first){uiAlert('Заполните фамилию и имя.');return}
  const old=id?P(id):null;
  const s=old||{id:uid(),status:'active',customFields:{}};
+ if(old&&!await classEditAllowed(old,[...document.querySelectorAll('.s-class')].filter(x=>x.checked).map(x=>x.value)))return;
  Object.assign(s,{lastName:last,firstName:first,middleName:val('s-mid'),homeschool:$('s-home').checked,
   classIds:[...document.querySelectorAll('.s-class')].filter(x=>x.checked).map(x=>x.value)});
  D.settings.fields.student.filter(f=>f.visible).forEach(f=>{const v=readField(f);if(v!==undefined)s.customFields[f.key]=v});

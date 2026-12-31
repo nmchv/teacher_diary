@@ -261,12 +261,16 @@ function timeFor(n){let t=LESSON_TIMES.find(x=>x.n===+n);return t?{start:t.start
 function fieldDefs(entity){return D.settings.fields[entity]}
 function visibleFields(entity){return fieldDefs(entity).filter(f=>f.visible).sort((a,b)=>0)}
 function fieldByKey(entity,key){return fieldDefs(entity).find(f=>f.key===key)}
-function people(cid){if(S.tutorMode){let s=P(cid);return s&&s.status!=='archived'?[s]:[]}return (studentsByClass().get(cid)||[]).slice()}
+/* date — состав на эту дату (по переводам); без даты — нынешний. */
+function people(cid,date){if(S.tutorMode){let s=P(cid);return s&&s.status!=='archived'?[s]:[]}
+ if(date&&(D.transfers||[]).some(t=>t.fromClassId===cid||t.toClassId===cid))
+  return D.students.filter(s=>s.status!=='archived'&&!s.tutor&&enrolledOn(s,cid,date)).sort((a,b)=>RU_COLLATOR.compare(a.lastName+a.firstName,b.lastName+b.firstName));
+ return (studentsByClass().get(cid)||[]).slice()}
 function groupIds(cid){let out=[cid],q=[cid];while(q.length){let par=q.shift();D.classes.forEach(c=>{if(c.parentClubId===par&&!out.includes(c.id)){out.push(c.id);q.push(c.id)}})}return out}
 function hasChildGroups(cid){return groupIds(cid).length>1}
 function groupLessons(cid){if(S.tutorMode){return activeLessons().filter(l=>l.classId===cid&&!l.archived)}let ids=groupIds(cid);return activeLessons().filter(l=>ids.includes(l.classId))}
 function peopleGroup(cid){if(S.tutorMode){let s=P(cid);return s&&s.status!=='archived'?[s]:[]}let ids=groupIds(cid);return D.students.filter(s=>s.status!=='archived'&&(s.classIds||[]).some(i=>ids.includes(i))).sort((a,b)=>(a.lastName+a.firstName).localeCompare(b.lastName+b.firstName,'ru'))}
-function attendablePeople(cid){let m=calc().attPeople,a=m.get(cid);if(!a)m.set(cid,a=people(cid).filter(s=>!s.homeschool));return a.slice()}
+function attendablePeople(cid,date){let m=calc().attPeople,k=cid+'|'+(date||''),a=m.get(k);if(!a)m.set(k,a=people(cid,date).filter(s=>!s.homeschool));return a.slice()}
 function studentClassObjs(s){return (s.classIds||[]).map(id=>C(id)).filter(Boolean)}
 function studentClassNames(s){if(s&&s.tutor)return tutorStudentSubline(s)||'Индивидуальные занятия';let cs=studentClassObjs(s);return cs.length?cs.map(c=>c.name+(c.subject?' ('+c.subject+')':'')).join(', '):'Без класса'}
 function studentFio(s){return e(s.lastName)+' '+e(s.firstName)+(s.middleName?' '+e(s.middleName):'')}

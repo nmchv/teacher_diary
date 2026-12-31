@@ -84,10 +84,10 @@ function collectCommentRows(classes,q){
  if(period.error)return out;
  let includeHS=S.reportsIncludeHomeschool!==false;
  classes.forEach(c=>{
-  let ps=sortStudentsList(people(c.id),S.studentSort).filter(s=>includeHS||!s.homeschool);
   let ls=activeLessons().filter(l=>l.classId===c.id&&!l.cancelled&&period.has(l.date)).sort((a,b)=>a.date.localeCompare(b.date));
+  let ps=sortStudentsList(peopleInPeriod(c.id,ls).filter(s=>classIdsEver(s).includes(c.id)),S.studentSort).filter(s=>includeHS||!s.homeschool);
   let rows=[];
-  ps.forEach(st=>{ls.forEach(l=>{let g=(l.grades||{})[st.id];if(g&&commentMatches(g.comment,q))rows.push({s:st,l,g,bn:((l.behaviorNotes||{})[st.id]||'').trim()})})});
+  ps.forEach(st=>{ls.forEach(l=>{let g=inPeriod(l,l.grades)[st.id];if(g&&commentMatches(g.comment,q))rows.push({s:st,l,g,bn:((l.behaviorNotes||{})[st.id]||'').trim()})})});
   if(rows.length)out.push({c,rows});
  });
  return out;
@@ -185,13 +185,13 @@ function openPrintFullReport(){
  let period=printPeriodOrAlert('reports');if(!period)return;
  let body='<h1>Общая ведомость оценок и посещаемости</h1><p class="muted">'+e(period.label)+'</p>';
  classes.forEach(c=>{
-  let ps=sortStudentsList(peopleGroup(c.id),S.studentSort).filter(s=>includeHS||!s.homeschool);
   let ls=groupLessons(c.id).filter(l=>!l.cancelled&&period.has(l.date)).sort((a,b)=>a.date.localeCompare(b.date));
+  let ps=sortStudentsList(peopleInPeriod(c.id,ls),S.studentSort).filter(s=>includeHS||!s.homeschool);
   let multi=ls.some(l=>l.classId!==c.id);
   body+='<h3>'+e(c.name)+(c.type==='club'?' (кружок)':'')+(c.subject?' · '+e(c.subject):'')+'</h3>';
   if(!ls.length){body+='<p class="muted">Занятий за выбранный период нет.</p>';return}
   body+='<table class="matrix"><tr><th>Ученик</th>'+ls.map(l=>'<th>'+fmtDateShort(l.date)+(multi&&C(l.classId)?'<br><span class="muted" style="font-weight:400">'+e(C(l.classId).name)+'</span>':'')+'</th>').join('')+'</tr>'+
-   ps.map(s=>'<tr><td>'+studentFio(s)+'</td>'+ls.map(l=>{let g=(l.grades||{})[s.id];let a=(l.attendance||{})[s.id];return '<td>'+(g?e(gradeText(g)):(a==='н'?'Н':''))+'</td>'}).join('')+'</tr>').join('')+
+   ps.map(s=>'<tr><td>'+studentFio(s)+'</td>'+ls.map(l=>{let g=inPeriod(l,l.grades)[s.id];let a=inPeriod(l,l.attendance)[s.id];return '<td>'+(g?e(gradeText(g)):(a==='н'?'Н':''))+'</td>'}).join('')+'</tr>').join('')+
    '</table>'+printBehaviorSection(ps,ls);
  });
  openPrintWindow(printDocTitle(classes.map(c=>c.subject),'Общая ведомость'),body);
@@ -255,7 +255,7 @@ function openPrintLessonReport(){
   if(!date){body+='<p class="muted">Дата не указана.</p>';return}
   let l=activeLessons().find(x=>x.classId===c.id&&x.date===date&&!x.cancelled);
   if(!l){body+='<p class="muted">Урок на эту дату не найден.</p>';return}
-  let ps=sortStudentsList(people(c.id),S.studentSort).filter(s=>includeHS||!s.homeschool);
+  let ps=sortStudentsList(people(c.id,l.date),S.studentSort).filter(s=>includeHS||!s.homeschool);
   let grades=l.grades||{},att=l.attendance||{};
   let bnotes=l.behaviorNotes||{};
   let hasBn=ps.some(s=>(bnotes[s.id]||'').trim());
@@ -295,17 +295,17 @@ function openPrintClassGrades(classId){
 function printClassGrades(classId){
  let c=C(classId);if(!c)return;
  let period=printPeriodOrAlert('class');if(!period)return;
- let includeHS=S.classPrintIncludeHomeschool!==false,ps=sortStudentsList(peopleGroup(classId),S.studentSort).filter(s=>includeHS||!s.homeschool);
  let ls=groupLessons(classId).filter(l=>!l.cancelled&&period.has(l.date)).sort((a,b)=>a.date.localeCompare(b.date));
+ let includeHS=S.classPrintIncludeHomeschool!==false,ps=sortStudentsList(peopleInPeriod(classId,ls),S.studentSort).filter(s=>includeHS||!s.homeschool);
  let multi=ls.some(l=>l.classId!==classId);
  closeModal();
  let body='<h1>Ведомость оценок — '+e(c.name)+'</h1><p class="muted">'+e(period.label)+'</p>'+
   (ls.length?'<table class="matrix"><tr><th>Ученик</th>'+ls.map(l=>'<th>'+fmtDateShort(l.date)+(multi&&C(l.classId)?'<br><span class="muted" style="font-weight:400">'+e(C(l.classId).name)+'</span>':'')+'</th>').join('')+'</tr>'+
-   ps.map(s=>'<tr><td>'+studentFio(s)+'</td>'+ls.map(l=>{let g=(l.grades||{})[s.id];let a=(l.attendance||{})[s.id];return '<td>'+(g?e(gradeText(g)):(a==='н'?'Н':''))+'</td>'}).join('')+'</tr>').join('')+'</table>'+printBehaviorSection(ps,ls):'<p class="muted">Уроков за выбранный период нет.</p>');
+   ps.map(s=>'<tr><td>'+studentFio(s)+'</td>'+ls.map(l=>{let g=inPeriod(l,l.grades)[s.id];let a=inPeriod(l,l.attendance)[s.id];return '<td>'+(g?e(gradeText(g)):(a==='н'?'Н':''))+'</td>'}).join('')+'</tr>').join('')+'</table>'+printBehaviorSection(ps,ls):'<p class="muted">Уроков за выбранный период нет.</p>');
  openPrintWindow(printDocTitle([c.subject],'Ведомость — '+c.name),body);
 }
 function copyLessonResultsText(id){
-  let l=L(id),cls=C(l.classId),student=S.tutorMode?P(l.classId):null,ps=people(l.classId);
+  let l=L(id),cls=C(l.classId),student=S.tutorMode?P(l.classId):null,ps=people(l.classId,l.date);
   let grades=l.grades||{};
   let lines=[];
   lines.push('Урок: '+(l.topic||'(без темы)')+' — '+(S.tutorMode?(student?studentFio(student):'—'):(cls?cls.name:'—'))+', '+fmtDate(l.date));

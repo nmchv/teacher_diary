@@ -15,3 +15,31 @@
 .ui-dialog .pw-field{display:flex;flex-direction:column;gap:5px;width:100%;margin:0;text-align:left;font-size:13px}
 .ui-dialog .pw-field input{width:100%;margin:0}
 .ui-dialog .pw-msg{margin:0;min-height:1.2em;font-size:13px;color:var(--color-bad,#e5484d)}
+
+/* конфликты синхронизации и перевод ученика */
+.merge-dialog{width:min(720px,calc(100vw - 16px));max-height:calc(100dvh - 16px);padding:16px;text-align:left;overflow:hidden}
+.merge-dialog[open]{display:flex;flex-direction:column;gap:10px}
+.merge-head{display:flex;flex-direction:column;gap:8px}
+.merge-note,.merge-count,.merge-section{margin:0;font-size:12px;opacity:.75}
+.merge-bar{display:flex;flex-wrap:wrap;gap:8px}
+.merge-bar>*{flex:1 1 180px;min-width:0;margin:0}
+.merge-list{overflow:auto;min-height:120px;flex:1;display:flex;flex-direction:column;gap:10px}
+.merge-item{flex:0 0 auto;min-width:0;margin:0;padding:8px 10px;border:1px solid var(--color-border,var(--line,#292e38));border-radius:12px}
+.merge-item legend{font-weight:700;font-size:13px;padding:0 4px;overflow-wrap:anywhere}
+.merge-sides{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px}
+.merge-side{display:flex;flex-direction:column;align-items:flex-start;gap:4px;margin:0;padding:8px;border:1px solid var(--color-border,var(--line,#292e38));border-radius:10px;cursor:pointer;overflow-wrap:anywhere;font-size:13px;min-width:0}
+.merge-side input{width:auto;margin:0}
+.merge-side:has(input:checked){border-color:var(--color-accent,#5b8def);background:color-mix(in srgb,var(--color-accent,#5b8def) 14%,transparent)}
+@media (max-width:300px){.merge-sides{grid-template-columns:1fr}}
+.transfer-dialog{text-align:left}
+.transfer-dialog form{align-items:stretch;gap:10px}
+.study-history .table-scroll{overflow-x:auto}
+.study-move{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:8px 0}
+.study-move span{flex:1 1 220px}
+.merge-bar>button,.merge-bar>select,.merge-bar>input{min-height:36px;padding-top:6px;padding-bottom:6px;font-size:13px}
+.merge-side{display:grid;grid-template-columns:auto 1fr;align-items:center;align-content:start;gap:4px 6px}
+.merge-side>span{grid-column:1/-1}
+.merge-dialog .ui-dialog-actions{flex-wrap:nowrap}
+.merge-dialog .ui-dialog-actions button{min-width:0;flex:1}
+.merge-dialog{margin:auto}
+@media (max-width:600px){.merge-bar>*{flex:1 1 40%}.merge-sides{grid-template-columns:1fr 1fr}.merge-note{font-size:11px}}

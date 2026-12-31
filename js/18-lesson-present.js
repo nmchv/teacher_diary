@@ -124,7 +124,7 @@ function markAskedFromPopup(sid){
  closeQuickGradePopup();
  renderPresentMode();
 }
-function presentEligiblePeople(l){return attendablePeople(l.classId).filter(s=>(l.attendance||{})[s.id]!=='н')}
+function presentEligiblePeople(l){return attendablePeople(l.classId,l.date).filter(s=>(l.attendance||{})[s.id]!=='н')}
 function presentGradeForm(l){
  let ps=presentEligiblePeople(l);
  if(!ps.length)return'';
@@ -136,7 +136,7 @@ function presentGradeForm(l){
   '</div>';
 }
 function presentAttendanceForm(l){
- let ps=attendablePeople(l.classId);
+ let ps=attendablePeople(l.classId,l.date);
  if(!ps.length)return'';
  let att=l.attendance||{};
  return '<div class="card"><h3 style="margin-top:0">Посещаемость</h3><div class="checks">'+ps.map(s=>{let v=att[s.id]||'+';return '<div class="attrow"><span title="'+e(studentFioPlain(s))+'">'+presentName(s)+'</span><button type="button" class="attbtn '+(v==='н'?'absent':'present')+'" onclick="togglePresentAttendance(\''+l.id+'\',\''+s.id+'\',this)">'+v+'</button></div>'}).join('')+'</div></div>';
@@ -156,7 +156,7 @@ async function togglePresentAttendance(lessonId,sid,btn){
   }
  }
  /* остальные ученики урока присутствуют — записываем это явно, а не только нажатого */
- attendablePeople(l.classId).forEach(s=>{if(!l.attendance[s.id])l.attendance[s.id]='+'});
+ attendablePeople(l.classId,l.date).forEach(s=>{if(!l.attendance[s.id])l.attendance[s.id]='+'});
  l.attendance[sid]=nv;
  save();
  if(btn){btn.textContent=nv;btn.className='attbtn '+(nv==='н'?'absent':'present');}

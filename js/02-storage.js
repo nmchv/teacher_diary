@@ -5,7 +5,7 @@ function startColorMode(){
 }
 function defaultData(){
  return {version:3,classes:[],students:[],lessons:[],materials:[],scheduleBlocks:[],lessonTemplates:[],announcements:[],
-  meetings:[],workTasks:[],colleagues:[],
+  meetings:[],workTasks:[],colleagues:[],transfers:[],
   planKtp:[],planStatus:[],planEntries:[],planLessons:[],federalKtp:[],planCalendar:{},
   settings:{colorMode:startColorMode(),weatherCity:'Ростов-на-Дону',academicYear:'2026–2027',
    lastBackupAt:null,backupReminder:{lastShown:null},
@@ -33,7 +33,7 @@ function loadData(){
    и после изменений из другой вкладки. */
 function normalizeData(){
  const def=defaultData();
- ['classes','students','lessons','materials','scheduleBlocks','lessonTemplates','announcements','meetings','workTasks','colleagues','documents','todos'].forEach(k=>{
+ ['classes','students','lessons','materials','scheduleBlocks','lessonTemplates','announcements','meetings','workTasks','colleagues','documents','todos','transfers'].forEach(k=>{
   D[k]=Array.isArray(D[k])?D[k].filter(isObj):[];
  });
  if(!isObj(D.settings))D.settings={};

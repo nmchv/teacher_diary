@@ -125,7 +125,8 @@ function accLocalCard(){
 function accStatusHtml(){
  let st=CLOUD.state,txt=cloudStateText();
  let btns='<button type="button" class="primary" onclick="accSyncNow()"'+(st==='sync'||st==='unconfirmed'?' disabled':'')+'>'+icon('refresh')+'Синхронизировать сейчас</button>';
- if(st==='conflict')btns='<button type="button" class="primary" onclick="accResolve(\'pull\')">Взять облачные данные</button><button type="button" onclick="accResolve(\'push\')">Загрузить мои в облако</button>';
+ if(st==='conflict')btns='<button type="button" class="primary" onclick="accResolve(\'merge\')">Разобрать конфликты</button>'+
+  '<button type="button" onclick="accResolve(\'pull\')">Взять облачные данные</button><button type="button" onclick="accResolve(\'push\')">Загрузить мои в облако</button>';
  return '<div class="acc-status acc-st-'+st+'"><span class="acc-dot"></span><div class="acc-status-main"><b>'+e(txt)+'</b>'+
   '<span>'+(CLOUD.error?e(CLOUD.error)+' · ':'')+(CLOUD.lastSync?'последний обмен '+accFmtDateTime(CLOUD.lastSync):'Данные также лежат у вас в браузере')+'</span></div>'+btns+'</div>';
 }
@@ -232,12 +233,12 @@ function deleteDataPart(part){
  else if(part==='students'){
   clearLessonRefs();
   D.lessons=D.lessons.filter(l=>!l.tutor);
-  D.students=[];D.tutorPayments=[];
+  D.students=[];D.tutorPayments=[];D.transfers=[];
   D.classes.forEach(c=>{if(c.seating)c.seating.seats={}});
   S.studentId=null;S.selectedStudentIds=new Set();
  }else if(part==='classes'){
   D.lessons=D.lessons.filter(l=>l.tutor);
-  D.classes=[];D.planStatus=[];D.planEntries=[];D.planLessons=[];D.planCalendar={};
+  D.classes=[];D.transfers=[];D.planStatus=[];D.planEntries=[];D.planLessons=[];D.planCalendar={};
   D.settings.formalSchedule=[];
   if(D.settings.assistant&&D.settings.assistant.notes)D.settings.assistant.notes.classes=[];
   D.students.forEach(s=>{s.classIds=[];delete s.pointsByClass});
@@ -271,6 +272,10 @@ async function accDeletePart(part){
  render();
 }
 
+async function accLink(provider){
+ try{await cloudVkStart(provider,false,true)}catch(err){uiAlert(err instanceof CloudOffline?'Нет связи. Проверьте интернет.':err.message)}
+}
+
 /* ---------- страница ---------- */
 function accountPage(){
  if(!CLOUD_ON){
@@ -291,6 +296,10 @@ function accountPage(){
  let body=tab==='profile'?accProfileHtml():tab==='data'?accDataHtml():tab==='admin'?adminTabHtml():
   '<div class="card acc-card" id="acc-status">'+accStatusHtml()+'</div>'+
   '<div id="acc-stats">'+accStatsHtml()+'</div>'+
+  (CLOUD_CFG.vkAppId?'<div class="card acc-card"><h2>Способы входа</h2><div class="acc-actions">'+
+   '<button type="button" data-link="vkid" onclick="accLink(\'vkid\')">Привязать ВКонтакте</button>'+
+   '<button type="button" data-link="ok_ru" onclick="accLink(\'ok_ru\')">Привязать Одноклассники</button></div>'+
+   '<div class="muted small">После привязки можно входить в этот же аккаунт через соцсеть. Дубликат аккаунта не создаётся.</div></div>':'')+
   '<div class="card acc-card"><h2>Аккаунт</h2><div class="acc-actions">'+
    '<button type="button" onclick="accPasswordDialog()">Сменить пароль</button>'+
    '<button type="button" class="danger" onclick="accDeleteAccount()">Удалить аккаунт</button></div>'+

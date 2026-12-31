@@ -81,8 +81,8 @@ async function deleteClassConfirm(id){
 }
 function classStats(cid,ls){
  ls=ls.filter(l=>!l.cancelled);
- let gradeVals=[];ls.forEach(l=>Object.values(l.grades||{}).forEach(g=>{let n=gradeNumericValue(g.value);if(n!==null)gradeVals.push(n)}));
- let behavior=0;ls.forEach(l=>{behavior+=Object.keys(l.behaviorNotes||{}).length});
+ let gradeVals=[];ls.forEach(l=>Object.values(inPeriod(l,l.grades)).forEach(g=>{let n=gradeNumericValue(g.value);if(n!==null)gradeVals.push(n)}));
+ let behavior=0;ls.forEach(l=>{behavior+=Object.keys(inPeriod(l,l.behaviorNotes)).length});
  let attendance=avgAttendance(ls);
  return {
   studentsCount:peopleGroup(cid).length,lessonsCount:ls.length,heldCount:ls.filter(lessonHasOccurred).length,
@@ -328,7 +328,7 @@ function classGradesTab(c,ps,ls){
 /* Кривая средней оценки по урокам — единственный график на главной странице класса. */
 function classTrendCard(ls,title){
  let points=ls.filter(l=>!l.cancelled).sort((a,b)=>a.date.localeCompare(b.date)||(a.lessonNumber||0)-(b.lessonNumber||0)).map(l=>{
-  let vals=Object.values(l.grades||{}).map(g=>gradeNumericValue(g.value)).filter(n=>n!==null);
+  let vals=Object.values(inPeriod(l,l.grades)).map(g=>gradeNumericValue(g.value)).filter(n=>n!==null);
   return vals.length?{y:avg(vals),label:fmtDateShort(l.date)}:null;
  }).filter(Boolean);
  return '<div class="card cls-trend"><h3 style="margin-top:0">'+(title||'Средняя оценка по урокам')+'</h3>'+svgLineChart(points,{width:900,height:190})+'</div>';
@@ -338,7 +338,7 @@ function classStatsTab(classId){
  let range=chartPeriodRange('class');
  let ls=groupLessons(classId).filter(l=>!l.cancelled&&l.date>=range.from&&l.date<=range.to);
  let st=classStats(classId,ls);
- let distVals=[];ls.forEach(l=>Object.values(l.grades||{}).forEach(g=>{if(g.value)distVals.push(g.value)}));
+ let distVals=[];ls.forEach(l=>Object.values(inPeriod(l,l.grades)).forEach(g=>{if(g.value)distVals.push(g.value)}));
  let kpi=(value,label)=>'<div class="cls-kpi"><b>'+value+'</b><span>'+label+'</span></div>';
  let statuses=[['green','Заполнены',st.done],['blue','Подготовлены',st.prepared],['yellow','Частично',st.partial],['red','Не подготовлены',st.planned]].filter(x=>x[2]);
  let summary='<div class="card"><div class="cls-kpis">'+

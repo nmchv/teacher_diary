@@ -176,7 +176,7 @@ function lessonField(l,key){return (l.customFields&&l.customFields[key])||''}
 function fLabel(entity,key,fallback){let f=fieldByKey(entity,key);return f?e(f.label):fallback}
 function lessonViewBody(l){
   let st=lessonStatus(l);
-  let ps=S.tutorMode?[P(l.classId)].filter(Boolean):lessonRoster(l,people(l.classId));
+  let ps=S.tutorMode?[P(l.classId)].filter(Boolean):lessonRoster(l,people(l.classId,l.date));
   let att=l.attendance||{},grades=l.grades||{};
   let hasAttendance=Object.keys(att).length>0;
   let occurred=lessonHasOccurred(l);
@@ -285,10 +285,11 @@ function buildGrade(value,comment,pointsRaw,maxRaw){
    (переведённые, архивные), — чтобы их было видно. */
 function lessonRoster(l,current){
  let stored=l.id&&L(l.id);
+ current=current.filter(s=>!outOfPeriod(s.id,l));
  if(!stored||stored.classId!==l.classId)return current;
  let have=new Set(current.map(s=>s.id));
  let ids=new Set([stored.attendance,stored.grades,stored.behaviorNotes].flatMap(o=>Object.keys(o||{})));
- return current.concat([...ids].filter(id=>!have.has(id)).map(P).filter(Boolean));
+ return current.concat([...ids].filter(id=>!have.has(id)).map(P).filter(s=>s&&!outOfPeriod(s.id,l)));
 }
 /* Записи учеников, для которых в форме не было полей, переносятся без изменений. */
 function keepHiddenRecords(prev,next,attr){
@@ -308,7 +309,7 @@ function readGradesFromForm(classId,keepCommentOnly){
  let mEl=document.getElementById('le-gmax');
  let max=mEl?mEl.value:'';
  let draft=S.lessonModal&&S.lessonModal.draft;
- lessonRoster({id:draft&&draft.id,classId},people(classId)).forEach(st=>{
+ lessonRoster({id:draft&&draft.id,classId,date:draft&&draft.date},people(classId,draft&&draft.date)).forEach(st=>{
   let gi=document.querySelector('[data-g="'+st.id+'"]');
   if(!gi)return;
   let v=gi.value.trim();
@@ -348,7 +349,7 @@ function updateGradeMaxLabels(){
 }
 function lessonEditBody(l){
   let d=S.lessonModal.draft;
-  let ps=S.tutorMode?[P(d.classId)].filter(Boolean):lessonRoster(d,attendablePeople(d.classId));
+  let ps=S.tutorMode?[P(d.classId)].filter(Boolean):lessonRoster(d,attendablePeople(d.classId,d.date));
   let att=d.attendance||{};
   let grades=d.grades||{};
   let lf=D.settings.fields.lesson.filter(f=>f.visible&&!KTP_FIELD_KEYS.includes(f.key));

@@ -73,9 +73,9 @@ function computeLessonAttendance(l){
  const marked=Object.keys(att);
  /* у репетитора отсутствие — исключение: проведённое занятие без отметки означает «был» */
  if(!marked.length&&!l.tutor)return null;
- const ids=new Set(marked);
+ const ids=new Set(marked.filter(id=>!outOfPeriod(id,l)));
  if(l.tutor){if(l.classId)ids.add(l.classId)}
- else attendablePeople(l.classId).forEach(s=>ids.add(s.id));
+ else attendablePeople(l.classId,l.date).forEach(s=>ids.add(s.id));
  if(!ids.size)return null;
  let absent=0;ids.forEach(id=>{if(att[id]==='н')absent++});
  return {ids,total:ids.size,present:ids.size-absent,absent};
@@ -132,7 +132,7 @@ function gradeBreakdownRows(scope,scopeId,gradeValue,from,to){
  if(scope==='class'){let gi=groupIds(scopeId);ls=ls.filter(l=>gi.includes(l.classId))}
  let rows=[];
  ls.forEach(l=>{
-  Object.keys(l.grades||{}).forEach(sid=>{
+  Object.keys(inPeriod(l,l.grades)).forEach(sid=>{
    if(scope==='student'&&sid!==scopeId)return;
    let g=l.grades[sid];
    if(g&&g.value===gradeValue){
@@ -155,7 +155,7 @@ function attendanceBreakdownRows(scope,scopeId,from,to){
  if(scope==='class'){let gi=groupIds(scopeId);ls=ls.filter(l=>gi.includes(l.classId))}
  let rows=[];
  ls.forEach(l=>{
-  Object.keys(l.attendance||{}).forEach(sid=>{
+  Object.keys(inPeriod(l,l.attendance)).forEach(sid=>{
    if(scope==='student'&&sid!==scopeId)return;
    if(l.attendance[sid]==='н'){
     rows.push({date:l.date,student:P(sid),cls:C(l.classId),topic:l.topic,lessonId:l.id});

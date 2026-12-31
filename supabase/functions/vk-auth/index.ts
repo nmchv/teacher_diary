@@ -47,7 +47,7 @@ async function handle(req: Request): Promise<Response> {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return reply(405, { code: "vk_failed" });
   try {
-    const { code, device_id, state, code_verifier, redirect_uri, accept } = await req.json();
+    const { code, device_id, state, code_verifier, redirect_uri, accept, link, provider } = await req.json();
     if (!code || !device_id || !state || !code_verifier || redirect_uri !== SITE) return reply(400, { code: "vk_failed" });
 
     const client_id = env("VK_APP_ID");
@@ -57,6 +57,20 @@ async function handle(req: Request): Promise<Response> {
     const { user } = await vk("/oauth2/user_info", { client_id, access_token: token.access_token });
     const vkId = String(user?.user_id ?? "");
     if (!vkId) return reply(400, { code: "vk_failed" });
+
+    if (link === true) {
+      // Привязка: кто вошёл в дневник, проверяем по его токену, а не по данным из запроса.
+      const key = env("SUPABASE_SERVICE_ROLE_KEY");
+      const me = await fetch(env("SUPABASE_URL") + "/auth/v1/user", {
+        headers: { apikey: key, Authorization: req.headers.get("Authorization") ?? "" },
+      });
+      if (!me.ok) return reply(401, { code: "session_expired" });
+      const result = must(await admin("/rest/v1/rpc/vk_attach_user", {
+        p_vk_id: vkId, p_user: (await me.json()).id, p_provider: provider === "ok_ru" ? "ok_ru" : "vkid",
+      }));
+      if (result !== "ok") return reply(409, { code: result });
+      return reply(200, { linked: true });
+    }
 
     let email: string;
     const found = must(await admin("/rest/v1/rpc/vk_find_user", { p_vk_id: vkId }));

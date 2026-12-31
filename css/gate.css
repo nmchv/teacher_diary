@@ -22,7 +22,8 @@
 .gate .gate-check input{width:18px;height:18px;min-height:0;margin:0;padding:0;flex:0 0 auto;accent-color:#5B8DEF}
 .gate .gate-hint{color:#9299A7;font-size:13px;overflow-wrap:anywhere}
 .gate .gate-or{color:#9299A7;font-size:12px}
-.gate .gate-oauth{display:flex;flex-direction:column}
+.gate .gate-oauth{display:flex;flex-direction:column;gap:8px}
+.gate .gate-okru{display:flex;align-items:center;justify-content:center;gap:8px;border-color:#EE8208;background:#EE8208;color:#fff}
 .gate .gate-vk{display:flex;align-items:center;justify-content:center;gap:8px;border-color:#0077FF;background:#0077FF;color:#fff}
 .gate .gate-ico{width:28px;height:28px;flex:0 0 auto;border-radius:8px;background:#fff center/26px 26px no-repeat}
 .gate .gate-ico-vk{background-image:url(../assets/brand/vkid.svg)}

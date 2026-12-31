@@ -16,7 +16,7 @@ const CLOUD_VK_KEY='teacher-diary-vk';             /* проверочные з�
 
 /* state: off — облако не настроено; out — не вошли; idle — всё отправлено; wait — есть неотправленное;
    sync — идёт обмен; unconfirmed — почта не подтверждена, в облако не пишем; offline — нет сети; conflict — нужно решение; error — сбой */
-const CLOUD={state:CLOUD_ON?'out':'off',error:'',lastSync:null,pendingPull:false,applying:false,recovery:false,stats:null};
+const CLOUD={deferred:false,linkNote:'',state:CLOUD_ON?'out':'off',error:'',lastSync:null,pendingPull:false,applying:false,recovery:false,stats:null};
 let _cloudTimer=null,_cloudBusy=false,_cloudAgain=false;
 /* Свои правки уходят через CLOUD_PUSH_DELAY после сохранения, чужие проверяются раз в CLOUD_POLL_MS. */
 const CLOUD_PUSH_DELAY=800,CLOUD_POLL_MS=5000;
@@ -69,8 +69,9 @@ const CLOUD_ERR={
  over_email_send_rate_limit:'Письмо уже отправляли. Подождите минуту.',validation_failed:'Проверьте адрес почты.',same_password:'Новый пароль совпадает со старым.',
  signup_disabled:'Регистрация отключена.',otp_expired:'Код неверный или устарел. Запросите новый.',
  email_blocked:'Эта почта заблокирована: её не подтвердили за 3 дня. Разблокировать может только администратор.',
- consent_required:'Такого аккаунта ещё нет. Отметьте согласие с документами и нажмите «Регистрация через VK ID».',
- vk_email_taken:'Такая почта уже зарегистрирована. Войдите по почте и паролю.',vk_failed:'Вход через VK ID или Одноклассники не подтверждён. Попробуйте ещё раз.'
+ consent_required:'Такого аккаунта ещё нет. Отметьте согласие с документами и нажмите кнопку регистрации через ВКонтакте или Одноклассники.',
+ vk_linked_elsewhere:'Этот профиль уже привязан к другому аккаунту дневника.',link_unconfirmed:'Сначала подтвердите почту этого аккаунта.',
+ vk_email_taken:'Такая почта уже зарегистрирована. Войдите по почте и паролю, затем привяжите соцсеть в личном кабинете.',vk_failed:'Вход через VK ID или Одноклассники не подтверждён. Попробуйте ещё раз.'
 };
 async function cloudRaw(path,opts,token){
  opts=opts||{};
@@ -195,25 +196,34 @@ function cloudUnconfirmed(){
 const cloudB64=bytes=>btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
 /* Проверочные значения одного входа. Лежат в sessionStorage: если VK вернёт не в окно виджета,
    а переходом на сайт, вход завершит cloudVkFinish. */
-function cloudVkPrepare(accept){
+function cloudVkPrepare(accept,extra){
  const random=()=>cloudB64(crypto.getRandomValues(new Uint8Array(48)));
- const v={verifier:random(),state:random(),redirect:cloudSiteUrl(),accept:!!accept};
+ const v=Object.assign({verifier:random(),state:random(),redirect:cloudSiteUrl(),accept:!!accept},extra);
  sessionStorage.setItem(CLOUD_VK_KEY,JSON.stringify(v));
  return v;
 }
-async function cloudVkStart(provider,accept){
+/* link — привязать способ входа к уже открытому аккаунту, а не входить заново. */
+async function cloudVkStart(provider,accept,link){
  if(!CLOUD_CFG.vkAppId)throw new CloudAuthError('Вход через VK ID пока не настроен.','vk_off');
  if(!navigator.onLine)throw new CloudOffline('нет связи');
- const v=cloudVkPrepare(accept);
+ const v=cloudVkPrepare(accept,{provider:provider||'vkid',link:link&&cloudUser()?cloudUser().id:''});
  const challenge=cloudB64(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(v.verifier)));
- location.assign('https://id.vk.ru/authorize?'+new URLSearchParams({response_type:'code',client_id:CLOUD_CFG.vkAppId,redirect_uri:v.redirect,
+ (link?window.top:window).location.assign('https://id.vk.ru/authorize?'+new URLSearchParams({response_type:'code',client_id:CLOUD_CFG.vkAppId,redirect_uri:v.redirect,
   state:v.state,code_challenge:challenge,code_challenge_method:'S256',scope:'vkid.personal_info email',
   /* то же, что добавляет официальный виджет VK ID */
   provider:provider||'vkid',prompt:'login',sdk_type:'vkid',v:'2.6.14',app_id:CLOUD_CFG.vkAppId}));
 }
 /* Код VK ID (ВКонтакте или Одноклассники) меняет на сессию только сервер: браузеру он на слово не верит. */
 async function cloudVkLogin(code,deviceId,v){
- let resp=await cloudRaw('/functions/v1/vk-auth',{method:'POST',body:{code,device_id:deviceId,state:v.state,code_verifier:v.verifier,redirect_uri:v.redirect,accept:!!v.accept}});
+ const body={code,device_id:deviceId,state:v.state,code_verifier:v.verifier,redirect_uri:v.redirect,accept:!!v.accept};
+ if(v.link){
+  /* привязка: владение аккаунтом доказывает открытая сессия, владение профилем — код VK ID */
+  if(!cloudUser()||cloudUser().id!==v.link)throw new CloudAuthError('Привязка отменена: сначала войдите в аккаунт, к которому привязываете.','link_session');
+  const r=await cloudRaw('/functions/v1/vk-auth',{method:'POST',body:Object.assign(body,{link:true,provider:v.provider})},await cloudToken());
+  if(!r.ok)throw await cloudErrFrom(r);
+  return;
+ }
+ let resp=await cloudRaw('/functions/v1/vk-auth',{method:'POST',body});
  if(!resp.ok)throw await cloudErrFrom(resp);
  const link=await resp.json();
  resp=await cloudRaw('/auth/v1/verify',{method:'POST',body:{type:'magiclink',token_hash:link.token_hash}});
@@ -227,11 +237,16 @@ async function cloudVkFinish(){
  let q=new URLSearchParams(location.search),v=null;
  try{v=JSON.parse(sessionStorage.getItem(CLOUD_VK_KEY))}catch(err){}
  if(q.get('payload'))try{q=new URLSearchParams(JSON.parse(q.get('payload')))}catch(err){}
- if(!v||q.get('state')!==v.state)return false;
+ if(!v||q.get('state')!==v.state&&!(q.get('error')&&!q.get('state')))return false;
  sessionStorage.removeItem(CLOUD_VK_KEY);
  history.replaceState(null,'',location.pathname);
- if(!q.get('code'))return false; /* отменили на сайте ВК */
- await cloudVkLogin(q.get('code'),q.get('device_id'),v);
+ if(!q.get('code')){ /* отменили на сайте ВК или сервис вернул ошибку */
+  if(v.link)CLOUD.linkNote='Привязка отменена или не завершена.';
+  return 'cancelled';
+ }
+ try{await cloudVkLogin(q.get('code'),q.get('device_id'),v)}
+ catch(err){if(!v.link)throw err;CLOUD.linkNote=err.message;return false}
+ if(v.link)CLOUD.linkNote=(v.provider==='ok_ru'?'Одноклассники':'ВКонтакте')+': способ входа привязан.';
  return true;
 }
 async function cloudRecover(email){
@@ -287,7 +302,7 @@ function cloudHasLocalData(){
 /* Что можно не загружать в облако (D.settings.cloudSkip). lists — разделы данных; needs — что отключается вместе:
    без классов и учеников облако не может хранить уроки и планирование. */
 const CLOUD_GROUPS=[
- {key:'roster',label:'Классы, кружки и ученики',note:'вместе с оплатами',lists:['classes','students','tutorPayments'],needs:['lessons','planning']},
+ {key:'roster',label:'Классы, кружки и ученики',note:'вместе с оплатами',lists:['classes','students','tutorPayments','transfers'],needs:['lessons','planning']},
  {key:'lessons',label:'Уроки',note:'с оценками и посещаемостью',lists:['lessons']},
  {key:'planning',label:'Планирование уроков',lists:['planKtp','planStatus','planEntries','planLessons','federalKtp','planCalendar']},
  {key:'library',label:'Библиотека уроков',lists:['lessonTemplates']},
@@ -414,6 +429,7 @@ async function cloudSyncInner(opts){
  let user=cloudUser(),st=await cloudRpc('get_sync_status'),remote=Number(st.revision)||0;
  let m=cloudMeta(),linked=m.uid===user.id,local=cloudHasLocalData();
  let action=null; /* 'push' | 'pull' | 'force' | null */
+ if(opts.resolve)CLOUD.deferred=false;
  const replace=m.replace||0;
  /* Почта не подтверждена: ничего не отправляем, только получаем то, что можно взять без потерь. */
  if(cloudUnconfirmed()){
@@ -520,6 +536,18 @@ async function cloudChoose(){
  if(a==='force')return cloudPush(true);
  cloudSetState('conflict');throw new CloudPostponed('postponed');
 }
+/* Когда и откуда пришла облачная версия. Время отдельной правки дневник не хранит. */
+async function cloudConflictInfo(){
+ try{
+  const st=await cloudRpc('get_sync_status');
+  if(!st||!st.updatedAt)return '';
+  let device='';
+  if(st.deviceId){
+   try{const stats=await cloudRpc('get_account_stats',{p_days:1});device=((stats&&stats.devices||[]).find(d=>d.id===st.deviceId)||{}).label||''}catch(err){}
+  }
+  return 'Облачная версия отправлена '+new Date(st.updatedAt).toLocaleString('ru-RU')+(device?' с устройства «'+device+'»':'')+'; локальная — это устройство.';
+ }catch(err){return ''}
+}
 /* И здесь, и в облаке есть новое: объединяем и отправляем результат. */
 async function cloudMerge(retry){
  const user=cloudUser(),m=cloudMeta();
@@ -531,29 +559,42 @@ async function cloudMerge(retry){
  if(!res||!res.payload||!(res.revision>(m.rev||0)))return cloudChoose();
  await new Promise(resolve=>uiWhenIdle(resolve));
  const theirs=res.payload.D;
- const run=prefer=>{
+ const run=(prefer,choices)=>{
   const copy=x=>{const c=JSON.parse(JSON.stringify(x));c.settings=c.settings||{};return c};
   const b=copy(base),mine=copy(D),t=copy(theirs);
   /* что не загружается в облако, в слиянии не участвует: пустой раздел там — не удаление */
   const skip=mergeData({s:cloudSkipOf(b)},{s:cloudSkipOf(mine)},{s:cloudSkipOf(t)},prefer).data.s||{};
   [b,mine,t].forEach(x=>{x.settings.cloudSkip=skip});
-  return mergeData(cloudFilter(b),cloudFilter(mine),cloudFilter(t),prefer);
+  return mergeData(cloudFilter(b),cloudFilter(mine),cloudFilter(t),prefer,choices);
  };
  let merged=run('mine');
  if(merged.conflicts.length){
-  const what=mergeDescribe(merged.conflicts,merged.data);
-  const mineWins=await uiDialog({kind:'confirm',okLabel:'Оставить здешнее',message:'На двух устройствах по-разному изменено одно и то же: '+what+'. Остальные правки объединены. Оставить вариант с этого устройства?'});
-  if(!mineWins){
-   const theirsWins=await uiDialog({kind:'confirm',okLabel:'Взять из облака',message:'Тогда взять для этих мест вариант из облака?'});
-   if(!theirsWins){cloudSetState('conflict');throw new CloudPostponed('postponed')}
+  /* окно закрыли «решить позже»: не открываем его на каждое сохранение, только по кнопке или после перезапуска */
+  if(CLOUD.deferred){cloudSetState('conflict');throw new CloudPostponed('postponed')}
+  const sources=()=>[D,theirs,base],info=await cloudConflictInfo();
+  let saved=await mergePendingGet(user.id);
+  for(;;){
+   const choices=mergeRestoreChoices(merged.conflicts,saved);
+   const sigs=new Map(merged.conflicts.map(c=>[c.key,c.sig]));
+   const keep=picked=>{
+    saved={};Object.keys(picked).forEach(k=>{saved[k]={side:picked[k],sig:sigs.get(k)}});
+    mergePendingSet(user.id,saved);
+   };
+   cloudSetState('conflict');
+   const picked=await mergeDialog({conflicts:merged.conflicts,sources:sources(),choices,info,onChange:keep});
+   if(!picked){CLOUD.deferred=true;cloudSetState('conflict');throw new CloudPostponed('postponed')}
+   keep(picked);
+   /* считаем заново: пока окно было открыто, данные могли измениться */
+   merged=run('mine',picked);
+   if(merged.conflicts.every(c=>picked[c.key]&&sigs.get(c.key)===c.sig))break;
   }
-  /* считаем заново: пока окно было открыто, данные могли измениться */
-  merged=run(mineWins?'mine':'theirs');
+  cloudSetState('sync');
  }
  await cloudApply(Object.assign({},res.payload,{D:merged.data}));
  /* основа теперь — то, что лежит в облаке; объединённое ещё нужно отправить */
  cloudSetMeta({uid:user.id,rev:res.revision,dirty:true});
  await cloudBaseSet(user.id,res.revision,JSON.stringify(theirs));
+ await mergePendingClear();CLOUD.deferred=false;
  cloudRedraw();
  await cloudPush(false,retry);
 }
@@ -702,6 +743,7 @@ function cloudStart(){
   cloudSchedule(800);
  }
  if(CLOUD.recovery&&typeof goto==='function')goto('account');
+ if(CLOUD.linkNote){uiAlert(CLOUD.linkNote);CLOUD.linkNote=''}
 }
 function cloudInitEarly(){
  cloudReadHash();

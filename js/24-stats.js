@@ -26,9 +26,9 @@ function assistantStatsAnalysis(){
   let classRows=D.classes.map(c=>{
    if(classFilter&&!classFilter.has(c.id))return null;
    let cls_ls=groupLessons(c.id).filter(l=>!l.cancelled&&l.date>=r.from&&l.date<=r.to);
-  let gv=[];cls_ls.forEach(l=>Object.values(l.grades||{}).forEach(g=>{let n=gradeNumericValue(g.value);if(n!==null)gv.push(n)}));
+  let gv=[];cls_ls.forEach(l=>Object.values(inPeriod(l,l.grades)).forEach(g=>{let n=gradeNumericValue(g.value);if(n!==null)gv.push(n)}));
   let att=avgAttendance(cls_ls),attPct=att?att.pct:null;
-  let behaviorCount=0;cls_ls.forEach(l=>{behaviorCount+=Object.keys(l.behaviorNotes||{}).length});
+  let behaviorCount=0;cls_ls.forEach(l=>{behaviorCount+=Object.keys(inPeriod(l,l.behaviorNotes)).length});
    return{c,avg:avg(gv),att:attPct,attInfo:att,behaviorCount,lessonsCount:cls_ls.length};
   }).filter(Boolean).filter(x=>x.lessonsCount>0);
   if(n.classCompare!==false&&classRows.length>1){
@@ -54,7 +54,7 @@ function assistantStatsAnalysis(){
   }
   let students=modeStudents().filter(s=>s.status!=='archived'&&(!classFilter||(s.classIds||[]).some(i=>classFilter.has(i))));
  let studentRows=students.map(s=>{
-  let sls=activeLessons().filter(l=>(s.classIds||[]).includes(l.classId)&&!l.cancelled&&l.date>=r.from&&l.date<=r.to);
+  let sls=studentLessons(s,activeLessons()).filter(l=>!l.cancelled&&l.date>=r.from&&l.date<=r.to);
   let gv=[];sls.forEach(l=>{let g=(l.grades||{})[s.id];if(g){let n=gradeNumericValue(g.value);if(n!==null)gv.push(n)}});
   let sa=studentAttendance(s.id,sls);
   let behaviorCount=0;sls.forEach(l=>{if((l.behaviorNotes||{})[s.id])behaviorCount++});
@@ -211,10 +211,10 @@ function statsPage(){
  let anim=statsAnimFlags();
  let r=periodRange();
  let ls=filteredLessons();
- let gradeVals=[],distVals=[];ls.forEach(l=>Object.values(l.grades||{}).forEach(g=>{if(!g.value)return;distVals.push(g.value);let n=gradeNumericValue(g.value);if(n!==null)gradeVals.push(n)}));
+ let gradeVals=[],distVals=[];ls.forEach(l=>Object.values(inPeriod(l,l.grades)).forEach(g=>{if(!g.value)return;distVals.push(g.value);let n=gradeNumericValue(g.value);if(n!==null)gradeVals.push(n)}));
  let att=avgAttendance(ls),attPct=att?att.pct:null;
  let single=S.tutorMode; /* у репетитора на занятии один ученик — считаем долю */
- let behaviorCount=0;ls.forEach(l=>{behaviorCount+=Object.keys(l.behaviorNotes||{}).length});
+ let behaviorCount=0;ls.forEach(l=>{behaviorCount+=Object.keys(inPeriod(l,l.behaviorNotes)).length});
  let activeStudents=modeStudents().filter(s=>s.status!=='archived').length;
  let avgGrade=avg(gradeVals);
  let scope=f.classId?'class':'global',scopeId=f.classId||'';
@@ -314,18 +314,18 @@ function statsClassesCard(){
   if(S.tutorMode){
     rows=tutorStudentsList().map(s=>{
       let ls=tutorLessons(s.id).filter(l=>l.date>=r.from&&l.date<=r.to);
-      let gv=[];ls.forEach(l=>Object.values(l.grades||{}).forEach(g=>{let n=gradeNumericValue(g.value);if(n!==null)gv.push(n)}));
+      let gv=[];ls.forEach(l=>Object.values(inPeriod(l,l.grades)).forEach(g=>{let n=gradeNumericValue(g.value);if(n!==null)gv.push(n)}));
       let att=avgAttendance(ls),attPct=att?att.pct:null;
-      let behaviorCount=0;ls.forEach(l=>{behaviorCount+=Object.keys(l.behaviorNotes||{}).length});
+      let behaviorCount=0;ls.forEach(l=>{behaviorCount+=Object.keys(inPeriod(l,l.behaviorNotes)).length});
       return {c:s,studentsCount:1,lessonsCount:ls.length,avgGrade:avg(gv),att,attendancePct:attPct===null?null:Math.round(attPct),behaviorCount,
         planned:ls.filter(l=>lessonStatus(l)==='red').length,partial:ls.filter(l=>lessonStatus(l)==='yellow').length,prepared:ls.filter(l=>lessonStatus(l)==='blue').length,done:ls.filter(l=>lessonStatus(l)==='green').length};
     });
   }else{
     rows=D.classes.map(c=>{
       let ls=groupLessons(c.id).filter(l=>!l.cancelled&&l.date>=r.from&&l.date<=r.to);
-      let gv=[];ls.forEach(l=>Object.values(l.grades||{}).forEach(g=>{let n=gradeNumericValue(g.value);if(n!==null)gv.push(n)}));
+      let gv=[];ls.forEach(l=>Object.values(inPeriod(l,l.grades)).forEach(g=>{let n=gradeNumericValue(g.value);if(n!==null)gv.push(n)}));
       let att=avgAttendance(ls),attPct=att?att.pct:null;
-      let behaviorCount=0;ls.forEach(l=>{behaviorCount+=Object.keys(l.behaviorNotes||{}).length});
+      let behaviorCount=0;ls.forEach(l=>{behaviorCount+=Object.keys(inPeriod(l,l.behaviorNotes)).length});
       return {c,studentsCount:peopleGroup(c.id).length,lessonsCount:ls.length,avgGrade:avg(gv),att,attendancePct:attPct===null?null:Math.round(attPct),behaviorCount,
         planned:ls.filter(l=>lessonStatus(l)==='red').length,partial:ls.filter(l=>lessonStatus(l)==='yellow').length,prepared:ls.filter(l=>lessonStatus(l)==='blue').length,done:ls.filter(l=>lessonStatus(l)==='green').length};
     });
@@ -360,7 +360,7 @@ function studentsLeaderboardCard(){
  let f=S.statsFilter,r=periodRange();
  let students=modeStudents().filter(s=>s.status!=='archived'&&(!f.classId||(s.classIds||[]).some(i=>groupIds(f.classId).includes(i))));
  let rows=students.map(s=>{
-  let ls=activeLessons().filter(l=>(s.classIds||[]).includes(l.classId)&&!l.cancelled&&l.date>=r.from&&l.date<=r.to);
+  let ls=studentLessons(s,activeLessons()).filter(l=>!l.cancelled&&l.date>=r.from&&l.date<=r.to);
   let gv=[];ls.forEach(l=>{let g=(l.grades||{})[s.id];if(g){let n=gradeNumericValue(g.value);if(n!==null)gv.push(n)}});
   let sa=studentAttendance(s.id,ls);
   return {s,avgGrade:avg(gv),gradesCount:gv.length,attendancePct:sa.pct===null?null:Math.round(sa.pct),absences:sa.absences,lessonsCount:ls.length};
