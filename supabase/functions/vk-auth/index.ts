@@ -47,6 +47,10 @@ async function handle(req: Request): Promise<Response> {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return reply(405, { code: "vk_failed" });
   try {
+    // Технические работы: никого не впускаем (супер-администратор входит по паролю).
+    const lock = await admin("/rest/v1/rpc/get_app_lock", {});
+    if (lock.ok && lock.data?.locked) return reply(423, { code: "maintenance" });
+
     const { code, device_id, state, code_verifier, redirect_uri, accept, link, provider } = await req.json();
     if (!code || !device_id || !state || !code_verifier || redirect_uri !== SITE) return reply(400, { code: "vk_failed" });
 
