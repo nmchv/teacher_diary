@@ -2,6 +2,8 @@
 <html lang="ru" data-theme="dark" class="dark">
 <head>
 <meta charset="utf-8">
+<!-- Заглушка технических работ nmchv admin: должна оставаться первым скриптом -->
+<script src="https://www.admin.nmchv.ru/maintenance.js" data-service="teacher_diary" data-hide="cached"></script>
 <script>
 /* Широкий экран (ноутбук, планшет): сначала спрашиваем, нужна ли мобильная версия (wide.html).
    Не спрашиваем на телефоне, в APK, в установленном веб-приложении и после «Продолжить» в этой вкладке. */
@@ -50,10 +52,8 @@ window.bootWatchdog=setTimeout(window.bootContacts,Math.max(0,5000-performance.n
 <div id="modal"></div>
 <div id="toast" role="status" aria-live="polite"></div>
 <noscript><style>#boot-screen{display:none}</style><p class="empty">Для работы дневника нужен JavaScript.</p></noscript>
-<script async src="https://www.admin.nmchv.ru/maintenance.js" data-service="teacher_diary"></script>
 <!-- Слой данных и правила — общие с полной версией. Версии (?v=) те же, что в /index.html. -->
 <script defer src="../js/cloud-config.js?v=4"></script>
-<script defer src="../js/00-lock.js?v=1"></script>
 <script defer src="../js/01-constants.js?v=15"></script>
 <script defer src="../js/02-storage.js?v=10"></script>
 <script defer src="../js/03-indexeddb.js?v=7"></script>

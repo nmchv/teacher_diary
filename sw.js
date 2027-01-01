@@ -2,6 +2,14 @@
    Оболочка приложения (HTML, CSS, JS) кладётся в кэш и обновляется при каждом заходе с сетью.
    Запросы к Supabase и к чужим сайтам не кэшируются — за данные отвечает js/35-cloud.js. */
 const CACHE='teacher-diary-shell-v10';
+/* Заглушка технических работ лежит на сайте админки. Держим её копию, чтобы она работала и без сети. */
+const GUARD='https://www.admin.nmchv.ru/maintenance.js';
+async function saveGuard(){
+ const resp=await fetch(GUARD,{mode:'cors',cache:'no-cache',signal:AbortSignal.timeout(4000)});
+ if(!resp.ok)throw new Error('guard '+resp.status);
+ await (await caches.open(CACHE)).put(GUARD,resp.clone());
+ return resp;
+}
 const SHELL=['./','index.html','m/','m/index.html','m/wide.html','favicon.svg','demo-data.json'];
 /* Скрипты и стили берём из самих страниц (с теми же ?v=): при первом заходе они
    грузятся раньше, чем service worker начинает перехватывать запросы. */
@@ -19,13 +27,14 @@ async function assets(cache){
 }
 
 self.addEventListener('install',ev=>{
- ev.waitUntil(caches.open(CACHE).then(c=>c.addAll(SHELL).then(()=>assets(c))).then(()=>self.skipWaiting()));
+ ev.waitUntil(caches.open(CACHE).then(c=>c.addAll(SHELL).then(()=>assets(c)).then(()=>saveGuard().catch(()=>{}))).then(()=>self.skipWaiting()));
 });
 self.addEventListener('activate',ev=>{
  ev.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim()));
 });
 self.addEventListener('fetch',ev=>{
  const req=ev.request,url=new URL(req.url);
+ if(req.url===GUARD){ev.respondWith(saveGuard().catch(()=>caches.match(GUARD).then(r=>r||fetch(req))));return}
  if(req.method!=='GET'||url.origin!==location.origin)return;
  /* «сначала сеть, при сбое — кэш»: пользователь всегда получает свежую версию, если есть интернет */
  ev.respondWith(fetch(req).then(resp=>{
