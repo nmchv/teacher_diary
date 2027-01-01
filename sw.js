@@ -1,7 +1,7 @@
 /* Service worker: дневник открывается без интернета.
    Оболочка приложения (HTML, CSS, JS) кладётся в кэш и обновляется при каждом заходе с сетью.
    Запросы к Supabase и к чужим сайтам не кэшируются — за данные отвечает js/35-cloud.js. */
-const CACHE='teacher-diary-shell-v9';
+const CACHE='teacher-diary-shell-v10';
 const SHELL=['./','index.html','m/','m/index.html','m/wide.html','favicon.svg','demo-data.json'];
 /* Скрипты и стили берём из самих страниц (с теми же ?v=): при первом заходе они
    грузятся раньше, чем service worker начинает перехватывать запросы. */

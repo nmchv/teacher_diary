@@ -50,8 +50,10 @@ window.bootWatchdog=setTimeout(window.bootContacts,Math.max(0,5000-performance.n
 <div id="modal"></div>
 <div id="toast" role="status" aria-live="polite"></div>
 <noscript><style>#boot-screen{display:none}</style><p class="empty">Для работы дневника нужен JavaScript.</p></noscript>
-<script async src="https://admin.nmchv.ru/maintenance.js" data-service="teacher_diary"></script>
+<script async src="https://www.admin.nmchv.ru/maintenance.js" data-service="teacher_diary"></script>
 <!-- Слой данных и правила — общие с полной версией. Версии (?v=) те же, что в /index.html. -->
+<script defer src="../js/cloud-config.js?v=4"></script>
+<script defer src="../js/00-lock.js?v=1"></script>
 <script defer src="../js/01-constants.js?v=15"></script>
 <script defer src="../js/02-storage.js?v=10"></script>
 <script defer src="../js/03-indexeddb.js?v=7"></script>
@@ -73,7 +75,6 @@ window.bootWatchdog=setTimeout(window.bootContacts,Math.max(0,5000-performance.n
 <script defer src="../js/28-planning.js?v=13"></script>
 <script defer src="../js/29-tutor-core.js?v=3"></script>
 <!-- Облако и обязательный вход -->
-<script defer src="../js/cloud-config.js?v=4"></script>
 <script defer src="../js/35a-merge.js?v=2"></script>
 <script defer src="../js/35-cloud.js?v=17"></script>
 <script defer src="../js/44-research.js?v=3"></script>
