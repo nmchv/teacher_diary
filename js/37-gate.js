@@ -4,7 +4,7 @@
    Если сессия уже есть, дневник открывается и без интернета.
    Это защита интерфейса: данные в облаке защищают правила доступа в базе. */
 const GATE_OWNER_KEY='teacher-diary-owner'; /* чьи записи лежат в этом браузере */
-const GATE={box:null,mode:'in',busy:false,uid:null,waiting:[],account:null,note:'',agreed:{}};
+const GATE={box:null,mode:'in',busy:false,uid:null,waiting:[],account:null,note:'',agreed:{},verifyEmail:null,verifyPass:null};
 /* Документы, без согласия с которыми аккаунт не создать. Файлы кладутся в docs/ (см. docs/README.md). */
 const GATE_DOCS=[
  {key:'terms',file:'terms.pdf',title:'Пользовательское соглашение',label:'Принимаю пользовательское соглашение'},
@@ -92,7 +92,8 @@ function gateClose(){
 }
 const gateHead=lead=>'<p class="gate-brand"><span>nm</span>chv</p><h1 id="gate-title">Дневник учителя</h1><p class="gate-lead">'+lead+'</p>';
 function gateRender(msg,kind){
- if(GATE.mode==='confirm')return gateRenderConfirm(msg,kind);
+  if(GATE.mode==='confirm')return gateRenderConfirm(msg,kind);
+  if(GATE.mode==='verify')return gateRenderVerify(msg,kind);
  const up=GATE.mode==='up',email=(GATE.box.querySelector('[name=email]')||{}).value||'';
  const keep=GATE.box.querySelector('[name=remember]'),remember=keep?keep.checked:cloudRemembered();
  GATE.box.innerHTML='<form class="gate-card" novalidate>'+
@@ -192,6 +193,37 @@ function gateRenderConfirm(msg,kind){
  on('out',async()=>{await cloudSignOut();GATE.mode='in';if(GATE.box)gateRender()});
  gateSay(msg,kind);
 }
+/* Регистрация: код из письма вводится прямо здесь, без входа в аккаунт. */
+function gateRenderVerify(msg,kind){
+  const email=GATE.verifyEmail||'';
+  GATE.box.innerHTML='<form class="gate-card" novalidate>'+
+   gateHead('Подтвердите почту')+
+   '<p class="gate-hint">Мы отправили код на '+email+'. Введите его здесь.</p>'+
+   '<label>Код из письма<input name="code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="10" required></label>'+
+   '<p class="gate-msg" role="status"></p>'+
+   '<button type="submit" class="gate-go">Подтвердить</button>'+
+   '<button type="button" class="gate-link" data-act="send">Отправить код повторно</button>'+
+   '</form>';
+  const form=GATE.box.querySelector('form');
+  form.addEventListener('submit',async ev=>{
+    ev.preventDefault();if(GATE.busy)return;
+    const code=form.elements.code.value.replace(/\s/g,'');
+    if(!/^\d{6,10}$/.test(code))return gateSay('Введите код из письма.','err');
+    GATE.busy=true;gateSay('Проверяем…');
+    try{
+      await cloudVerifyCode(email,code);
+      try{await cloudConfirmPassword(GATE.verifyPass)}catch(err){}
+      await gateEnter();
+      GATE.verifyEmail=null;GATE.verifyPass=null;
+    }catch(err){gateSay(gateErrText(err),'err')}
+    finally{GATE.busy=false}
+  });
+  GATE.box.querySelector('[data-act=send]').addEventListener('click',async()=>{
+    try{await cloudSendConfirm(email);gateSay('Код отправлен на '+email+'.','ok')}
+    catch(err){gateSay(gateErrText(err),'err')}
+  });
+  gateSay(msg,kind);
+}
 /* Пока почта не подтверждена — полоска с напоминанием. Скрыть её нельзя. */
 function gateBanner(){
  let bar=document.getElementById('confirm-bar');
@@ -283,10 +315,10 @@ async function gateSubmit(ev){
  GATE.busy=true;gateSay('Подождите…');
  cloudSetRemember(f.remember.checked);
  try{
-  if(up){
-   const r=await cloudSignUp(email,pass,f.name.value.trim());
-   if(!r.confirmed){GATE.mode='in';gateRender('Мы отправили письмо со ссылкой. Подтвердите почту и войдите.','ok');return}
-  }else await cloudSignIn(email,pass);
+   if(up){
+    const r=await cloudSignUp(email,pass,f.name.value.trim());
+    if(!r.confirmed){GATE.verifyEmail=email;GATE.verifyPass=pass;GATE.mode='verify';gateRender('Мы отправили код на '+email+'. Введите его здесь.','ok');return}
+   }else await cloudSignIn(email,pass);
   await gateEnter();
  }catch(err){gateSay(gateErrText(err),'err')}
  finally{GATE.busy=false}
