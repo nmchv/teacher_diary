@@ -2,6 +2,9 @@
 <html lang="ru" data-theme="dark" class="dark">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Cache-Control" content="no-cache, must-revalidate">
+<meta name="app-build" content="20270102201553493-6429b5f43d95-dirty">
+<meta name="app-version" content="1.1.1798910153538">
 <!-- Заглушка технических работ nmchv admin: должна оставаться первым скриптом -->
 <script src="https://www.admin.nmchv.ru/maintenance.js" data-service="teacher_diary" data-hide="cached"></script>
 <script>
@@ -62,6 +65,7 @@ window.bootWatchdog=setTimeout(window.bootContacts,Math.max(0,5000-performance.n
 <script defer src="../js/05-charts.js?v=9"></script>
 <script defer src="../js/06-lesson-status.js?v=7"></script>
 <script defer src="../js/07-state.js?v=8"></script>
+<script defer src="../js/46-update.js?v=2"></script>
 <script defer src="../js/09a-icons.js?v=11"></script>
 <script defer src="../js/11-home-schedule.js?v=13"></script>
 <script defer src="../js/12-lesson-modal.js?v=12"></script>
@@ -86,6 +90,6 @@ window.bootWatchdog=setTimeout(window.bootContacts,Math.max(0,5000-performance.n
 <script defer src="../js/34-tour.js?v=4"></script>
 <!-- m.js идёт последним: он заменяет функции отрисовки (render, page, closeModal). -->
 <script defer src="m.js?v=15"></script>
-<script>if('serviceWorker' in navigator&&location.protocol.startsWith('http'))window.addEventListener('load',function(){navigator.serviceWorker.register('../sw.js').catch(function(error){console.error('Не удалось включить офлайн-режим:',error)})})</script>
+<script>if('serviceWorker' in navigator&&location.protocol.startsWith('http'))window.addEventListener('load',function(){navigator.serviceWorker.register('../sw.js',{updateViaCache:'none'}).catch(function(error){console.error('Не удалось включить офлайн-режим:',error)})})</script>
 </body>
 </html>

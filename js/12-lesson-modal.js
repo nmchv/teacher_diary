@@ -136,15 +136,15 @@ function createLessonFull(){
  D.lessons.push(l);save();closeModal();openLessonModal(l.id);if(S.view!=='planning')render();
 }
 function setModalHtml(title,body,wide){
- document.getElementById('modal').innerHTML='<div class="modalbg" onclick="if(event.target===this){save();closeModal()}"><div class="modal'+(wide?' wide':'')+'"><div class="top"><h2>'+title+'</h2><button class="closebtn" onclick="closeModal()">'+icon('close')+'</button></div>'+body+'</div></div>';
+ document.getElementById('modal').innerHTML='<div class="modalbg" onclick="if(event.target===this){save();closeModal()}"><div class="modal'+(wide?' wide':'')+'" data-update-modal="other"><div class="top"><h2>'+title+'</h2><button class="closebtn" onclick="closeModal()">'+icon('close')+'</button></div>'+body+'</div></div>';
 }
 /* Оформленное окно без стандартной шапки: прокручиваемое содержимое и закреплённый подвал.
    refresh=true — тихое обновление открытого окна (без анимации и с сохранением прокрутки). */
 function openSheet(kind,label,body,foot,refresh){
  let host=document.getElementById('modal');
  let old=refresh?host.querySelector('.sheet-scroll'):null,top=old?old.scrollTop:0;
- host.innerHTML='<div class="modalbg sheetbg'+(refresh?' no-anim':'')+'" onclick="if(event.target===this)closeModal()">'+
-  '<div class="modal sheet '+kind+'" role="dialog" aria-modal="true" aria-label="'+e(label)+'" tabindex="-1">'+
+host.innerHTML='<div class="modalbg sheetbg'+(refresh?' no-anim':'')+'" onclick="if(event.target===this)closeModal()">'+
+   '<div class="modal sheet '+kind+'" role="dialog" aria-modal="true" data-update-modal="other" aria-label="'+e(label)+'" tabindex="-1">'+
   '<button type="button" class="sheet-close" onclick="closeModal()" aria-label="Закрыть" title="Закрыть">'+icon('close')+'</button>'+
   '<div class="sheet-scroll">'+body+'</div>'+
   (foot?'<footer class="sheet-foot">'+foot+'</footer>':'')+
@@ -167,7 +167,7 @@ function renderLessonModal(){
   let title=e(l.topic||'Урок без темы');
   let sub=S.tutorMode?(e(student?studentFio(student):'—')+' · '+fmtDate(l.date)):(e(cls?cls.name:'—')+' · '+fmtDate(l.date)+(l.lessonNumber?' · '+l.lessonNumber+'-й урок':'')+(l.startTime?' · '+l.startTime+'–'+l.endTime:''));
   let body=S.lessonModal.mode==='edit'?lessonEditBody(l):lessonViewBody(l);
-  document.getElementById('modal').innerHTML='<div class="modalbg" onclick="if(event.target===this)closeModal()"><div class="modal wide">'+
+  document.getElementById('modal').innerHTML='<div class="modalbg" onclick="if(event.target===this)closeModal()"><div class="modal wide" data-update-modal="lesson-'+S.lessonModal.mode+'">'+
    '<div class="top"><div><h2>'+title+'</h2><div class="muted small">'+sub+'</div></div><button class="closebtn" onclick="closeModal()">'+icon('close')+'</button></div>'+
    body+'</div></div>';
   initAutosize();

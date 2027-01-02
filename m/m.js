@@ -133,7 +133,7 @@ function toast(text){
  clearTimeout(toast.timer);toast.timer=setTimeout(()=>t.className='',1800);
 }
 function openModal(title,body){
- $('modal').innerHTML='<div class="modalbg" onclick="if(event.target===this)closeModal()"><div class="sheet" role="dialog" aria-modal="true" aria-label="'+e(title)+'"><div class="sheet-head"><h2>'+e(title)+'</h2><button class="icon" onclick="closeModal()" aria-label="Закрыть">'+icon('close')+'</button></div>'+body+'</div></div>';
+ $('modal').innerHTML='<div class="modalbg" onclick="if(event.target===this)closeModal()"><div class="sheet" role="dialog" aria-modal="true" data-update-modal="other" aria-label="'+e(title)+'"><div class="sheet-head"><h2>'+e(title)+'</h2><button class="icon" onclick="closeModal()" aria-label="Закрыть">'+icon('close')+'</button></div>'+body+'</div></div>';
  document.documentElement.classList.add('locked');
 }
 function closeModal(){$('modal').innerHTML='';document.documentElement.classList.remove('locked')}

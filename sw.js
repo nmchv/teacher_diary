@@ -1,7 +1,7 @@
 /* Service worker: дневник открывается без интернета.
    Оболочка приложения (HTML, CSS, JS) кладётся в кэш и обновляется при каждом заходе с сетью.
    Запросы к Supabase и к чужим сайтам не кэшируются — за данные отвечает js/35-cloud.js. */
-const CACHE='teacher-diary-shell-v10';
+const CACHE='teacher-diary-shell-9b9d0e1a2961';
 /* Заглушка технических работ лежит на сайте админки. Держим её копию, чтобы она работала и без сети. */
 const GUARD='https://www.admin.nmchv.ru/maintenance.js';
 async function saveGuard(){
@@ -34,6 +34,10 @@ self.addEventListener('activate',ev=>{
 });
 self.addEventListener('fetch',ev=>{
  const req=ev.request,url=new URL(req.url);
+ if(url.pathname.endsWith('/version.json')){
+  ev.respondWith(fetch(req,{cache:'no-store'}).catch(()=>new Response('{"version":"","build":""}',{status:504,headers:{'content-type':'application/json'}})));
+  return;
+ }
  if(req.url===GUARD){ev.respondWith(saveGuard().catch(()=>caches.match(GUARD).then(r=>r||fetch(req))));return}
  if(req.method!=='GET'||url.origin!==location.origin)return;
  /* «сначала сеть, при сбое — кэш»: пользователь всегда получает свежую версию, если есть интернет */

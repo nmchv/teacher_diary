@@ -1,4 +1,7 @@
 <!doctype html><html lang="ru"><head><meta charset="utf-8">
+<meta http-equiv="Cache-Control" content="no-cache, must-revalidate">
+<meta name="app-build" content="20270102201553493-6429b5f43d95-dirty">
+<meta name="app-version" content="1.1.1798910153538">
 <!-- Заглушка технических работ nmchv admin: должна оставаться первым скриптом -->
 <script src="https://www.admin.nmchv.ru/maintenance.js" data-service="teacher_diary" data-hide="cached"></script>
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>Дневник учителя</title><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="m/icon-180.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -66,6 +69,7 @@ window.bootWatchdog=setTimeout(window.bootContacts,Math.max(0,5000-performance.n
 <script defer src="js/05-charts.js?v=9"></script>
 <script defer src="js/06-lesson-status.js?v=7"></script>
 <script defer src="js/07-state.js?v=8"></script>
+<script defer src="js/46-update.js?v=2"></script>
 <script defer src="js/08-theme.js?v=12"></script>
 <script defer src="js/08b-theme-fx.js?v=2"></script>
 <script defer src="js/09-assistant-backup-reminder.js?v=9"></script>
@@ -115,7 +119,7 @@ window.bootWatchdog=setTimeout(window.bootContacts,Math.max(0,5000-performance.n
 <script defer src="js/37-gate.js?v=12"></script>
 <script defer src="js/42-embed.js?v=1"></script>
 <script defer src="js/27-init.js?v=20"></script>
-<script>if('serviceWorker' in navigator&&location.protocol.startsWith('http'))window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){})})</script>
+<script>if('serviceWorker' in navigator&&location.protocol.startsWith('http'))window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).catch(function(){})})</script>
 <nmchv-footer></nmchv-footer>
 <script defer src="/nmchv-footer.js?v=4"></script>
 </body></html>
